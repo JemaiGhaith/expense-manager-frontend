@@ -1,0 +1,52 @@
+<div class="add-note-container">
+  <h2>Ajouter une note de frais</h2>
+
+  <form [formGroup]="noteForm" (ngSubmit)="submit()">
+
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" formControlName="date">
+    </div>
+
+    <div class="form-group">
+      <label>Description</label>
+      <input type="text" formControlName="description">
+    </div>
+
+    <div class="form-group">
+      <label>Employé</label>
+      <input type="number" formControlName="employeeId" placeholder="ID employé">
+    </div>
+
+    <hr>
+
+    <h3>Lignes de frais</h3>
+
+    <div formArrayName="lines">
+      <div
+        class="line"
+        *ngFor="let line of lines.controls; let i = index"
+        [formGroupName]="i"
+      >
+
+        <input type="number" formControlName="categoryId" placeholder="Catégorie">
+        <input type="number" formControlName="projectId" placeholder="Projet">
+        <input type="number" formControlName="amount" placeholder="Montant">
+        <input type="text" formControlName="description" placeholder="Description">
+
+        <button type="button" class="remove" (click)="removeLine(i)" *ngIf="lines.length > 1">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <button type="button" class="add-line" (click)="addLine()">
+      + Ajouter une ligne
+    </button>
+
+    <button type="submit" class="submit">
+      Enregistrer la note
+    </button>
+
+  </form>
+</div>
