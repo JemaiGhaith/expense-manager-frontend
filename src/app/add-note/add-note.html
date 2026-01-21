@@ -1,52 +1,308 @@
-<div class="add-note-container">
-  <h2>Ajouter une note de frais</h2>
+<header id="header" class="header d-flex align-items-center fixed-top">
+    <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between">
+      <a href="index.html" class="logo d-flex align-items-center me-auto me-xl-0">
+        <h1 class="sitename">Coral-io</h1>
+      </a>
+      <nav id="navmenu" class="navmenu">
+        <ul>
+          <li><a href="#hero" class="active">Home</a></li>
+          <li><a href="#features">Mes demandes de remboursements</a></li>
+          <li><a href="#pricing">Régles de remboursement</a></li>
+           
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+        <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+      </nav>
+      <a class="btn-getstarted" href="index.html#about">Logout</a>
+    </div>
+  </header>
+<br><br><br><br>
 
-  <form [formGroup]="noteForm" (ngSubmit)="submit()">
-
-    <div class="form-group">
-      <label>Date</label>
-      <input type="date" formControlName="date">
+<div class="form-container">
+  <div class="form-wrapper">
+    <!-- En-tête du formulaire -->
+    <div class="form-header">
+      <div class="header-icon">
+        <i class="bi bi-receipt"></i>
+      </div>
+      <h1 class="form-title">Déclaration de Notes de Frais</h1>
+      <p class="form-subtitle">Remplissez les informations de votre note de frais et ajoutez les lignes de dépenses</p>
     </div>
 
-    <div class="form-group">
-      <label>Description</label>
-      <input type="text" formControlName="description">
+    <!-- Informations générales de la note -->
+    <div class="note-info-section">
+      <h3><i class="bi bi-info-circle"></i> Informations générales</h3>
+      
+      <form [formGroup]="expenseNoteForm" (ngSubmit)="onSubmit()" class="expense-form">
+        <div class="form-grid">
+          <!-- Colonne de gauche -->
+          <div class="form-column">
+            <!-- Projet -->
+            <div class="form-group">
+              <label for="projectId" class="form-label">
+                <i class="bi bi-briefcase"></i> Projet associé *
+              </label>
+              <select 
+                id="projectId"
+                formControlName="projectId"
+                class="form-control"
+                [ngClass]="{'is-invalid': expenseNoteForm.get('projectId')?.invalid && expenseNoteForm.get('projectId')?.touched}"
+              >
+                <option value="" disabled selected>Sélectionnez un projet</option>
+                <option *ngFor="let project of projects" [value]="project.id">
+                  {{ project.name }}
+                </option>
+              </select>
+              <div *ngIf="expenseNoteForm.get('projectId')?.invalid && expenseNoteForm.get('projectId')?.touched" class="invalid-feedback">
+                Le projet est obligatoire
+              </div>
+            </div>
+
+            <!-- Description générale -->
+            <div class="form-group">
+              <label for="noteDescription" class="form-label">
+                <i class="bi bi-chat-text"></i> Commentaire général
+              </label>
+              <textarea 
+                id="noteDescription"
+                formControlName="noteDescription"
+                class="form-control"
+                rows="4"
+                placeholder="Ajoutez un commentaire général sur cette note de frais..."
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Colonne de droite -->
+          <div class="form-column">
+            <!-- Date de création -->
+            <div class="form-group">
+              <label class="form-label">
+                <i class="bi bi-calendar-event"></i> Date de création
+              </label>
+              <div class="readonly-field">
+                {{ currentDate | date:'dd/MM/yyyy HH:mm' }}
+              </div>
+            </div>
+
+            <!-- Montant total (calculé automatiquement) -->
+            <div class="form-group">
+              <label class="form-label">
+                <i class="bi bi-calculator"></i> Montant total
+              </label>
+              <div class="total-amount-display">
+                <span class="amount-value">{{ calculateTotalAmount() | currency:'EUR':'symbol':'1.2-2' }}</span>
+                <small class="amount-hint">Calculé automatiquement</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
     </div>
 
-    <div class="form-group">
-      <label>Employé</label>
-      <input type="number" formControlName="employeeId" placeholder="ID employé">
-    </div>
-
-    <hr>
-
-    <h3>Lignes de frais</h3>
-
-    <div formArrayName="lines">
-      <div
-        class="line"
-        *ngFor="let line of lines.controls; let i = index"
-        [formGroupName]="i"
-      >
-
-        <input type="number" formControlName="categoryId" placeholder="Catégorie">
-        <input type="number" formControlName="projectId" placeholder="Projet">
-        <input type="number" formControlName="amount" placeholder="Montant">
-        <input type="text" formControlName="description" placeholder="Description">
-
-        <button type="button" class="remove" (click)="removeLine(i)" *ngIf="lines.length > 1">
-          ✕
+    <!-- Section des lignes de dépenses -->
+    <div class="expense-lines-section">
+      <div class="section-header">
+        <h3><i class="bi bi-list-check"></i> Lignes de dépenses</h3>
+        <button type="button" class="btn btn-add-line" (click)="addExpenseLine()">
+          <i class="bi bi-plus-circle"></i> Ajouter une ligne
         </button>
+      </div>
+
+      <!-- Liste des lignes de dépenses -->
+      <div formArrayName="expenseLines" class="expense-lines-container">
+        <div *ngFor="let line of expenseLines.controls; let i = index" [formGroupName]="i" class="expense-line">
+          <div class="line-header">
+            <span class="line-number">Ligne {{ i + 1 }}</span>
+            <button type="button" class="btn-remove-line" (click)="removeExpenseLine(i)" *ngIf="expenseLines.length > 1">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+
+          <div class="line-grid">
+            <!-- Catégorie de dépense -->
+            <div class="form-group">
+              <label [for]="'categoryId_' + i" class="form-label">
+                <i class="bi bi-tag"></i> Catégorie *
+              </label>
+              <select 
+                [id]="'categoryId_' + i"
+                formControlName="categoryId"
+                class="form-control"
+                [ngClass]="{'is-invalid': line.get('categoryId')?.invalid && line.get('categoryId')?.touched}"
+              >
+                <option value="" disabled selected>Choisir une catégorie</option>
+                <option *ngFor="let category of expenseCategories" [value]="category.id">
+                  {{ category.name }}
+                </option>
+              </select>
+              <div *ngIf="line.get('categoryId')?.invalid && line.get('categoryId')?.touched" class="invalid-feedback">
+                La catégorie est obligatoire
+              </div>
+            </div>
+
+            <!-- Montant -->
+            <div class="form-group">
+              <label [for]="'amount_' + i" class="form-label">
+                <i class="bi bi-currency-euro"></i> Montant (€) *
+              </label>
+              <input 
+                type="number" 
+                [id]="'amount_' + i"
+                formControlName="amount"
+                class="form-control"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                [ngClass]="{'is-invalid': line.get('amount')?.invalid && line.get('amount')?.touched}"
+              >
+              <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" class="invalid-feedback">
+                Le montant doit être supérieur à 0
+              </div>
+            </div>
+
+            <!-- Date de la dépense -->
+            <div class="form-group">
+              <label [for]="'expenseDate_' + i" class="form-label">
+                <i class="bi bi-calendar"></i> Date de la dépense *
+              </label>
+              <input 
+                type="date" 
+                [id]="'expenseDate_' + i"
+                formControlName="expenseDate"
+                class="form-control"
+                [max]="maxDate"
+                [ngClass]="{'is-invalid': line.get('expenseDate')?.invalid && line.get('expenseDate')?.touched}"
+              >
+              <div *ngIf="line.get('expenseDate')?.invalid && line.get('expenseDate')?.touched" class="invalid-feedback">
+                La date est obligatoire
+              </div>
+            </div>
+
+            <!-- Description -->
+            <div class="form-group full-width">
+              <label [for]="'description_' + i" class="form-label">
+                <i class="bi bi-card-text"></i> Description *
+              </label>
+              <textarea 
+                [id]="'description_' + i"
+                formControlName="description"
+                class="form-control"
+                rows="3"
+                placeholder="Description de la dépense..."
+                [ngClass]="{'is-invalid': line.get('description')?.invalid && line.get('description')?.touched}"
+              ></textarea>
+              <div *ngIf="line.get('description')?.invalid && line.get('description')?.touched" class="invalid-feedback">
+                La description est obligatoire (minimum 5 caractères)
+              </div>
+            </div>
+
+            <!-- Justificatif -->
+            <div class="form-group full-width">
+              <label class="form-label">
+                <i class="bi bi-paperclip"></i> Justificatif
+              </label>
+              
+              <div class="file-drop-area" 
+                   [class.drag-over]="isDragOverArray[i]"
+                   (dragover)="onDragOver($event, i)"
+                   (dragleave)="onDragLeave($event, i)"
+                   (drop)="onDrop($event, i)">
+                <div class="file-drop-content">
+                  <i class="bi bi-cloud-arrow-up file-drop-icon"></i>
+                  <p class="file-drop-text">
+                    <span class="file-drop-link">Cliquez pour sélectionner</span> 
+                    ou glissez-déposez le justificatif
+                  </p>
+                  <p class="file-drop-hint">
+                    Formats: PDF, JPG, PNG
+                    <br>
+                    Max: 5MB
+                  </p>
+                  <input 
+                    type="file" 
+                    [id]="'justificatif_' + i"
+                    (change)="onFileSelected($event, i)"
+                    class="file-input"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                  >
+                </div>
+              </div>
+
+              <!-- Fichier attaché -->
+              <div *ngIf="getLineFile(i)" class="file-preview">
+                <div class="file-info">
+                  <i [class]="getFileIcon(getLineFile(i)?.type || '')"></i>
+                  <div class="file-details">
+                    <span class="file-name">{{ getLineFile(i)?.name }}</span>
+                    <span class="file-size">{{ formatFileSize(getLineFile(i)?.size || 0) }}</span>
+                  </div>
+                  <button type="button" class="file-remove" (click)="removeLineFile(i)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Résumé des totaux -->
+      <div class="total-summary">
+        <div class="summary-item">
+          <span class="summary-label">Nombre de lignes:</span>
+          <span class="summary-value">{{ expenseLines.length }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Total des dépenses:</span>
+          <span class="summary-value total-amount">{{ calculateTotalAmount() | currency:'EUR':'symbol':'1.2-2' }}</span>
+        </div>
       </div>
     </div>
 
-    <button type="button" class="add-line" (click)="addLine()">
-      + Ajouter une ligne
-    </button>
+    <!-- Boutons d'action -->
+    <div class="form-actions">
+      <button 
+        type="button" 
+        class="btn btn-secondary"
+        (click)="onCancel()"
+      >
+        <i class="bi bi-x-lg"></i> Annuler
+      </button>
+      
+      <button 
+        type="button" 
+        class="btn btn-outline"
+        (click)="onSaveDraft()"
+        [disabled]="expenseNoteForm.invalid"
+      >
+        <i class="bi bi-save"></i> Enregistrer comme brouillon
+      </button>
+      
+      <button 
+        type="submit" 
+        class="btn btn-primary"
+        [disabled]="expenseNoteForm.invalid || isSubmitting"
+        (click)="onSubmit()"
+      >
+        <span *ngIf="!isSubmitting; else submitting">
+          <i class="bi bi-send-check"></i> Soumettre la note de frais
+        </span>
+        <ng-template #submitting>
+          <i class="bi bi-arrow-clockwise spinner"></i> Envoi en cours...
+        </ng-template>
+      </button>
+    </div>
 
-    <button type="submit" class="submit">
-      Enregistrer la note
-    </button>
-
-  </form>
+    <!-- Aide rapide -->
+    <div class="help-section">
+      <h3><i class="bi bi-lightbulb"></i> Conseils pour votre déclaration</h3>
+      <ul>
+        <li>Joignez toujours un justificatif pour chaque dépense (ticket, facture)</li>
+        <li>Vérifiez que les dates correspondent aux justificatifs</li>
+        <li>Classifiez correctement vos dépenses par catégorie</li>
+        <li>Décrivez précisément l'objet de chaque dépense</li>
+      </ul>
+    </div>
+  </div>
 </div>
