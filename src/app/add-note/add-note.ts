@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractCon
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { KeycloakService } from 'keycloak-angular';
 
 interface ExpenseLineForm {
   categoryId: FormControl<number | null>;
@@ -56,7 +57,7 @@ export class AddNote implements OnInit {
     { id: 6, name: 'Autre', description: 'Autres dépenses' }
   ];
 
-  constructor(private fb: FormBuilder) {
+  constructor(private fb: FormBuilder,private keycloak: KeycloakService) {
     const today = new Date();
     this.maxDate = today.toISOString().split('T')[0];
 

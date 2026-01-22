@@ -1,28 +1,29 @@
 import { Routes } from '@angular/router';
 import { PublicComponent } from './public-component/public-component';
-import { SignInComponent } from './Dashboard/demo/pages/authentication/sign-in/sign-in.component';
 import { SignInUp } from './sign-in-up/sign-in-up';
 import { AddNote } from './add-note/add-note';
+import { canActivateAuthRole } from './guards/auth-role.guard';
 
 export const routes: Routes = [
   {
     path: '',
-    component: PublicComponent,  
-    // SSR works here
-
+    component: PublicComponent
   },
   {
-    path :'login',
-    component : SignInUp
+    path: 'login',
+    component: SignInUp
   },
   {
-    path :'add-note',
-    component : AddNote
+    path: 'add-note',
+    component: AddNote,
+    canActivate: [canActivateAuthRole],
+    data: { role: 'ADMIN' }
   },
-{
+  {
     path: 'dashboard',
-    loadChildren: () => import('./Dashboard/dashboard-routing-wrapper.module')
-      .then(m => m.DashboardRoutingModule)
+    loadChildren: () =>
+      import('./Dashboard/dashboard-routing-wrapper.module')
+        .then(m => m.DashboardRoutingModule)
   },
   { path: '**', redirectTo: '' }
 ];

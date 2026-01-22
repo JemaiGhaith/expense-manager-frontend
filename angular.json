@@ -29,6 +29,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "silent-check-sso.html",
+                "input": "src",
+                "output": "/"
               }
             ],
             "styles": [
