@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
-import { DashboardScriptLoader } from './dashboard-script-loader';
+import { DashboardScriptLoaderService } from './dashboard-script-loader';
 
-describe('DashboardScriptLoader', () => {
-  let service: DashboardScriptLoader;
+describe('DashboardScriptLoaderService', () => {
+  let service: DashboardScriptLoaderService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(DashboardScriptLoader);
+    service = TestBed.inject(DashboardScriptLoaderService);
   });
 
   it('should be created', () => {

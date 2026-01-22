@@ -32,17 +32,21 @@ export const appConfig: ApplicationConfig = {
   ]
 };
 */
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideKeycloakAngular } from './keycloak.config';
 import { includeBearerTokenInterceptor } from 'keycloak-angular';
+import { provideAnimations } from '@angular/platform-browser/animations';
+
 export const appConfig: ApplicationConfig = {
 providers: [
+provideBrowserGlobalErrorListeners(),
 provideKeycloakAngular(),
 provideZoneChangeDetection({ eventCoalescing: true }),
 provideRouter(routes),
+provideAnimations() ,// ✅ enables Angular animations
 provideHttpClient(withInterceptors([includeBearerTokenInterceptor])
 ),
 ]};

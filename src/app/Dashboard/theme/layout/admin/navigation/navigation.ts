@@ -29,11 +29,14 @@ export const NavigationItems: NavigationItem[] = [
         id: 'dashboard',
         title: 'Dashboard',
         type: 'item',
-        url: '/analytics',
-        icon: 'feather icon-home'
+        url: '/dashboard/analytics',
+        icon: 'feather icon-home',
+        classes: 'nav-item',
+        breadcrumbs: true
       }
     ]
   },
+
   {
     id: 'ui-component',
     title: 'Ui Component',
@@ -45,47 +48,19 @@ export const NavigationItems: NavigationItem[] = [
         title: 'Component',
         type: 'collapse',
         icon: 'feather icon-box',
+        classes: 'nav-item pcoded-hasmenu',
         children: [
-          {
-            id: 'button',
-            title: 'Button',
-            type: 'item',
-            url: '/component/button'
-          },
-          {
-            id: 'badges',
-            title: 'Badges',
-            type: 'item',
-            url: '/component/badges'
-          },
-          {
-            id: 'breadcrumb-pagination',
-            title: 'Breadcrumb & Pagination',
-            type: 'item',
-            url: '/component/breadcrumb-paging'
-          },
-          {
-            id: 'collapse',
-            title: 'Collapse',
-            type: 'item',
-            url: '/component/collapse'
-          },
-          {
-            id: 'tabs-pills',
-            title: 'Tabs & Pills',
-            type: 'item',
-            url: '/component/tabs-pills'
-          },
-          {
-            id: 'typography',
-            title: 'Typography',
-            type: 'item',
-            url: '/component/typography'
-          }
+          { id: 'button', title: 'Button', type: 'item', url: '/dashboard/component/button', classes: 'nav-item' },
+          { id: 'badges', title: 'Badges', type: 'item', url: '/dashboard/component/badges', classes: 'nav-item' },
+          { id: 'breadcrumb-pagination', title: 'Breadcrumb & Pagination', type: 'item', url: '/dashboard/component/breadcrumb-paging', classes: 'nav-item' },
+          { id: 'collapse', title: 'Collapse', type: 'item', url: '/dashboard/component/collapse', classes: 'nav-item' },
+          { id: 'tabs-pills', title: 'Tabs & Pills', type: 'item', url: '/dashboard/component/tabs-pills', classes: 'nav-item' },
+          { id: 'typography', title: 'Typography', type: 'item', url: '/dashboard/component/typography', classes: 'nav-item' }
         ]
       }
     ]
   },
+
   {
     id: 'Authentication',
     title: 'Authentication',
@@ -96,22 +71,23 @@ export const NavigationItems: NavigationItem[] = [
         id: 'signup',
         title: 'Sign up',
         type: 'item',
-        url: '/register',
+        url: '/dashboard/auth/register',
         icon: 'feather icon-at-sign',
-        target: true,
+        classes: 'nav-item',
         breadcrumbs: false
       },
       {
         id: 'signin',
         title: 'Sign in',
         type: 'item',
-        url: '/login',
+        url: '/dashboard/auth/login',
         icon: 'feather icon-log-in',
-        target: true,
+        classes: 'nav-item',
         breadcrumbs: false
       }
     ]
   },
+
   {
     id: 'chart',
     title: 'Chart',
@@ -122,36 +98,24 @@ export const NavigationItems: NavigationItem[] = [
         id: 'apexchart',
         title: 'ApexChart',
         type: 'item',
-        url: '/chart',
-        classes: 'nav-item',
-        icon: 'feather icon-pie-chart'
+        url: '/dashboard/chart',
+        icon: 'feather icon-pie-chart',
+        classes: 'nav-item'
       }
     ]
   },
+
   {
     id: 'forms & tables',
     title: 'Forms & Tables',
     type: 'group',
     icon: 'icon-group',
     children: [
-      {
-        id: 'forms',
-        title: 'Basic Forms',
-        type: 'item',
-        url: '/forms',
-        classes: 'nav-item',
-        icon: 'feather icon-file-text'
-      },
-      {
-        id: 'tables',
-        title: 'Tables',
-        type: 'item',
-        url: '/tables',
-        classes: 'nav-item',
-        icon: 'feather icon-server'
-      }
+      { id: 'forms', title: 'Basic Forms', type: 'item', url: '/dashboard/forms', icon: 'feather icon-file-text', classes: 'nav-item' },
+      { id: 'tables', title: 'Tables', type: 'item', url: '/dashboard/tables', icon: 'feather icon-server', classes: 'nav-item' }
     ]
   },
+
   {
     id: 'other',
     title: 'Other',
@@ -162,42 +126,26 @@ export const NavigationItems: NavigationItem[] = [
         id: 'sample-page',
         title: 'Sample Page',
         type: 'item',
-        url: '/sample-page',
-        classes: 'nav-item',
-        icon: 'feather icon-sidebar'
+        url: '/dashboard/sample-page',
+        icon: 'feather icon-sidebar',
+        classes: 'nav-item'
       },
       {
         id: 'menu-level',
         title: 'Menu Levels',
         type: 'collapse',
         icon: 'feather icon-menu',
+        classes: 'nav-item pcoded-hasmenu',
         children: [
-          {
-            id: 'menu-level-2.1',
-            title: 'Menu Level 2.1',
-            type: 'item',
-            url: 'javascript:',
-            external: true
-          },
+          { id: 'menu-level-2.1', title: 'Menu Level 2.1', type: 'item', url: '/dashboard/menu/2.1', external: true, classes: 'nav-item' },
           {
             id: 'menu-level-2.2',
             title: 'Menu Level 2.2',
             type: 'collapse',
+            classes: 'nav-item pcoded-hasmenu',
             children: [
-              {
-                id: 'menu-level-2.2.1',
-                title: 'Menu Level 2.2.1',
-                type: 'item',
-                url: 'javascript:',
-                external: true
-              },
-              {
-                id: 'menu-level-2.2.2',
-                title: 'Menu Level 2.2.2',
-                type: 'item',
-                url: 'javascript:',
-                external: true
-              }
+              { id: 'menu-level-2.2.1', title: 'Menu Level 2.2.1', type: 'item', url: '/dashboard/menu/2.2.1', external: true, classes: 'nav-item' },
+              { id: 'menu-level-2.2.2', title: 'Menu Level 2.2.2', type: 'item', url: '/dashboard/menu/2.2.2', external: true, classes: 'nav-item' }
             ]
           }
         ]
