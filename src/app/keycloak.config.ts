@@ -22,7 +22,7 @@ export const provideKeycloakAngular = () =>
           //  onLoad: 'login-required',
 
             onLoad: 'check-sso',
-            silentCheckSsoRedirectUri: window.location.origin + '/silent-checksso.html',
+            silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
             redirectUri: window.location.origin + '/'
             
         },
@@ -58,15 +58,14 @@ export const provideKeycloakAngular = () =>
     provideKeycloak({
         config: {
             url: 'http://localhost:8090',
-            realm: 'manel-realm',
+            realm: 'coral-io_realm',
             clientId: 'expense-app'
         },
         initOptions: {
             //  onLoad: 'login-required',
-
             onLoad: 'check-sso',
-            silentCheckSsoRedirectUri: window.location.origin + '/silent-checksso.html',
-            redirectUri: window.location.origin + '/'
+            silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
+            redirectUri: window.location.origin
 
         },
         features: [

@@ -1,4 +1,3 @@
-
 import { PublicComponent } from './public-component/public-component';
 import { Component, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -24,17 +23,20 @@ export class App {
   private readonly keycloak = inject(Keycloak);
   private readonly keycloakSignal = inject(KEYCLOAK_EVENT_SIGNAL);
   constructor() {
-    effect(() => {
-      const keycloakEvent = this.keycloakSignal();
-      this.keycloakStatus = keycloakEvent.type;
-      if (keycloakEvent.type === KeycloakEventType.Ready) {
-        this.authenticated = typeEventArgs<ReadyArgs>(keycloakEvent.args);
-      }
-      if (keycloakEvent.type === KeycloakEventType.AuthLogout) {
-        this.authenticated = false;
-      }
-    });
-  }
+  effect(() => {
+    const keycloakEvent = this.keycloakSignal();
+    this.keycloakStatus = keycloakEvent.type;
+
+    if (keycloakEvent.type === KeycloakEventType.Ready) {
+      this.authenticated = typeEventArgs<ReadyArgs>(keycloakEvent.args);
+    }
+    if (keycloakEvent.type === KeycloakEventType.AuthLogout) {
+      this.authenticated = false;
+    }
+  });
+}
+
+
   login() {
     this.keycloak.login();
   }

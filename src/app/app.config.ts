@@ -37,11 +37,12 @@ import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideKeycloakAngular } from './keycloak.config';
-import { includeBearerTokenInterceptor } from 'keycloak-angular';
+import { includeBearerTokenInterceptor, KeycloakService } from 'keycloak-angular';
 import { provideAnimations } from '@angular/platform-browser/animations';
 
 export const appConfig: ApplicationConfig = {
 providers: [
+KeycloakService,
 provideBrowserGlobalErrorListeners(),
 provideKeycloakAngular(),
 provideZoneChangeDetection({ eventCoalescing: true }),

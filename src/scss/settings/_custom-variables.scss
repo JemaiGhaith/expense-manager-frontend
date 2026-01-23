@@ -74,14 +74,16 @@ $colors: map-merge(
   $colors
 );
 
-$primary: $blue; // change
-$secondary: $gray-600; // change
-$success: $green; // change
-$info: $cyan; // change
-$warning: $yellow; // change
-$danger: $red; // change
-$light: $gray-100; // change
-$dark: $gray-800; // change
+$primary: #f2603c;
+$secondary: #748892;
+$success: #059652;
+$info: #38a9f9;
+$warning: #fd8d0d;
+$danger: #df1529;
+$light: #ffffff;
+$dark: #2d465e;
+$inverse: $dark;
+$theme-border: #e2e5e8;
 
 $theme-colors: (); // change
 // stylelint-disable-next-line scss/dollar-variable-default
