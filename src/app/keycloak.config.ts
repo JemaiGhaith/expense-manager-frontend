@@ -62,11 +62,11 @@ export const provideKeycloakAngular = () =>
             clientId: 'expense-app'
         },
         initOptions: {
-            //  onLoad: 'login-required',
             onLoad: 'check-sso',
-            silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
-            redirectUri: window.location.origin
-
+            // ✅ Hardcode the URL for now
+            silentCheckSsoRedirectUri: 'http://localhost:4200/assets/silent-check-sso.html',
+            pkceMethod: 'S256',
+            checkLoginIframe: false
         },
         features: [
             withAutoRefreshToken({
@@ -74,7 +74,8 @@ export const provideKeycloakAngular = () =>
                 sessionTimeout: 60000
             })
         ],
-        providers: [AutoRefreshTokenService,
+        providers: [
+            AutoRefreshTokenService,
             UserActivityService,
             {
                 provide: INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,

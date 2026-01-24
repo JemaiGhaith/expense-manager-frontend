@@ -3,6 +3,7 @@ import { PublicComponent } from './public-component/public-component';
 import { SignInUp } from './sign-in-up/sign-in-up';
 import { AddNote } from './add-note/add-note';
 import { canActivateAuthRole } from './guards/auth-role.guard';
+import { ForbiddenComponent } from './forbidden/forbidden.component';
 
 export const routes: Routes = [
   {
@@ -18,6 +19,10 @@ export const routes: Routes = [
     component: AddNote,
     canActivate: [canActivateAuthRole],
     data: { role: 'ADMIN' }
+  },
+  {
+    path: 'forbidden',
+    component: ForbiddenComponent,
   },
   {
     path: 'dashboard',

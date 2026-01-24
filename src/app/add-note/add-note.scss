@@ -569,3 +569,14 @@
     padding: 2rem 1rem;
   }
 }
+.logo {
+  display: flex;
+  align-items: center;
+}
+
+.logo .sitename {
+  white-space: nowrap;
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
