@@ -1,26 +1,9 @@
 <!DOCTYPE html>
 <html>
-<head>
-  <title>Silent Check SSO</title>
-  <meta charset="utf-8">
-  <script>
-    // Redirection silencieuse pour Keycloak
-    (function() {
-      // Stockez le message pour le parent
-      var message = {};
-      message.type = 'auth-silent-check-sso';
-      message.data = window.location.hash.substring(1);
-      
-      // Envoyez le message au parent (l'application Angular)
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage(message, window.location.origin);
-      }
-      
-      console.log('Silent check SSO completed');
-    })();
-  </script>
-</head>
 <body>
-  <!-- Page vide -->
+  <script>
+    console.log('Silent check SSO iframe loaded');
+    window.parent.postMessage(window.location.href, window.location.origin);
+  </script>
 </body>
 </html>

@@ -1,46 +1,40 @@
-import { PublicComponent } from './public-component/public-component';
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, signal, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import {
-  HasRolesDirective,
-  KEYCLOAK_EVENT_SIGNAL,
-  KeycloakEventType,
-  typeEventArgs,
-  ReadyArgs
-} from 'keycloak-angular';
-import Keycloak, { KeycloakProfile } from 'keycloak-js';
+import { KeycloakService, KEYCLOAK_EVENT_SIGNAL, KeycloakEventType, typeEventArgs, ReadyArgs } from 'keycloak-angular';
+import { HasRolesDirective } from 'keycloak-angular';
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, HasRolesDirective],
   templateUrl: './app.html',
-  styleUrl: './app.css'
+  styleUrls: ['./app.css']
 })
 export class App {
   protected readonly title = signal('coralio-master');
-  public profile?: KeycloakProfile;
-  authenticated = false;
-  keycloakStatus: string | undefined;
-  private readonly keycloak = inject(Keycloak);
+  public authenticated = false;
+  public keycloakStatus?: string;
+
+  private readonly keycloakService = inject(KeycloakService);
   private readonly keycloakSignal = inject(KEYCLOAK_EVENT_SIGNAL);
+
   constructor() {
-  effect(() => {
-    const keycloakEvent = this.keycloakSignal();
-    this.keycloakStatus = keycloakEvent.type;
+    effect(() => {
+      const keycloakEvent = this.keycloakSignal();
+      this.keycloakStatus = keycloakEvent.type;
 
-    if (keycloakEvent.type === KeycloakEventType.Ready) {
-      this.authenticated = typeEventArgs<ReadyArgs>(keycloakEvent.args);
-    }
-    if (keycloakEvent.type === KeycloakEventType.AuthLogout) {
-      this.authenticated = false;
-    }
-  });
-}
+      if (keycloakEvent.type === KeycloakEventType.Ready) {
+        this.authenticated = typeEventArgs<ReadyArgs>(keycloakEvent.args);
+      }
 
-
-  login() {
-    this.keycloak.login();
+      if (keycloakEvent.type === KeycloakEventType.AuthLogout) {
+        this.authenticated = false;
+      }
+    });
   }
+
+
+
   logout() {
-    this.keycloak.logout();
+    this.keycloakService.logout();
   }
 }

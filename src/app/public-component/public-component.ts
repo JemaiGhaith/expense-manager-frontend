@@ -1,16 +1,18 @@
 import { isPlatformBrowser } from '@angular/common';
-import { AfterViewInit, Component, Inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { AfterViewInit, Component, inject, Inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { RouterModule } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-public-component',
   standalone: true,
-  imports: [RouterModule], // <-- added RouterModule for routerLink
+  imports: [RouterModule],
   templateUrl: './public-component.html',
-  styleUrls:[ './public-component.css'],
+  styleUrls: ['./public-component.css'],
 })
 export class PublicComponent implements OnInit, AfterViewInit {
   isBrowser: boolean;
+  private authService = inject(AuthService); // Inject auth service
 
   constructor(
     @Inject(PLATFORM_ID) private platformId: Object
@@ -19,7 +21,7 @@ export class PublicComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
-    // Initialization logic that should run on both server and client
+    // Initialization logic
   }
 
   ngAfterViewInit(): void {
@@ -28,11 +30,27 @@ export class PublicComponent implements OnInit, AfterViewInit {
     }
   }
 
+  async login(): Promise<void> {
+    await this.authService.login();
+  }
+
+  async logout(): Promise<void> {
+    await this.authService.logout();
+  }
+
+  // Add getters for template
+  get isAuthenticated(): boolean {
+    return this.authService.getIsAuthenticated();
+  }
+
+  get userName(): string {
+    return this.authService.getUserName();
+  }
+
+  // Rest of your existing methods remain the same...
   private async initializeThirdPartyLibraries(): Promise<void> {
     try {
       await this.loadScript('assets/js/main.js');
-      
-      // Initialize libraries that need DOM elements
       this.initializeAOS();
       this.initializeSwiper();
       this.initializePureCounter();
@@ -68,7 +86,6 @@ export class PublicComponent implements OnInit, AfterViewInit {
   }
 
   private initializeSwiper(): void {
-    // Initialize Swiper sliders if they exist
     const swiperElements = document.querySelectorAll('.init-swiper');
     swiperElements.forEach(element => {
       const configScript = element.querySelector('.swiper-config');

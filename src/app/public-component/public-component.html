@@ -34,13 +34,13 @@
       </ul>
     </li>
     <li><a href="#contact">Contact</a></li>
-    <li><a [routerLink]="['/dashboard']">Dashboard</a></li>
    
 
     <!-- ✅ LOGIN BUTTON INSIDE NAV -->
-    <li class="nav-cta">
-      <a class="btn-getstarted" [routerLink]="['/add-note']">Se connecter</a>
-    </li>
+<li class="nav-cta">
+  <button class="btn-getstarted" (click)="login()">Login</button>
+</li>
+
   </ul>
 
   <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>

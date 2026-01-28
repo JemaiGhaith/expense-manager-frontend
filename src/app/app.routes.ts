@@ -18,7 +18,7 @@ export const routes: Routes = [
     path: 'add-note',
     component: AddNote,
     canActivate: [canActivateAuthRole],
-    data: { role: 'ADMIN' }
+    data: { role: 'USER' }
   },
   {
     path: 'forbidden',
@@ -26,6 +26,8 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
+    canActivate: [canActivateAuthRole],
+    data: { role: 'ADMIN' },
     loadChildren: () =>
       import('./Dashboard/dashboard-routing-wrapper.module')
         .then(m => m.DashboardRoutingModule)

@@ -42,9 +42,9 @@ import { provideAnimations } from '@angular/platform-browser/animations';
 
 export const appConfig: ApplicationConfig = {
 providers: [
+  provideKeycloakAngular(),
 KeycloakService,
 provideBrowserGlobalErrorListeners(),
-provideKeycloakAngular(),
 provideZoneChangeDetection({ eventCoalescing: true }),
 provideRouter(routes),
 provideAnimations() ,// ✅ enables Angular animations

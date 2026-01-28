@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core'; 
 import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
+import { App } from '../app';
+import { AuthService } from '../../services/auth.service';
 
 interface ExpenseLineForm {
   categoryId: FormControl<number | null>;
@@ -33,6 +35,7 @@ interface ExpenseCategory {
   imports: [CommonModule, ReactiveFormsModule, RouterLink]
 })
 export class AddNote implements OnInit {
+  private authService = inject(AuthService); // Inject auth service
   expenseNoteForm: FormGroup;
   isSubmitting = false;
   currentDate = new Date();
@@ -57,7 +60,7 @@ export class AddNote implements OnInit {
     { id: 6, name: 'Autre', description: 'Autres dépenses' }
   ];
 
-  constructor(private fb: FormBuilder,private keycloak: KeycloakService) {
+  constructor(private fb: FormBuilder, private keycloak: KeycloakService,private app: App) {
     const today = new Date();
     this.maxDate = today.toISOString().split('T')[0];
 
@@ -79,30 +82,22 @@ export class AddNote implements OnInit {
     return this.expenseNoteForm.get('expenseLines') as FormArray;
   }
 
-  // Méthode corrigée pour marquer tous les champs comme touchés
   private markAllAsTouched(): void {
-    // Marquer les champs de la note principale
     Object.keys(this.expenseNoteForm.controls).forEach(key => {
       const control = this.expenseNoteForm.get(key);
-      if (control) {
-        control.markAsTouched();
-      }
+      if (control) control.markAsTouched();
     });
-    
-    // CORRECTION : Utiliser expenseLines.controls (qui est un FormArray)
+
     this.expenseLines.controls.forEach((line: AbstractControl) => {
       if (line instanceof FormGroup) {
         Object.keys(line.controls).forEach(key => {
           const control = line.get(key);
-          if (control) {
-            control.markAsTouched();
-          }
+          if (control) control.markAsTouched();
         });
       }
     });
   }
 
-  // Alternative : méthode plus simple pour marquer tous les champs
   private markAllFormGroupsTouched(formGroup: FormGroup): void {
     Object.values(formGroup.controls).forEach(control => {
       if (control instanceof FormGroup) {
@@ -121,7 +116,6 @@ export class AddNote implements OnInit {
     });
   }
 
-  // Créer une ligne de dépense vide
   createExpenseLine(): FormGroup {
     return this.fb.group({
       categoryId: ['', Validators.required],
@@ -131,13 +125,11 @@ export class AddNote implements OnInit {
     });
   }
 
-  // Ajouter une nouvelle ligne de dépense
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
     this.isDragOverArray.push(false);
   }
 
-  // Supprimer une ligne de dépense
   removeExpenseLine(index: number): void {
     if (this.expenseLines.length > 1) {
       this.expenseLines.removeAt(index);
@@ -146,7 +138,6 @@ export class AddNote implements OnInit {
     }
   }
 
-  // Gestion des fichiers pour chaque ligne
   onFileSelected(event: Event, lineIndex: number): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
@@ -200,21 +191,16 @@ export class AddNote implements OnInit {
     this.lineFiles.set(lineIndex, file);
   }
 
-  // Récupérer le fichier d'une ligne
   getLineFile(lineIndex: number): File | undefined {
     return this.lineFiles.get(lineIndex);
   }
 
-  // Supprimer le fichier d'une ligne
   removeLineFile(lineIndex: number): void {
     this.lineFiles.delete(lineIndex);
     const input = document.getElementById(`justificatif_${lineIndex}`) as HTMLInputElement;
-    if (input) {
-      input.value = '';
-    }
+    if (input) input.value = '';
   }
 
-  // Calculer le montant total
   calculateTotalAmount(): number {
     return this.expenseLines.controls.reduce((total: number, line: AbstractControl) => {
       if (line instanceof FormGroup) {
@@ -225,31 +211,24 @@ export class AddNote implements OnInit {
     }, 0);
   }
 
-  // Soumettre le formulaire
   onSubmit(): void {
     if (this.expenseNoteForm.valid) {
       this.isSubmitting = true;
-
-      // Utiliser la méthode de validation récursive
       this.markAllFormGroupsTouched(this.expenseNoteForm);
 
       const formData = this.prepareFormData();
-
       console.log('Données à envoyer:', formData);
 
-      // Simuler l'appel API
       setTimeout(() => {
         this.isSubmitting = false;
         alert('Note de frais soumise avec succès!');
         this.resetForm();
       }, 2000);
     } else {
-      // Utiliser la méthode corrigée
       this.markAllAsTouched();
     }
   }
 
-  // Préparer les données pour l'API
   private prepareFormData(): FormData {
     const formData = new FormData();
     
@@ -282,7 +261,6 @@ export class AddNote implements OnInit {
     return formData;
   }
 
-  // Enregistrer comme brouillon
   onSaveDraft(): void {
     if (this.expenseNoteForm.valid) {
       const draftData = {
@@ -313,14 +291,12 @@ export class AddNote implements OnInit {
     }
   }
 
-  // Annuler
   onCancel(): void {
     if (confirm('Voulez-vous vraiment annuler? Toutes les modifications non enregistrées seront perdues.')) {
       this.resetForm();
     }
   }
 
-  // Réinitialiser le formulaire
   private resetForm(): void {
     this.expenseNoteForm.reset({
       projectId: '',
@@ -336,7 +312,6 @@ export class AddNote implements OnInit {
     this.isDragOverArray = [false];
   }
 
-  // Utilitaires pour les fichiers
   getFileIcon(fileType: string): string {
     if (fileType.includes('pdf')) return 'bi bi-filetype-pdf';
     if (fileType.includes('image')) return 'bi bi-filetype-jpg';
@@ -351,39 +326,34 @@ export class AddNote implements OnInit {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
-  // Méthode helper pour vérifier si une ligne est valide
   isLineValid(lineIndex: number): boolean {
     const line = this.expenseLines.at(lineIndex);
     return line ? line.valid : false;
   }
 
-  // Méthode pour obtenir toutes les erreurs du formulaire
   getFormErrors(): string[] {
     const errors: string[] = [];
     
-    // Vérifier les erreurs de la note principale
     if (this.expenseNoteForm.get('projectId')?.errors) {
       errors.push('Le projet est obligatoire');
     }
     
-    // Vérifier les erreurs des lignes
     this.expenseLines.controls.forEach((line: AbstractControl, index: number) => {
       if (line instanceof FormGroup) {
-        if (line.get('categoryId')?.errors) {
-          errors.push(`Ligne ${index + 1}: La catégorie est obligatoire`);
-        }
-        if (line.get('amount')?.errors) {
-          errors.push(`Ligne ${index + 1}: Le montant est invalide`);
-        }
-        if (line.get('expenseDate')?.errors) {
-          errors.push(`Ligne ${index + 1}: La date est obligatoire`);
-        }
-        if (line.get('description')?.errors) {
-          errors.push(`Ligne ${index + 1}: La description est trop courte`);
-        }
+        if (line.get('categoryId')?.errors) errors.push(`Ligne ${index + 1}: La catégorie est obligatoire`);
+        if (line.get('amount')?.errors) errors.push(`Ligne ${index + 1}: Le montant est invalide`);
+        if (line.get('expenseDate')?.errors) errors.push(`Ligne ${index + 1}: La date est obligatoire`);
+        if (line.get('description')?.errors) errors.push(`Ligne ${index + 1}: La description est trop courte`);
       }
     });
     
     return errors;
   }
+
+  // 🔹 LOGOUT METHOD ADDED
+  async logout(): Promise<void> {
+    await this.authService.logout();
+  }
+
+
 }
