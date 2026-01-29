@@ -1,12 +1,57 @@
-import { Component, inject, OnInit } from '@angular/core'; 
+import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
-import { App } from '../app';
 import { AuthService } from '../../services/auth.service';
+import { formatDate } from '@angular/common';
 import { UiStateService } from '../../services/ui-state.service';
+import { ExpenseApiService } from '../../services/expense-api.service';
+
+// ====================
+// INTERFACES
+// ====================
+export interface Project {
+  id?: number;
+  name: string;
+  code: string;
+}
+
+export interface Category {
+  id?: number;
+  name: string;
+  plafond?: number;
+  description?: string;
+}
+
+export interface ExpenseLine {
+  id?: number;
+  expenseNoteId?: number;
+  categoryId: number;
+  amount: number;
+  expenseDate: string;
+  description: string;
+  justificatifPath?: string;
+}
+
+export enum ExpenseStatus {
+  EN_ATTENTE = 'EN_ATTENTE',
+  VALIDEE = 'VALIDEE',
+  REFUSEE = 'REFUSEE',
+  REMBOURSEE = 'REMBOURSEE'
+}
+
+export interface ExpenseNote {
+  id?: number;
+  employeeId: number;
+  projectId: number;
+  status?: ExpenseStatus;
+  totalAmount?: number;
+  managerComment?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 interface ExpenseLineForm {
   categoryId: FormControl<number | null>;
@@ -16,18 +61,9 @@ interface ExpenseLineForm {
   justificatifFile?: File;
 }
 
-interface Project {
-  id: number;
-  name: string;
-  code: string;
-}
-
-interface ExpenseCategory {
-  id: number;
-  name: string;
-  description: string;
-}
-
+// ====================
+// COMPOSANT
+// ====================
 @Component({
   selector: 'app-add-note',
   templateUrl: './add-note.html',
@@ -36,33 +72,31 @@ interface ExpenseCategory {
   imports: [CommonModule, ReactiveFormsModule, RouterLink]
 })
 export class AddNote implements OnInit {
-  private authService = inject(AuthService); // Inject auth service
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  
   expenseNoteForm: FormGroup;
   isSubmitting = false;
   currentDate = new Date();
+  today: string;
   maxDate: string;
   isDragOverArray: boolean[] = [];
   lineFiles: Map<number, File> = new Map();
+  currentEmployeeId: number = 0;
 
-  // Données simulées
-  projects: Project[] = [
-    { id: 1, name: 'Projet Alpha', code: 'PRJ-001' },
-    { id: 2, name: 'Projet Beta', code: 'PRJ-002' },
-    { id: 3, name: 'Projet Gamma', code: 'PRJ-003' },
-    { id: 4, name: 'Projet Delta', code: 'PRJ-004' }
-  ];
+  // Données avec plafonds
+  projects: Project[] = [];
+categories: Category[] = [];
 
-  expenseCategories: ExpenseCategory[] = [
-    { id: 1, name: 'Transport', description: 'Frais de transport' },
-    { id: 2, name: 'Repas', description: 'Frais de restaurant' },
-    { id: 3, name: 'Hébergement', description: 'Frais d\'hôtel' },
-    { id: 4, name: 'Fournitures', description: 'Achat de fournitures' },
-    { id: 5, name: 'Formation', description: 'Frais de formation' },
-    { id: 6, name: 'Autre', description: 'Autres dépenses' }
-  ];
 
-  constructor(private fb: FormBuilder, private keycloak: KeycloakService,private app: App,public ui: UiStateService) {
+  constructor(
+    private fb: FormBuilder, 
+    private keycloak: KeycloakService,
+    public ui: UiStateService,
+     private expenseApi: ExpenseApiService
+  ) {
     const today = new Date();
+    this.today = formatDate(today, 'yyyy-MM-dd', 'en');
     this.maxDate = today.toISOString().split('T')[0];
 
     this.expenseNoteForm = this.fb.group({
@@ -74,27 +108,77 @@ export class AddNote implements OnInit {
     this.isDragOverArray = [false];
   }
 
-  ngOnInit(): void {
-    // Initialisation si nécessaire
+  async ngOnInit(): Promise<void> {
+    await this.loadCurrentUser();
+     this.loadProjects();
+  this.loadCategories();
+  }
+loadProjects(): void {
+  this.expenseApi.getProjects().subscribe({
+    next: (data) => {
+      this.projects = data;
+    },
+    error: (err) => {
+      console.error(err);
+      this.showError('Erreur lors du chargement des projets');
+    }
+  });
+}
+
+loadCategories(): void {
+  this.expenseApi.getCategories().subscribe({
+    next: (data) => {
+      this.categories = data;
+    },
+    error: (err) => {
+      console.error(err);
+      this.showError('Erreur lors du chargement des catégories');
+    }
+  });
+}
+
+  // ====================
+  // FONCTIONS UTILITAIRES
+  // ====================
+  async loadCurrentUser(): Promise<void> {
+  try {
+    const profile = await this.authService.getUserProfile();
+    const attributes: any = profile?.attributes;
+
+    this.currentEmployeeId = attributes?.employeeId
+      ? parseInt(attributes.employeeId[0])
+      : 1;
+  } catch (e) {
+    console.error(e);
+    this.currentEmployeeId = 1;
+  }
+}
+
+
+  private showSuccess(message: string): void {
+    alert(`✅ ${message}`);
   }
 
-  // Getters pour accéder facilement au FormArray
+  private showError(message: string): void {
+    alert(`❌ ${message}`);
+  }
+
+  private showInfo(message: string): void {
+    alert(`ℹ️ ${message}`);
+  }
+
+  // ====================
+  // GESTION DU FORMULAIRE
+  // ====================
   get expenseLines(): FormArray {
     return this.expenseNoteForm.get('expenseLines') as FormArray;
   }
 
   private markAllAsTouched(): void {
-    Object.keys(this.expenseNoteForm.controls).forEach(key => {
-      const control = this.expenseNoteForm.get(key);
-      if (control) control.markAsTouched();
-    });
-
+    this.expenseNoteForm.markAllAsTouched();
     this.expenseLines.controls.forEach((line: AbstractControl) => {
       if (line instanceof FormGroup) {
-        Object.keys(line.controls).forEach(key => {
-          const control = line.get(key);
-          if (control) control.markAsTouched();
-        });
+        line.markAllAsTouched();
       }
     });
   }
@@ -118,10 +202,12 @@ export class AddNote implements OnInit {
   }
 
   createExpenseLine(): FormGroup {
+    const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
+    
     return this.fb.group({
       categoryId: ['', Validators.required],
       amount: ['', [Validators.required, Validators.min(0.01)]],
-      expenseDate: ['', Validators.required],
+      expenseDate: [today, Validators.required],
       description: ['', [Validators.required, Validators.minLength(5)]]
     });
   }
@@ -139,6 +225,9 @@ export class AddNote implements OnInit {
     }
   }
 
+  // ====================
+  // GESTION DES FICHIERS
+  // ====================
   onFileSelected(event: Event, lineIndex: number): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
@@ -173,7 +262,7 @@ export class AddNote implements OnInit {
   private validateAndAddFile(file: File, lineIndex: number): void {
     const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
-      alert(`Le fichier "${file.name}" dépasse la taille maximale de 5MB`);
+      this.showError(`Le fichier "${file.name}" dépasse la taille maximale de 5MB`);
       return;
     }
 
@@ -183,13 +272,14 @@ export class AddNote implements OnInit {
       'image/jpg',
       'image/png'
     ];
-    
+
     if (!validTypes.includes(file.type)) {
-      alert(`Le format "${file.type}" n'est pas supporté`);
+      this.showError(`Le format "${file.type}" n'est pas supporté`);
       return;
     }
 
     this.lineFiles.set(lineIndex, file);
+    this.showSuccess(`Fichier "${file.name}" ajouté avec succès`);
   }
 
   getLineFile(lineIndex: number): File | undefined {
@@ -200,8 +290,26 @@ export class AddNote implements OnInit {
     this.lineFiles.delete(lineIndex);
     const input = document.getElementById(`justificatif_${lineIndex}`) as HTMLInputElement;
     if (input) input.value = '';
+    this.showInfo('Fichier supprimé');
   }
 
+  getFileIcon(fileType: string): string {
+    if (fileType.includes('pdf')) return 'bi bi-filetype-pdf';
+    if (fileType.includes('image')) return 'bi bi-filetype-jpg';
+    return 'bi bi-file-earmark';
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  // ====================
+  // CALCULS ET VALIDATIONS
+  // ====================
   calculateTotalAmount(): number {
     return this.expenseLines.controls.reduce((total: number, line: AbstractControl) => {
       if (line instanceof FormGroup) {
@@ -212,6 +320,32 @@ export class AddNote implements OnInit {
     }, 0);
   }
 
+  getCategoryPlafond(categoryId: number): number {
+    const category = this.categories.find(c => c.id === categoryId);
+    return category ? (category.plafond || 0) : 0;
+  }
+
+  checkCategoryLimit(lineIndex: number): boolean {
+    const line = this.expenseLines.at(lineIndex);
+    if (!(line instanceof FormGroup)) return false;
+
+    const categoryId = line.get('categoryId')?.value;
+    const amount = line.get('amount')?.value;
+
+    if (!categoryId || !amount) return false;
+
+    const plafond = this.getCategoryPlafond(categoryId);
+    return amount > plafond;
+  }
+
+  isLineValid(lineIndex: number): boolean {
+    const line = this.expenseLines.at(lineIndex);
+    return line ? line.valid : false;
+  }
+
+  // ====================
+  // SOUMISSION DU FORMULAIRE
+  // ====================
   onSubmit(): void {
     if (this.expenseNoteForm.valid) {
       this.isSubmitting = true;
@@ -222,25 +356,26 @@ export class AddNote implements OnInit {
 
       setTimeout(() => {
         this.isSubmitting = false;
-        alert('Note de frais soumise avec succès!');
+        this.showSuccess('Note de frais soumise avec succès!');
         this.resetForm();
       }, 2000);
     } else {
       this.markAllAsTouched();
+      this.showError('Veuillez corriger les erreurs dans le formulaire');
     }
   }
 
   private prepareFormData(): FormData {
     const formData = new FormData();
-    
+
     const noteData = {
       projectId: this.expenseNoteForm.get('projectId')?.value,
       noteDescription: this.expenseNoteForm.get('noteDescription')?.value,
       totalAmount: this.calculateTotalAmount()
     };
-    
+
     formData.append('note', JSON.stringify(noteData));
-    
+
     const lines = this.expenseLines.controls.map((line: AbstractControl, index: number) => {
       if (line instanceof FormGroup) {
         return {
@@ -252,16 +387,19 @@ export class AddNote implements OnInit {
       }
       return null;
     }).filter(Boolean);
-    
+
     formData.append('lines', JSON.stringify(lines));
-    
+
     this.lineFiles.forEach((file, index) => {
       formData.append(`justificatif_${index}`, file);
     });
-    
+
     return formData;
   }
 
+  // ====================
+  // BROUILLON ET ANNULATION
+  // ====================
   onSaveDraft(): void {
     if (this.expenseNoteForm.valid) {
       const draftData = {
@@ -286,9 +424,10 @@ export class AddNote implements OnInit {
       };
 
       console.log('Brouillon enregistré:', draftData);
-      alert('Brouillon enregistré avec succès!');
+      this.showSuccess('Brouillon enregistré avec succès!');
     } else {
       this.markAllAsTouched();
+      this.showError('Veuillez corriger les erreurs avant de sauvegarder');
     }
   }
 
@@ -303,42 +442,26 @@ export class AddNote implements OnInit {
       projectId: '',
       noteDescription: ''
     });
-    
+
     while (this.expenseLines.length !== 0) {
       this.expenseLines.removeAt(0);
     }
     this.expenseLines.push(this.createExpenseLine());
-    
+
     this.lineFiles.clear();
     this.isDragOverArray = [false];
   }
 
-  getFileIcon(fileType: string): string {
-    if (fileType.includes('pdf')) return 'bi bi-filetype-pdf';
-    if (fileType.includes('image')) return 'bi bi-filetype-jpg';
-    return 'bi bi-file-earmark';
-  }
-
-  formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }
-
-  isLineValid(lineIndex: number): boolean {
-    const line = this.expenseLines.at(lineIndex);
-    return line ? line.valid : false;
-  }
-
+  // ====================
+  // GESTION DES ERREURS
+  // ====================
   getFormErrors(): string[] {
     const errors: string[] = [];
-    
+
     if (this.expenseNoteForm.get('projectId')?.errors) {
       errors.push('Le projet est obligatoire');
     }
-    
+
     this.expenseLines.controls.forEach((line: AbstractControl, index: number) => {
       if (line instanceof FormGroup) {
         if (line.get('categoryId')?.errors) errors.push(`Ligne ${index + 1}: La catégorie est obligatoire`);
@@ -347,9 +470,61 @@ export class AddNote implements OnInit {
         if (line.get('description')?.errors) errors.push(`Ligne ${index + 1}: La description est trop courte`);
       }
     });
-    
+
     return errors;
   }
+
+  // ====================
+  // CHARGEMENT DE BROUILLON
+  // ====================
+  loadDraft(): void {
+    const draftData = localStorage.getItem('expenseNoteDraft');
+    if (!draftData) {
+      this.showInfo('Aucun brouillon trouvé');
+      return;
+    }
+
+    try {
+      const draft = JSON.parse(draftData);
+      
+      if (confirm('Un brouillon a été trouvé. Voulez-vous le charger ?')) {
+        this.expenseNoteForm.patchValue({
+          projectId: draft.note.projectId,
+          noteDescription: draft.note.noteDescription
+        });
+
+        // Vider les lignes existantes
+        while (this.expenseLines.length !== 0) {
+          this.expenseLines.removeAt(0);
+        }
+
+        // Ajouter les lignes du brouillon
+        draft.lines.forEach((line: any) => {
+          const newLine = this.createExpenseLine();
+          newLine.patchValue({
+            categoryId: line.categoryId,
+            amount: line.amount,
+            expenseDate: line.expenseDate,
+            description: line.description
+          });
+          this.expenseLines.push(newLine);
+        });
+
+        this.isDragOverArray = new Array(this.expenseLines.length).fill(false);
+        this.showSuccess('Brouillon chargé avec succès');
+      }
+    } catch (error) {
+      console.error('Erreur lors du chargement du brouillon:', error);
+      this.showError('Erreur lors du chargement du brouillon');
+    }
+  }
+
+  // ====================
+  // DÉCONNEXION
+  // ====================
+  
+
+
 
   // 🔹 LOGOUT METHOD ADDED
 logout(): void {
@@ -367,7 +542,5 @@ async confirmLogout(): Promise<void> {
   this.ui.showLogoutConfirm = false;
   await this.authService.logout();
 }
-
-
 
 }

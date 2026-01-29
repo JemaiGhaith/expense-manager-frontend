@@ -15,10 +15,10 @@ export class AuthService {
   private userRoles: string[] = [];
 
   constructor() {
-    this.initialize();
+  //  this.initialize();
   }
 
-  private async initialize(): Promise<void> {
+ /* private async initialize(): Promise<void> {
     try {
       this.isAuthenticated = await this.keycloak.init({
         onLoad: 'check-sso',
@@ -36,7 +36,7 @@ export class AuthService {
       console.error('Auth initialization failed:', error);
     }
   }
-
+*/
   private async loadUserInfo(): Promise<void> {
     try {
       this.userProfile = await this.keycloak.loadUserProfile();
@@ -193,5 +193,11 @@ export class AuthService {
     console.log('User Profile:', this.userProfile);
     console.log('User Roles:', this.userRoles);
     console.log('==================');
+  }
+
+
+
+  async getUserProfile() {
+    return await this.keycloak.loadUserProfile();
   }
 }

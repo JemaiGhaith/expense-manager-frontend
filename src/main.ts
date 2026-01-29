@@ -14,4 +14,3 @@ if (environment.production) {
 
 bootstrapApplication(App, appConfig)
   .catch((err) => console.error(err));
-
