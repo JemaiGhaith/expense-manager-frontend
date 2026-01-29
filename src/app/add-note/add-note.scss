@@ -583,3 +583,56 @@
 .nav-cta {
   list-style: none;
 }
+.logout-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start; /* align at the top */
+  z-index: 99999;
+}
+
+.logout-popup {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px 25px;
+  width: 400px;       /* increased width */
+  max-width: 90%;
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25),
+              0 10px 10px rgba(0,0,0,0.22);
+  animation: popupFade 0.25s ease;
+  text-align: center;
+}
+
+.logout-popup p {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.logout-popup .popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.logout-popup .popup-actions button {
+  padding: 8px 18px;
+  font-size: 11px;
+  border-radius: 20px;
+}
+
+.logout-popup .popup-actions .ghost {
+  background: transparent;
+  border: 1px solid #FF4B2B;
+  color: #FF4B2B;
+}
+
+@keyframes popupFade {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}

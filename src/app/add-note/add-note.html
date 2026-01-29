@@ -308,3 +308,13 @@
     </div>
   </div>
 </div>
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

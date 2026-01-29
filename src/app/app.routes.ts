@@ -18,7 +18,7 @@ export const routes: Routes = [
     path: 'add-note',
     component: AddNote,
     canActivate: [canActivateAuthRole],
-    data: { role: 'USER' }
+    data: { role: 'EMPLOYEE' }
   },
   {
     path: 'forbidden',

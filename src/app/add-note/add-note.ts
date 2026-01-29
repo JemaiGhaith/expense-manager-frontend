@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { App } from '../app';
 import { AuthService } from '../../services/auth.service';
+import { UiStateService } from '../../services/ui-state.service';
 
 interface ExpenseLineForm {
   categoryId: FormControl<number | null>;
@@ -60,7 +61,7 @@ export class AddNote implements OnInit {
     { id: 6, name: 'Autre', description: 'Autres dépenses' }
   ];
 
-  constructor(private fb: FormBuilder, private keycloak: KeycloakService,private app: App) {
+  constructor(private fb: FormBuilder, private keycloak: KeycloakService,private app: App,public ui: UiStateService) {
     const today = new Date();
     this.maxDate = today.toISOString().split('T')[0];
 
@@ -351,9 +352,22 @@ export class AddNote implements OnInit {
   }
 
   // 🔹 LOGOUT METHOD ADDED
-  async logout(): Promise<void> {
-    await this.authService.logout();
-  }
+logout(): void {
+  console.log('Logout button clicked');
+  this.ui.showLogoutConfirm = true;
+}
+
+cancelLogout(): void {
+  console.log('Cancel clicked');
+  this.ui.showLogoutConfirm = false;
+}
+
+async confirmLogout(): Promise<void> {
+  console.log('Confirm clicked');
+  this.ui.showLogoutConfirm = false;
+  await this.authService.logout();
+}
+
 
 
 }

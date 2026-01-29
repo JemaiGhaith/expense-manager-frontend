@@ -1,5 +1,5 @@
 // angular import
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 
 // bootstrap import
@@ -9,6 +9,8 @@ import { NgbDropdownConfig } from '@ng-bootstrap/ng-bootstrap';
 import { ChatUserListComponent } from './chat-user-list/chat-user-list.component';
 import { ChatMsgComponent } from './chat-msg/chat-msg.component';
 import { SharedModule } from '../../../../shared/shared.module';
+import { AuthService } from '../../../../../../../services/auth.service';
+import { UiStateService } from '../../../../../../../services/ui-state.service';
 
 @Component({
   selector: 'app-nav-right',
@@ -28,13 +30,14 @@ import { SharedModule } from '../../../../shared/shared.module';
   ]
 })
 export class NavRightComponent {
+  private authService = inject(AuthService); // Inject auth service
   // public props
   visibleUserList: boolean;
   chatMessage: boolean;
   friendId!: number;
 
   // constructor
-  constructor() {
+  constructor(public ui: UiStateService) {
     this.visibleUserList = false;
     this.chatMessage = false;
   }
@@ -45,4 +48,21 @@ export class NavRightComponent {
     this.friendId = friendID;
     this.chatMessage = !this.chatMessage;
   }
+logout(): void {
+  console.log('Logout button clicked');
+  this.ui.showLogoutConfirm = true;
+}
+
+cancelLogout(): void {
+  console.log('Cancel clicked');
+  this.ui.showLogoutConfirm = false;
+}
+
+async confirmLogout(): Promise<void> {
+  console.log('Confirm clicked');
+  this.ui.showLogoutConfirm = false;
+  await this.authService.logout();
+}
+
+
 }

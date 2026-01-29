@@ -80,48 +80,74 @@
       </a>
     </div>
   </li>
-  <li>
-    <div class="dropdown drp-user" ngbDropdown placement="auto">
-      <a href="javascript:" ngbDropdownToggle>
-        <img src="assets/images/user/avatar-1.jpg" class="img-radius wid-40" alt="User-Profile-Image" />
-      </a>
-      <div class="dropdown-menu dropdown-menu-end profile-notification" ngbDropdownMenu>
-        <div class="pro-head">
-          <img src="assets/images/user/avatar-1.jpg" class="img-radius" alt="User-Profile-Image" />
-          <span>John Doe</span>
-          <a href="javascript:" class="dud-logout" title="Logout">
-            <i class="feather icon-log-out"></i>
-          </a>
-        </div>
-        <ul class="pro-body">
-          <li>
-            <a href="javascript:" class="dropdown-item">
-              <i class="feather icon-user"></i>
-              Profile
-            </a>
-          </li>
-          <li>
-            <a href="javascript:" class="dropdown-item">
-              <i class="feather icon-mail"></i>
-              My Messages
-            </a>
-          </li>
-          <li>
-            <a href="javascript:" class="dropdown-item">
-              <i class="feather icon-lock"></i>
-              Lock Screen
-            </a>
-          </li>
-          <li>
-            <a href="javascript:" class="dropdown-item">
-              <i class="feather icon-lock"></i>
-              Logout
-            </a>
-          </li>
-        </ul>
+<li>
+  <div class="dropdown drp-user" ngbDropdown placement="auto">
+    <a href="javascript:" ngbDropdownToggle>
+      <img
+        src="assets/images/user/avatar-1.jpg"
+        class="img-radius wid-40"
+        alt="User-Profile-Image"
+      />
+    </a>
+
+    <div class="dropdown-menu dropdown-menu-end profile-notification" ngbDropdownMenu>
+      <div class="pro-head">
+        <img
+          src="assets/images/user/avatar-1.jpg"
+          class="img-radius"
+          alt="User-Profile-Image"
+        />
+        <span>John Doe</span>
+
+        <!-- 🔹 Logout icon -->
+        <a
+          href="javascript:"
+          class="dud-logout"
+          title="Logout"
+          (click)="logout()"
+        >
+          <i class="feather icon-log-out"></i>
+        </a>
       </div>
+
+      <ul class="pro-body">
+        <li>
+          <a href="javascript:" class="dropdown-item">
+            <i class="feather icon-user"></i>
+            Profile
+          </a>
+        </li>
+
+        <li>
+          <a href="javascript:" class="dropdown-item">
+            <i class="feather icon-mail"></i>
+            My Messages
+          </a>
+        </li>
+
+        <li>
+          <a href="javascript:" class="dropdown-item">
+            <i class="feather icon-lock"></i>
+            Lock Screen
+          </a>
+        </li>
+
+        <!-- 🔹 Logout item -->
+        <li>
+          <a
+            href="javascript:"
+            class="dropdown-item"
+            (click)="logout()"
+          >
+            <i class="feather icon-log-out"></i>
+            Logout
+          </a>
+        </li>
+      </ul>
     </div>
-  </li>
+  </div>
+</li>
+
 </ul>
 
 @if (visibleUserList) {
@@ -150,3 +176,15 @@
     <app-chat-msg (ChatToggle)="this.chatMessage = !this.chatMessage" [friendId]="friendId" />
   </section>
 }
+<!-- your existing nav-right content -->
+
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

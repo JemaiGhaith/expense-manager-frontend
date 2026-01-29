@@ -146,7 +146,7 @@ export class AuthService {
     if (this.hasRole('ADMIN')) {
       console.log('Redirecting admin to dashboard');
       this.router.navigate(['/dashboard']);
-    } else if (this.hasRole('USER')) {
+    } else if (this.hasRole('EMPLOYEE')) {
       console.log('Redirecting user to add-note');
       this.router.navigate(['/add-note']);
     } else {
