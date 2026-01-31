@@ -1,0 +1,333 @@
+.main-content {
+  margin-top: 80px; /* Hauteur du header fixed */
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+}
+
+.page-header {
+  h1 {
+    font-size: 2rem !important; /* Réduit de display-5 à h2 */
+    font-weight: 600 !important; /* Réduit de fw-bold à fw-semibold */
+    margin-bottom: 0.75rem !important;
+    color: #de511a !important;
+  }
+
+  .lead {
+    font-size: 1rem !important; /* Réduit de lead à normal */
+    margin-bottom: 1rem !important;
+  }
+
+  .progress {
+    width: 80px; /* Réduit la largeur */
+    height: 3px; /* Réduit l'épaisseur */
+    margin: 0 auto;
+  }
+}
+
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
+}
+
+.bg-primary-soft {
+  background-color: rgba(238, 73, 67, 0.1);
+  color: #ec5126;
+}
+
+.card {
+  border: none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08) !important;
+  }
+}
+
+.card-header {
+  border-bottom: none;
+  height: 90px;
+}
+
+.form-floating {
+  label {
+    font-weight: 500;
+  }
+
+  .form-select, .form-control {
+    border: 2px solid #e2e8f0;
+    background-color: #fff;
+    transition: all 0.3s ease;
+    height: calc(3.5rem + 2px);
+    padding-top: 1.625rem;
+    padding-bottom: 0.625rem;
+
+    &:focus {
+      border-color: #f15f16;
+      box-shadow: 0 0 0 0.25rem rgb(217, 96, 9);
+      background-color: #fff;
+    }
+
+    &:disabled, &[readonly] {
+      background-color: #f8fafc;
+    }
+  }
+}
+
+.section-header {
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 2rem;
+}
+
+.expense-line-card {
+  background: #ffffff;
+  transition: all 0.3s ease;
+  border-left: 4px solid #ec6323 !important;
+
+  &:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+  }
+
+  &.border-warning {
+    border-left-color: #ffc107 !important;
+  }
+
+  &.border-success {
+    border-left-color: #198754 !important;
+  }
+}
+
+.line-number {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.drop-zone {
+  border: 2px dashed #cbd5e0;
+  border-radius: 0.75rem;
+  background-color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &:hover {
+    border-color: #94a3b8;
+    background-color: #f1f5f9;
+  }
+
+  &.drag-over {
+    border-color: #e9471f;
+    background-color: rgba(228, 120, 31, 0.821);
+
+    i, p, small {
+      color: #e67707 !important;
+    }
+  }
+}
+
+.file-preview {
+  border-left: 3px solid #e0640c;
+  transition: all 0.3s ease;
+
+  &:hover {
+    background-color: #f1f5f9;
+  }
+
+  .btn-outline-secondary:hover {
+    background-color: #e85b2c;
+    border-color: #ea5c15;
+    color: white;
+  }
+}
+
+.total-section {
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+  border: 2px solid #e2e8f0;
+
+  .total-amount {
+    display: inline-block;
+    padding: 1rem 2rem;
+    background: white;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  }
+}
+
+.action-buttons {
+  .btn {
+    padding: 0.75rem 2rem;
+    font-weight: 500;
+    transition: all 0.3s ease;
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+
+    &.btn-primary {
+      background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
+      border: none;
+
+      &:hover:not(:disabled) {
+        box-shadow: 0 5px 15px rgba(237, 98, 29, 0.922);
+      }
+
+      &:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+    }
+  }
+}
+
+.alert {
+  border: none;
+  border-radius: 0.75rem;
+
+  &.alert-warning {
+    background-color: rgba(255, 193, 7, 0.1);
+    border-left: 4px solid #ffc107;
+  }
+
+  &.alert-info {
+    background-color: rgba(13, 110, 253, 0.08);
+    border-left: 4px solid #fd690d;
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .main-content {
+    margin-top: 70px;
+    padding: 1rem;
+  }
+
+  .expense-line-card {
+    padding: 1.5rem !important;
+
+    .row > div {
+      margin-bottom: 1rem;
+    }
+
+    .row > div:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .action-buttons .d-flex {
+    flex-direction: column;
+    gap: 1rem;
+
+    > div {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+  }
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.expense-line-card {
+  animation: fadeIn 0.4s ease-out;
+}
+
+/* Custom scrollbar */
+.expense-lines-container {
+  max-height: 600px;
+  overflow-y: auto;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 10px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 10px;
+
+    &:hover {
+      background: #64748b;
+    }
+  }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+}
+
+.logo .sitename {
+  white-space: nowrap;
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.nav-cta {
+  list-style: none;
+}
+.logout-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start; /* align at the top */
+  z-index: 99999;
+}
+
+.logout-popup {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px 25px;
+  width: 400px;       /* increased width */
+  max-width: 90%;
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25),
+              0 10px 10px rgba(0,0,0,0.22);
+  animation: popupFade 0.25s ease;
+  text-align: center;
+}
+
+.logout-popup p {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.logout-popup .popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.logout-popup .popup-actions button {
+  padding: 8px 18px;
+  font-size: 11px;
+  border-radius: 20px;
+}
+
+.logout-popup .popup-actions .ghost {
+  background: transparent;
+  border: 1px solid #FF4B2B;
+  color: #FF4B2B;
+}
+
+@keyframes popupFade {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}

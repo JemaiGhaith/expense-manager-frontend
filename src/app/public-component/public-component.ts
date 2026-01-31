@@ -12,7 +12,7 @@ import { AuthService } from '../../services/auth.service';
 })
 export class PublicComponent implements OnInit, AfterViewInit {
   isBrowser: boolean;
-  private authService = inject(AuthService); // Inject auth service
+  private authService = inject(AuthService);
 
   constructor(
     @Inject(PLATFORM_ID) private platformId: Object
@@ -21,7 +21,15 @@ export class PublicComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
-    // Initialization logic
+    // Check if user is authenticated and redirect if needed
+    if (this.isBrowser) {
+      setTimeout(() => {
+        if (this.isAuthenticated) {
+          console.log('🔄 User is authenticated on home page, checking for redirect...');
+          // The roleRedirectGuard will handle the redirect
+        }
+      }, 100);
+    }
   }
 
   ngAfterViewInit(): void {
@@ -31,6 +39,7 @@ export class PublicComponent implements OnInit, AfterViewInit {
   }
 
   async login(): Promise<void> {
+    console.log('🔐 Login button clicked');
     await this.authService.login();
   }
 
@@ -38,7 +47,6 @@ export class PublicComponent implements OnInit, AfterViewInit {
     await this.authService.logout();
   }
 
-  // Add getters for template
   get isAuthenticated(): boolean {
     return this.authService.getIsAuthenticated();
   }
@@ -47,7 +55,13 @@ export class PublicComponent implements OnInit, AfterViewInit {
     return this.authService.getUserName();
   }
 
-  // Rest of your existing methods remain the same...
+  // Add a method to debug auth state
+  debugAuth(): void {
+    console.log('=== DEBUG AUTH ===');
+    this.authService.debugAuthState();
+  }
+
+  // Rest of your existing methods...
   private async initializeThirdPartyLibraries(): Promise<void> {
     try {
       await this.loadScript('assets/js/main.js');

@@ -1,4 +1,3 @@
-// auth.service.ts
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
@@ -15,10 +14,10 @@ export class AuthService {
   private userRoles: string[] = [];
 
   constructor() {
-  //  this.initialize();
+    this.initialize();
   }
 
- /* private async initialize(): Promise<void> {
+  private async initialize(): Promise<void> {
     try {
       this.isAuthenticated = await this.keycloak.init({
         onLoad: 'check-sso',
@@ -28,15 +27,57 @@ export class AuthService {
 
       if (this.isAuthenticated) {
         await this.loadUserInfo();
-        console.log('Auth initialized - User authenticated');
+        console.log('✅ Auth initialized - User authenticated');
+        console.log('👤 User roles:', this.userRoles);
       } else {
-        console.log('Auth initialized - User not authenticated');
+        console.log('ℹ️ Auth initialized - User not authenticated');
       }
     } catch (error) {
-      console.error('Auth initialization failed:', error);
+      console.error('❌ Auth initialization failed:', error);
     }
   }
-*/
+
+  async initUser(): Promise<void> {
+    try {
+      // Update auth state first
+      this.isAuthenticated = this.keycloak.authenticated || false;
+      
+      if (this.isAuthenticated) {
+        // Wait for token
+        const token = await this.keycloak.token;
+        if (token) {
+          localStorage.setItem('kc_token', token);
+          console.log('🔹 Keycloak token saved in localStorage');
+        }
+
+        // Parse token to get claims
+        const tokenParsed = this.keycloak.tokenParsed;
+        if (!tokenParsed) return;
+
+        // Extract roles from token
+        this.userRoles = this.extractRolesFromToken(tokenParsed);
+        console.log('🎭 User roles extracted:', this.userRoles);
+
+        const keycloakId = tokenParsed['sub'];
+        if (!keycloakId) {
+          console.error('❌ Keycloak ID is missing in token');
+          return;
+        }
+
+        console.log('Keycloak ID from token:', keycloakId);
+        localStorage.setItem('employeeId', keycloakId);
+        console.log('Saved employeeId in localStorage:', keycloakId);
+
+        // Load user profile for other info
+        this.userProfile = await this.keycloak.loadUserProfile();
+        console.log('🔹 User profile loaded:', this.userProfile);
+
+      }
+    } catch (err) {
+      console.error('❌ Error initializing user in AuthService:', err);
+    }
+  }
+
   private async loadUserInfo(): Promise<void> {
     try {
       this.userProfile = await this.keycloak.loadUserProfile();
@@ -47,7 +88,7 @@ export class AuthService {
       
       if (token) {
         this.userRoles = this.extractRolesFromToken(token);
-        console.log('User roles extracted:', this.userRoles);
+        console.log('🎭 User roles extracted:', this.userRoles);
       }
     } catch (error) {
       console.error('Failed to load user info:', error);
@@ -57,18 +98,23 @@ export class AuthService {
   private extractRolesFromToken(token: any): string[] {
     const roles: string[] = [];
     
+    console.log('🔍 Extracting roles from token:', token);
+    
     if (token.realm_access?.roles) {
+      console.log('📋 Realm roles:', token.realm_access.roles);
       roles.push(...token.realm_access.roles);
     }
     
     if (token.resource_access) {
       for (const client in token.resource_access) {
         if (token.resource_access[client]?.roles) {
+          console.log(`📋 ${client} roles:`, token.resource_access[client].roles);
           roles.push(...token.resource_access[client].roles);
         }
       }
     }
     
+    console.log('✅ All extracted roles:', roles);
     return [...new Set(roles)];
   }
 
@@ -76,8 +122,8 @@ export class AuthService {
     console.log('🔐 Login initiated');
     
     try {
-      // Always redirect to add-note after login
-      const redirectUri = `${window.location.origin}/add-note`;
+      // Redirect to home page after login - NOT to add-note
+      const redirectUri = `${window.location.origin}`;
       
       if (this.isAuthenticated) {
         console.log('Already authenticated, redirecting...');
@@ -97,69 +143,64 @@ export class AuthService {
     console.log('🚪 Logout initiated');
     
     try {
-      // DO NOT clear localStorage/sessionStorage before logout
-      // Let Keycloak handle the logout flow first
-      
       // Get redirect URI
       const redirectUri = `${window.location.origin}`;
       
       console.log('Calling keycloak.logout()...');
       
-      // Perform Keycloak logout - this will clear the Keycloak session
+      // Perform Keycloak logout
       await this.keycloak.logout({ redirectUri });
-      
-      // Keycloak will handle redirecting back to redirectUri
-      // The session will be properly terminated
       
     } catch (error) {
       console.error('Logout error:', error);
-      
-      // If logout fails, fallback to clearing everything
       this.forceClearAndRedirect();
     }
   }
 
   private forceClearAndRedirect(): void {
-    // Only use this as a fallback
     console.warn('Forcing clear and redirect...');
     
-    // Clear local state
     this.isAuthenticated = false;
     this.userProfile = null;
     this.userRoles = [];
     
-    // Clear storage
     localStorage.clear();
     sessionStorage.clear();
     
-    // Clear cookies
     document.cookie.split(';').forEach(cookie => {
       const cookieName = cookie.split('=')[0].trim();
       document.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
     });
     
-    // Redirect to home
     window.location.href = '/';
   }
 
   private redirectBasedOnRole(): void {
+    console.log('🔄 Redirecting based on roles:', this.userRoles);
+    
+    // IMPORTANT: Check for highest privilege role first
     if (this.hasRole('ADMIN')) {
-      console.log('Redirecting admin to dashboard');
+      console.log('✅ Redirecting admin to dashboard');
       this.router.navigate(['/dashboard']);
+    } else if (this.hasRole('MANAGER')) {
+      console.log('✅ Redirecting manager to expense-notes');
+      this.router.navigate(['/expense-notes']);
     } else if (this.hasRole('EMPLOYEE')) {
-      console.log('Redirecting user to add-note');
+      console.log('✅ Redirecting employee to add-note');
       this.router.navigate(['/add-note']);
     } else {
-      console.log('No specific role, redirecting to home');
+      console.log('⚠️ No specific role, redirecting to home');
       this.router.navigate(['/']);
     }
   }
 
   // Helper methods
   hasRole(role: string): boolean {
-    return this.userRoles.some(r => 
+    const hasRole = this.userRoles.some(r => 
       r.toUpperCase() === role.toUpperCase()
     );
+    console.log(`🔍 Checking role ${role}: ${hasRole}`);
+    return hasRole;
   }
 
   isAdmin(): boolean {
@@ -190,12 +231,11 @@ export class AuthService {
     console.log('=== AUTH DEBUG ===');
     console.log('Authenticated:', this.isAuthenticated);
     console.log('Keycloak token present:', !!this.keycloak.token);
+    console.log('Keycloak authenticated:', this.keycloak.authenticated);
     console.log('User Profile:', this.userProfile);
     console.log('User Roles:', this.userRoles);
     console.log('==================');
   }
-
-
 
   async getUserProfile() {
     return await this.keycloak.loadUserProfile();

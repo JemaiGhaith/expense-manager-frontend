@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Category, Project } from '../app/add-note/add-note';
+import { ExpenseNote } from '../app/model/expense-note.model';
 
 @Injectable({
   providedIn: 'root'
@@ -40,4 +41,31 @@ export class ExpenseApiService {
   submitExpenseNote(formData: FormData): Observable<any> {
     return this.http.post(`${this.BASE_URL}/expenses`, formData);
   }
+  // expense-api.service.ts
+getNotesByEmployee(employeeId: string) {
+  const token = localStorage.getItem('kc_token'); // get the token
+
+  return this.http.get<any[]>(
+    `http://localhost:8888/api/expenses/employee/${employeeId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}` // include token
+      }
+    }
+  );
+}
+
+  getAllExpenseNotes(): Observable<ExpenseNote[]> {
+    const token = localStorage.getItem('kc_token'); // get the token
+    return this.http.get<any[]>(
+    `${this.BASE_URL}/expenses`,
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}` // include token
+      }
+    }
+  );
+  }
+
+
 }

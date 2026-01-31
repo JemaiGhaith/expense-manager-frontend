@@ -4,11 +4,15 @@ import { SignInUp } from './sign-in-up/sign-in-up';
 import { AddNote } from './add-note/add-note';
 import { canActivateAuthRole } from './guards/auth-role.guard';
 import { ForbiddenComponent } from './forbidden/forbidden.component';
+import { MyExpenseNotes } from './my-expense-notes/my-expense-notes';
+import { ExpenseNotes } from './expense-notes/expense-notes';
+import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this import
 
 export const routes: Routes = [
   {
     path: '',
-    component: PublicComponent
+    component: PublicComponent,
+    canActivate: [roleRedirectGuard] // Add guard to home page
   },
   {
     path: 'login',
@@ -19,6 +23,16 @@ export const routes: Routes = [
     component: AddNote,
     canActivate: [canActivateAuthRole],
     data: { role: 'EMPLOYEE' }
+  },
+  { 
+    path: 'Myexpense-notes', 
+    component: MyExpenseNotes 
+  },
+  { 
+    path: 'expense-notes', 
+    component: ExpenseNotes,
+    canActivate: [canActivateAuthRole],
+    data: { role: 'MANAGER' }
   },
   {
     path: 'forbidden',
