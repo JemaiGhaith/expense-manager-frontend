@@ -1,4 +1,3 @@
-import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -8,6 +7,7 @@ import { AuthService } from '../../services/auth.service';
 import { formatDate } from '@angular/common';
 import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseApiService } from '../../services/expense-api.service';
+import { Component, inject, OnInit } from '@angular/core';
 
 // ====================
 // INTERFACES
@@ -106,6 +106,7 @@ categories: Category[] = [];
     });
 
     this.isDragOverArray = [false];
+    lines: this.fb.array([])
   }
 
   async ngOnInit(): Promise<void> {
@@ -140,19 +141,24 @@ loadCategories(): void {
   // ====================
   // FONCTIONS UTILITAIRES
   // ====================
-  async loadCurrentUser(): Promise<void> {
+async loadCurrentUser(): Promise<void> {
   try {
-    const profile = await this.authService.getUserProfile();
-    const attributes: any = profile?.attributes;
-
-    this.currentEmployeeId = attributes?.employeeId
-      ? parseInt(attributes.employeeId[0])
-      : 1;
+    const idFromStorage = localStorage.getItem('employeeId');
+    if (idFromStorage && !isNaN(+idFromStorage)) {
+      this.currentEmployeeId = +idFromStorage;
+    } else {
+      const profile = await this.authService.getUserProfile();
+      const attributes: any = profile?.attributes;
+      this.currentEmployeeId = attributes?.employeeId && !isNaN(parseInt(attributes.employeeId[0]))
+        ? parseInt(attributes.employeeId[0])
+        : 0; // ou null si tu veux forcer l'erreur
+    }
   } catch (e) {
-    console.error(e);
-    this.currentEmployeeId = 1;
+    console.error('Erreur lors du chargement de l’utilisateur', e);
+    this.currentEmployeeId = 0; // fallback
   }
 }
+
 
 
   private showSuccess(message: string): void {
@@ -202,15 +208,17 @@ loadCategories(): void {
   }
 
   createExpenseLine(): FormGroup {
-    const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
-    
-    return this.fb.group({
-      categoryId: ['', Validators.required],
-      amount: ['', [Validators.required, Validators.min(0.01)]],
-      expenseDate: [today, Validators.required],
-      description: ['', [Validators.required, Validators.minLength(5)]]
-    });
-  }
+  const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
+
+  return this.fb.group({
+    categoryId: ['', Validators.required],
+    amount: ['', [Validators.required, Validators.min(0.01)]],
+    expenseDate: [today, Validators.required],
+    description: ['', [Validators.required, Validators.minLength(5)]],
+   // justificatifPath: ['', Validators.required] // stockera le nom du fichier
+  });
+}
+
 
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
@@ -320,10 +328,13 @@ loadCategories(): void {
     }, 0);
   }
 
-  getCategoryPlafond(categoryId: number): number {
-    const category = this.categories.find(c => c.id === categoryId);
-    return category ? (category.plafond || 0) : 0;
-  }
+ getCategoryPlafond(categoryId: number | null): number {
+  if (!categoryId) return 0;
+
+  const category = this.categories.find(c => c.id === +categoryId);
+  return category?.plafond ?? 0;
+}
+
 
   checkCategoryLimit(lineIndex: number): boolean {
     const line = this.expenseLines.at(lineIndex);
@@ -346,56 +357,169 @@ loadCategories(): void {
   // ====================
   // SOUMISSION DU FORMULAIRE
   // ====================
-  onSubmit(): void {
-    if (this.expenseNoteForm.valid) {
-      this.isSubmitting = true;
-      this.markAllFormGroupsTouched(this.expenseNoteForm);
 
-      const formData = this.prepareFormData();
-      console.log('Données à envoyer:', formData);
+  private validateFiles(): boolean {
+  let allFilesPresent = true;
 
-      setTimeout(() => {
-        this.isSubmitting = false;
-        this.showSuccess('Note de frais soumise avec succès!');
-        this.resetForm();
-      }, 2000);
-    } else {
-      this.markAllAsTouched();
-      this.showError('Veuillez corriger les erreurs dans le formulaire');
+  this.expenseLines.controls.forEach((line: AbstractControl, index: number) => {
+    if (!this.lineFiles.has(index)) {
+      allFilesPresent = false;
+      this.showError(`La ligne ${index + 1} nécessite un justificatif.`);
     }
-  }
+  });
 
-  private prepareFormData(): FormData {
-    const formData = new FormData();
+  return allFilesPresent;
+}
+isAllJustificatifsPresent(): boolean {
+  return this.expenseLines.controls.every((_, index) =>
+    this.lineFiles.has(index)
+  );
+}
 
-    const noteData = {
-      projectId: this.expenseNoteForm.get('projectId')?.value,
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value,
-      totalAmount: this.calculateTotalAmount()
+
+private prepareFormData(): FormData {
+  const formData = new FormData();
+
+  // NOTE
+  const note = {
+    employeeId: this.currentEmployeeId,
+    projectId: this.expenseNoteForm.get('projectId')?.value
+  };
+
+  // LINES (sans fichier)
+  const lines = this.expenseLines.controls.map((line: AbstractControl) => {
+    const fg = line as FormGroup;
+    return {
+      categoryId: fg.get('categoryId')?.value,
+      amount: fg.get('amount')?.value,
+      expenseDate: fg.get('expenseDate')?.value,
+      description: fg.get('description')?.value
     };
+  });
 
-    formData.append('note', JSON.stringify(noteData));
+  formData.append(
+    'note',
+    new Blob([JSON.stringify(note)], { type: 'application/json' })
+  );
 
-    const lines = this.expenseLines.controls.map((line: AbstractControl, index: number) => {
-      if (line instanceof FormGroup) {
-        return {
-          categoryId: line.get('categoryId')?.value,
-          amount: line.get('amount')?.value,
-          expenseDate: line.get('expenseDate')?.value,
-          description: line.get('description')?.value
-        };
+  formData.append(
+    'lines',
+    new Blob([JSON.stringify(lines)], { type: 'application/json' })
+  );
+
+  // FILES (1 fichier par ligne, même ordre)
+  this.lineFiles.forEach(file => {
+    formData.append('files', file);
+  });
+
+  return formData;
+}
+
+
+get isFormValid(): boolean {
+  // Formulaire principal valide
+  const noteValid = this.expenseNoteForm.valid;
+
+  // Toutes les lignes de frais doivent avoir un fichier justificatif
+  const allFilesPresent = this.expenseLines.controls.every((_, index) =>
+    this.lineFiles.has(index)
+  );
+
+  return noteValid && allFilesPresent;
+}
+
+ onSubmit(): void {
+  
+console.log('Employee ID utilisé:', this.getEmployeeId());
+
+  this.markAllFormGroupsTouched(this.expenseNoteForm);
+
+  /*if (!this.expenseNoteForm.valid) {
+    this.showError('Veuillez remplir tous les champs');
+    return;
+  }*/
+
+  if (!this.validatePlafonds()) return;
+
+  this.isSubmitting = true;
+  const payload = this.preparePayload();
+
+  this.expenseApi.submitExpenseNote(payload).subscribe({
+    next: () => {
+      this.isSubmitting = false;
+      this.showSuccess('Note de frais soumise avec succès');
+      this.resetForm();
+    },
+    error: (err) => {
+      this.isSubmitting = false;
+      console.error(err);
+      this.showError('Erreur lors de la soumission');
+    }
+  });
+}
+
+
+
+private validatePlafonds(): boolean {
+  let allOk = true;
+  this.expenseLines.controls.forEach((line: AbstractControl, index: number) => {
+    if (line instanceof FormGroup) {
+      const categoryId = line.get('categoryId')?.value;
+      const amount = parseFloat(line.get('amount')?.value);
+      const plafond = this.getCategoryPlafond(categoryId);
+
+      if (amount > plafond) {
+        this.showError(`La ligne ${index + 1} dépasse le plafond de ${plafond}€ pour cette catégorie.`);
+        allOk = false;
       }
-      return null;
-    }).filter(Boolean);
+    }
+  });
+  return allOk;
+}
 
-    formData.append('lines', JSON.stringify(lines));
+private preparePayload(): any {
+  const note = {
+    employeeId: this.getEmployeeId(),
+    projectId: parseInt(this.expenseNoteForm.get('projectId')?.value),
+    status: 'EN_ATTENTE',
+    totalAmount: this.calculateTotalAmount(),
+    managerComment: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
 
-    this.lineFiles.forEach((file, index) => {
-      formData.append(`justificatif_${index}`, file);
-    });
+  const lines = this.expenseLines.controls.map((line: AbstractControl, index: number) => {
+    const fg = line as FormGroup;
+    return {
+      description: fg.get('description')?.value,
+      amount: parseFloat(fg.get('amount')?.value),
+      expenseNoteId: null,
+      categoryId: parseInt(fg.get('categoryId')?.value),
+          expenseDate: fg.get('expenseDate')?.value || this.today, // ← ici on prend la date sélectionnée ou aujourd'hui
+ // convertir en number
+      justificatifPath: this.lineFiles.get(index)?.name || null
+    };
+  });
 
-    return formData;
-  }
+  const payload = { note, lines };
+  console.log('format envoyéééé !!!!!!', payload);
+  return payload;
+}
+
+
+
+
+
+private getEmployeeId(): string {
+  const id = localStorage.getItem('employeeId');
+  console.log('ID depuis localStorage:', id);
+  console.log('Type de l\'ID:', typeof id);
+  
+  // Retourne l'ID s'il existe, sinon une chaîne vide ou une valeur par défaut
+  return id || ''; // ou return id || '0'; selon vos besoins
+}
+
+
 
   // ====================
   // BROUILLON ET ANNULATION
@@ -543,4 +667,4 @@ async confirmLogout(): Promise<void> {
   await this.authService.logout();
 }
 
-}
+} 

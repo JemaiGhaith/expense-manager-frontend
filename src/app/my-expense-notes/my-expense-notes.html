@@ -72,9 +72,12 @@
                 </span>
               </td>
               <td>
-                <button class="btn btn-sm btn-outline-primary">
-                  <i class="bi bi-eye"></i> Détails
-                </button>
+              <button class="btn btn-info"
+        (click)="openDetails(note.id)">
+  Détails
+</button>
+
+
               </td>
             </tr>
           </tbody>
@@ -101,3 +104,76 @@
   </div>
 </div>
 
+
+<!-- ===== DETAILS POPUP ===== -->
+<div class="details-overlay" *ngIf="showDetailsModal">
+  <div class="details-popup">
+
+    <!-- HEADER -->
+    <div class="details-header">
+      <h4>
+        <i class="bi bi-receipt-cutoff me-2"></i>
+        Détails des lignes de frais
+      </h4>
+      <button class="btn-close" (click)="closeModal()"></button>
+    </div>
+
+    <!-- BODY -->
+    <div class="details-body">
+
+      <div *ngIf="selectedLines.length === 0" class="alert alert-info text-center">
+        Aucune ligne trouvée
+      </div>
+
+      <div *ngFor="let line of selectedLines; let i = index"
+           class="expense-line-card mb-3 p-3">
+
+        <div class="row g-3 align-items-center">
+
+          <div class="col-md-3">
+            <strong>Catégorie</strong><br>
+<span class="badge bg-info">
+    {{ getCategoryName(line.categoryId) }}
+  </span>          </div>
+
+          <div class="col-md-2">
+            <strong>Montant</strong><br>
+            <span class="fw-bold text-primary">
+              {{ line.amount }} DT
+            </span>
+          </div>
+
+          <div class="col-md-2">
+            <strong>Date</strong><br>
+            {{ line.expenseDate | date:'dd/MM/yyyy' }}
+          </div>
+
+          <div class="col-md-3">
+            <strong>Description</strong><br>
+            {{ line.description }}
+          </div>
+
+          <div class="col-md-2">
+            <strong>Justificatif</strong><br>
+            <span *ngIf="line.justificatifPath; else noJustif">
+              {{ line.justificatifPath }}
+            </span>
+            <ng-template #noJustif>
+              <span class="text-muted">—</span>
+            </ng-template>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div class="details-footer">
+      <button class="btn btn-outline-secondary" (click)="closeModal()">
+        Fermer
+      </button>
+    </div>
+
+  </div>
+</div>

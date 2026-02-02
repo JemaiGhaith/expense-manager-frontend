@@ -6,6 +6,7 @@ import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { UiStateService } from '../../services/ui-state.service';
 import { AuthService } from '../../services/auth.service';
 import { KeycloakService } from 'keycloak-angular';
+import { Category } from '../add-note/add-note';
 
 @Component({
   selector: 'app-my-expense-notes',
@@ -25,14 +26,37 @@ export class MyExpenseNotes implements OnInit {
   employeeId!: string;  // <-- change from number to string
   notes: any[] = [];
   loading = true;
+categories: Category[] = [];
 
   constructor(
     public ui: UiStateService,
     private route: ActivatedRoute,
     private expenseService: ExpenseApiService
   ) {}
+selectedLines: any[] = [];
+showDetailsModal = false;
+
+openDetails(noteId: number) {
+  this.expenseService.getExpenseLines(noteId).subscribe({
+    next: (lines) => {
+      this.selectedLines = lines;
+      this.showDetailsModal = true;
+    },
+    error: (err) => {
+      console.error('Erreur chargement lignes', err);
+    }
+  });
+}
+
+closeModal() {
+  this.showDetailsModal = false;
+}
 
 async ngOnInit(): Promise<void> { 
+
+  this.loadCategories();
+
+
   try {
     // employeeId is now a string (Keycloak sub)
     this.employeeId = localStorage.getItem('employeeId')!; 
@@ -81,4 +105,22 @@ async ngOnInit(): Promise<void> {
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();
   }
+
+
+  categoryMap = new Map<number, string>();
+
+loadCategories() {
+  this.expenseService.getCategories().subscribe(data => {
+data.forEach(c => {
+  if (c.id !== undefined) {
+    this.categoryMap.set(c.id, c.name);
+  }
+});
+  });
+}
+
+getCategoryName(categoryId: number | null): string {
+  return categoryId ? this.categoryMap.get(categoryId) || '—' : '—';
+}
+
 }

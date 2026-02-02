@@ -131,7 +131,7 @@
                         </label>
                         <div class="mt-1">
                           <small class="text-muted" *ngIf="line.get('categoryId')?.value">
-                            Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'EUR':'symbol' }}
+Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'symbol':'1.2-2' }}
                           </small>
                         </div>
                       </div>
@@ -187,7 +187,7 @@
                     <div class="col-12">
                       <div class="justificatif-upload">
                         <label class="form-label">
-                          <i class="bi bi-paperclip me-1"></i>Justificatif (optionnel)
+                          <i class="bi bi-paperclip me-1"></i>Justificatif 
                         </label>
                         
                         <!-- ZONE DE DROP -->
@@ -213,9 +213,12 @@
                               </label>
                             </div>
                             
-                            <small class="text-muted d-block mt-2">
-                              PDF, JPG, PNG, DOC (max 5MB)
-                            </small>
+                          <small class="text-danger"
+  *ngIf="!getLineFile(i) && expenseLines.at(i).touched">
+  Justificatif obligatoire
+</small>
+
+
                           </div>
                         </div>
 
@@ -246,8 +249,9 @@
                       <div>
                         <small class="fw-medium">Dépassement de plafond détecté</small><br>
                         <small>
-                          Montant: {{ line.get('amount')?.value | currency:'EUR':'symbol' }} > 
-                          Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'EUR':'symbol' }}
+                         Montant: {{ line.get('amount')?.value | currency:'TND':'symbol':'1.2-2' }} > 
+Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'symbol':'1.2-2' }}
+
                         </small>
                       </div>
                     </div>
@@ -271,7 +275,7 @@
                   </div>
                   <div class="col-md-4 text-end">
                     <div class="total-amount">
-                      <span class="h2 text-primary fw-bold">{{ calculateTotalAmount() | currency:'EUR':'symbol':'1.2-2' }}</span>
+<span class="h2 text-primary fw-bold">{{ calculateTotalAmount() | currency:'TND':'symbol':'1.2-2' }}</span>
                       <div class="text-muted small">TTC</div>
                     </div>
                   </div>
@@ -290,8 +294,9 @@
                     </button>
                   </div>
                   <div>
+                
                     <button type="submit" class="btn btn-primary px-5" 
-                            [disabled]="expenseNoteForm.invalid || isSubmitting">
+                            [disabled]="!isFormValid" >
                       <span *ngIf="!isSubmitting">
                         <i class="bi bi-send-check me-2"></i>Soumettre la note
                       </span>
