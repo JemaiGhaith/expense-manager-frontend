@@ -330,4 +330,102 @@
 @keyframes popupFade {
   from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: translateY(0); }
+}/* Manager Layout */
+.manager-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 80px;
+  box-shadow: 2px 0 8px rgba(0,0,0,0.04);
+}
+
+.nav-link.active {
+  background: linear-gradient(135deg, rgba(238, 73, 67, 0.1) 0%, rgba(255, 89, 12, 0.1) 100%);
+  color: #de511a !important;
+  border: 1px solid rgba(222, 81, 26, 0.2);
+}
+
+.nav-link {
+  color: #4a5568;
+  transition: all 0.2s ease;
+}
+
+.nav-link:hover:not(.active) {
+  background-color: #f7fafc;
+  color: #2d3748;
+}
+
+.support-card {
+  background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
+}
+
+/* Expense Cards */
+.expense-card {
+  cursor: pointer;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.expense-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08) !important;
+}
+
+/* Status Badges */
+.bg-warning { background-color: #ffc107 !important; }
+.bg-success { background-color: #198754 !important; }
+.bg-danger { background-color: #dc3545 !important; }
+
+/* Soft backgrounds */
+.bg-primary-soft { background-color: rgba(222, 81, 26, 0.1); }
+.bg-success-soft { background-color: rgba(25, 135, 84, 0.1); }
+.bg-danger-soft { background-color: rgba(220, 53, 69, 0.1); }
+.bg-info-soft { background-color: rgba(13, 202, 240, 0.1); }
+
+/* Offcanvas Custom */
+.offcanvas {
+  border-left: 1px solid #e2e8f0;
+}
+
+/* Modal Custom */
+.modal-content {
+  border-radius: 16px;
+}
+
+/* Responsive */
+@media (max-width: 992px) {
+  .manager-layout {
+    grid-template-columns: 1fr;
+  }
+  
+  .sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-header h1 {
+    font-size: 1.75rem !important;
+  }
+  
+  .offcanvas {
+    width: 100% !important;
+  }
+}
+.m-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 60px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  z-index: 1030;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
 }

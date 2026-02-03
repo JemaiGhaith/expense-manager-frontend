@@ -1,0 +1,426 @@
+<!-- ===== HEADER ===== -->
+<header class="header fixed-top border-bottom shadow-sm" 
+        style="z-index: 1030; height: 75px; 
+               background: linear-gradient(90deg, #f3725c 0%, #8b9dfc 100%);">
+  <div class="container-fluid px-3">
+    <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
+      
+      <!-- Left: Logo -->
+      <div class="d-flex align-items-center">
+        <!-- Logo (mobile & desktop) -->
+        <a routerLink="/" class="text-decoration-none">
+          <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
+            Coral-io
+          </h5>
+        </a>
+      </div>
+
+      <!-- Right: User Menu -->
+      <div class="d-flex align-items-center">
+        <!-- User Info -->
+        <div class="dropdown me-3">
+          <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+                  data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px;">
+              <i class="feather icon-user" style="font-size: 1rem;"></i>
+            </div>
+            <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">Manager</span>
+            <i class="feather icon-chevron-down ms-1 small"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+            <li><a class="dropdown-item" href="#"><i class="feather icon-user me-2"></i> Mon profil</a></li>
+            <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
+          </ul>
+        </div>
+
+        <!-- Logout Button (mobile) -->
+        <button class="btn btn-outline-light btn-sm d-lg-none" (click)="logout()">
+          <i class="feather icon-log-out"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+
+<div class="manager-layout container-fluid p-0" style="margin-top: 0 !important;">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar bg-white border-end border-light-subtle d-flex flex-column" style="height: calc(100vh - 70px);">
+    <ng-scrollbar style="height: 100%;">
+      <div class="navbar-content p-4">
+        <!-- Navigation -->
+        <ul class="nav flex-column mb-5">
+          <!-- Group: Dashboard -->
+          <li class="nav-item mb-2">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/" routerLinkActive="active">
+                <i class="feather icon-home me-3 text-primary"></i>
+                <span>Accueil</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
+                <i class="feather icon-file-text me-3 text-primary"></i>
+                <span>les notes de frais</span>
+              </a>
+            </div>
+          </li>
+
+          <!-- Group: Documentation -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules">
+                <i class="feather icon-info me-3 text-info"></i>
+                <span>Règles de remboursement</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+                <i class="feather icon-mail me-3 text-info"></i>
+                <span>Contact</span>
+              </a>
+            </div>
+          </li>
+
+          <!-- Direct Link: Support -->
+          <li class="nav-item mb-5">
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
+              <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
+              <span>Support</span>
+              <i class="feather icon-external-link ms-auto text-muted small"></i>
+            </a>
+          </li>
+        </ul>
+
+        <!-- Support Card -->
+        <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
+          <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
+          <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
+          <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
+          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">
+            Contacter le support
+          </a>
+        </div>
+
+        <!-- Version - Removed version display since property doesn't exist -->
+        <div class="version text-center">
+          <span class="badge bg-light text-muted fw-normal px-3 py-2">
+            Gestion des notes de frais
+          </span>
+        </div>
+      </div>
+    </ng-scrollbar>
+  </aside>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content py-4 px-lg-4">
+    <div class="container-fluid">
+      <!-- Page Header -->
+      <div class="page-header mb-4">
+        <h1 class="display-6 fw-semibold mb-2" style="color: #de511a;">Notes de frais à traiter</h1>
+        <p class="lead text-muted mb-4">Cliquez sur une note pour consulter les détails et prendre une décision</p>
+        
+        <!-- Stats Summary - Using computed properties -->
+        <div class="row mb-4">
+          <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body">
+                <div class="d-flex align-items-center">
+                  <div class="flex-shrink-0">
+                    <div class="bg-primary-soft rounded-circle p-3">
+                      <i class="feather icon-clock text-primary fs-4"></i>
+                    </div>
+                  </div>
+                  <div class="flex-grow-1 ms-3">
+                    <h6 class="text-muted mb-1">En attente</h6>
+                    <h4 class="fw-bold mb-0">{{ getPendingCount(expenseNotes) }}</h4>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body">
+                <div class="d-flex align-items-center">
+                  <div class="flex-shrink-0">
+                    <div class="bg-success-soft rounded-circle p-3">
+                      <i class="feather icon-check-circle text-success fs-4"></i>
+                    </div>
+                  </div>
+                  <div class="flex-grow-1 ms-3">
+                    <h6 class="text-muted mb-1">Validées</h6>
+                    <h4 class="fw-bold mb-0">{{ getValidatedCount(expenseNotes) }}</h4>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body">
+                <div class="d-flex align-items-center">
+                  <div class="flex-shrink-0">
+                    <div class="bg-danger-soft rounded-circle p-3">
+                      <i class="feather icon-x-circle text-danger fs-4"></i>
+                    </div>
+                  </div>
+                  <div class="flex-grow-1 ms-3">
+                    <h6 class="text-muted mb-1">Refusées</h6>
+                    <h4 class="fw-bold mb-0">{{ getRejectedCount(expenseNotes) }}</h4>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body">
+                <div class="d-flex align-items-center">
+                  <div class="flex-shrink-0">
+                    <div class="bg-info-soft rounded-circle p-3">
+                      <i class="feather icon-dollar-sign text-info fs-4"></i>
+                    </div>
+                  </div>
+                  <div class="flex-grow-1 ms-3">
+                    <h6 class="text-muted mb-1">Montant total</h6>
+                    <h4 class="fw-bold mb-0">{{ getTotalAmount(expenseNotes) | currency:'EUR' }}</h4>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          <!-- LOADING -->
+          <div *ngIf="loading" class="text-center py-5">
+            <div class="spinner-grow text-primary" style="width: 3rem; height: 3rem;" role="status">
+              <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="text-muted mt-3">Chargement des notes de frais...</p>
+          </div>
+
+          <!-- ERROR -->
+          <div *ngIf="error" class="alert alert-danger alert-dismissible fade show d-flex align-items-center" role="alert">
+            <i class="feather icon-alert-triangle me-2"></i>
+            <div>Erreur lors du chargement des notes de frais. Veuillez réessayer.</div>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+          </div>
+
+          <!-- LIST -->
+          <div *ngIf="!loading && expenseNotes.length > 0" class="row g-3">
+            <div class="col-md-6 col-lg-4" *ngFor="let note of expenseNotes">
+              <div class="expense-card card border-0 shadow-sm h-100" [class.border-start]="true" 
+                   [class.border-start-5]="true"
+                   [class.border-warning]="note.status === 'EN_ATTENTE'"
+                   [class.border-success]="note.status === 'VALIDEE'"
+                   [class.border-danger]="note.status === 'REFUSEE'"
+                   (click)="selectNote(note)">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                      <h6 class="fw-semibold mb-1">Note #{{ note.id }}</h6>
+                      <span class="badge" [ngClass]="{
+                        'bg-warning': note.status === 'EN_ATTENTE',
+                        'bg-success': note.status === 'VALIDEE',
+                        'bg-danger': note.status === 'REFUSEE'
+                      }">
+                        {{ note.status }}
+                      </span>
+                    </div>
+                    <span class="text-primary fw-bold">{{ note.totalAmount | currency:'EUR' }}</span>
+                  </div>
+                  
+                  <div class="mb-3">
+                    <div class="d-flex align-items-center mb-2">
+                      <i class="feather icon-user me-2 text-muted"></i>
+                      <small class="text-muted">{{ note.employeeId }}</small>
+                    </div>
+                    <div class="d-flex align-items-center mb-2">
+                      <i class="feather icon-calendar me-2 text-muted"></i>
+                      <small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small>
+                    </div>
+                    <div class="d-flex align-items-center">
+                      <i class="feather icon-briefcase me-2 text-muted"></i>
+                      <small class="text-muted">{{ note.projectId }}</small>
+                    </div>
+                  </div>
+                  
+                  <div class="d-flex justify-content-between align-items-center">
+                    <button class="btn btn-outline-primary btn-sm" (click)="selectNote(note); $event.stopPropagation()">
+                      Voir détails
+                    </button>
+                    <i class="feather icon-chevron-right text-muted"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- EMPTY -->
+          <div *ngIf="!loading && expenseNotes.length === 0" class="text-center py-5">
+            <div class="mb-4">
+              <i class="feather icon-file-text display-1 text-muted opacity-25"></i>
+            </div>
+            <h5 class="fw-semibold mb-2">Aucune note de frais à traiter</h5>
+            <p class="text-muted mb-4">Toutes les notes de frais ont été traitées ou aucune n'est en attente.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== MOBILE SIDEBAR ===== -->
+<div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" style="z-index: 1040;">
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title" style="color: #de511a;">
+      <i class="feather icon-menu me-2"></i>
+      Menu
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <ul class="nav flex-column">
+      <li class="nav-item mb-2">
+        <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+        <div class="nav-group ps-3">
+          <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/" data-bs-dismiss="offcanvas">
+            <i class="feather icon-home me-3 text-primary"></i>
+            <span>Accueil</span>
+          </a>
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" data-bs-dismiss="offcanvas">
+            <i class="feather icon-file-text me-3 text-primary"></i>
+            <span>Les notes de frais</span>
+          </a>
+        </div>
+      </li>
+      <li class="nav-item mb-4">
+        <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+        <div class="nav-group ps-3">
+          <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules" data-bs-dismiss="offcanvas">
+            <i class="feather icon-info me-3 text-info"></i>
+            <span>Règles de remboursement</span>
+          </a>
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact" data-bs-dismiss="offcanvas">
+            <i class="feather icon-mail me-3 text-info"></i>
+            <span>Contact</span>
+          </a>
+        </div>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- ===== DETAILS PANEL ===== -->
+<div class="offcanvas offcanvas-end shadow-lg" tabindex="-1" id="noteDetails" [class.show]="selectedNote" 
+     style="width: 500px; z-index: 1050;" data-bs-backdrop="static">
+  <div class="offcanvas-header border-bottom">
+    <div>
+      <h5 class="offcanvas-title fw-semibold">Détails de la note</h5>
+      <p class="text-muted small mb-0">#{{ selectedNote?.id }}</p>
+    </div>
+    <button type="button" class="btn-close" (click)="closeDetails()"></button>
+  </div>
+  <div class="offcanvas-body p-0">
+    <ng-scrollbar *ngIf="selectedNote" style="height: calc(100vh - 120px);">
+      <div class="p-4">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-start mb-4">
+          <div>
+            <span class="badge fs-6 fw-normal px-3 py-2 mb-2" [ngClass]="{
+              'bg-warning': selectedNote.status === 'EN_ATTENTE',
+              'bg-success': selectedNote.status === 'VALIDEE',
+              'bg-danger': selectedNote.status === 'REFUSEE'
+            }">
+              {{ selectedNote.status }}
+            </span>
+            <h3 class="fw-bold mb-0" style="color: #de511a;">{{ selectedNote.totalAmount | currency:'EUR' }}</h3>
+          </div>
+        </div>
+
+        <!-- Details -->
+        <div class="section-header mb-4">
+          <h6 class="fw-semibold mb-3">Informations générales</h6>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label small text-muted mb-1">Employé</label>
+              <p class="fw-medium mb-0">{{ selectedNote.employeeId }}</p>
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-muted mb-1">Projet</label>
+              <p class="fw-medium mb-0">{{ selectedNote.projectId }}</p>
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-muted mb-1">Date de création</label>
+              <p class="fw-medium mb-0">{{ selectedNote.createdAt | date:'dd/MM/yyyy' }}</p>
+            </div>
+            <!-- Removed submittedAt since property doesn't exist -->
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="mt-5 pt-4 border-top">
+          <div class="d-grid gap-2">
+            <button class="btn btn-success btn-lg py-3" 
+                    (click)="validate(selectedNote)" 
+                    [disabled]="selectedNote.status !== 'EN_ATTENTE'">
+              <i class="feather icon-check-circle me-2"></i>
+              Valider la note
+            </button>
+            <button class="btn btn-outline-danger btn-lg py-3" 
+                    (click)="reject(selectedNote)" 
+                    [disabled]="selectedNote.status !== 'EN_ATTENTE'">
+              <i class="feather icon-x-circle me-2"></i>
+              Refuser la note
+            </button>
+            <button class="btn btn-outline-secondary mt-2" (click)="closeDetails()">
+              Fermer
+            </button>
+          </div>
+        </div>
+      </div>
+    </ng-scrollbar>
+  </div>
+</div>
+
+<!-- ===== LOGOUT MODAL ===== -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-body p-4">
+        <div class="text-center mb-4">
+          <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+            <i class="feather icon-log-out fs-2 text-warning"></i>
+          </div>
+          <h5 class="modal-title fw-semibold mb-2">Déconnexion</h5>
+          <p class="text-muted mb-0">Êtes-vous sûr de vouloir vous déconnecter ?</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">
+            Annuler
+          </button>
+          <button type="button" class="btn btn-warning flex-fill" (click)="confirmLogout()" data-bs-dismiss="modal">
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm" style="z-index: 1070;">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

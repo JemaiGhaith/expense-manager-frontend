@@ -1,104 +1,547 @@
-<!-- ===== HEADER (INCHANGÉ) ===== -->
-<header id="header" class="header d-flex align-items-center fixed-top">
-  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between">
-    <a href="index.html" class="logo d-flex align-items-center me-auto me-xl-0">
-      <h1 class="sitename"><b>Coral-io</b></h1>
-    </a>
+<!-- ===== HEADER ===== -->
+<header class="header fixed-top border-bottom shadow-sm" 
+        style="z-index: 1030; height: 75px; 
+               background: linear-gradient(90deg, #f3725c 0%, #8b9dfc 100%);">
+  <div class="container-fluid px-3">
+    <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
+      
+      <!-- Left: Logo -->
+      <div class="d-flex align-items-center">
+        <a routerLink="/manager-home" class="text-decoration-none">
+          <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
+            Coral-io - Manager
+          </h5>
+        </a>
+      </div>
 
-    <nav class="navmenu">
-      <ul>
-        <li><a [routerLink]="['/']">Accueil</a></li>
-        <li><a class="active" [routerLink]="['/expense-notes']">Toutes les notes</a></li>
-      </ul>
-    </nav>
-
-    <button class="btn-getstarted" (click)="logout()">Déconnexion</button>
+      <!-- Right: User Menu -->
+      <div class="d-flex align-items-center">
+        <div class="dropdown me-3">
+          <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+                  data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px;">
+              <i class="feather icon-user" style="font-size: 1rem;"></i>
+            </div>
+            <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">Manager</span>
+            <i class="feather icon-chevron-down ms-1 small"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+            <li><a class="dropdown-item" routerLink="/manager-home"><i class="feather icon-home me-2"></i> Tableau de bord</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
   </div>
 </header>
 
-<!-- ===== MAIN ===== -->
-<main class="main-content">
-  <div class="container-lg py-5">
+<div class="manager-layout container-fluid p-0" style="margin-top: 0 !important;">
+  
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar bg-white border-end border-light-subtle d-flex flex-column" style="height: calc(100vh - 70px);">
+    <ng-scrollbar style="height: 100%;">
+      <div class="navbar-content p-4">
+        <!-- Navigation -->
+        <ul class="nav flex-column mb-5">
+          <!-- Group: Dashboard -->
+          <li class="nav-item mb-2">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
+                <i class="feather icon-home me-3 text-primary"></i>
+                <span>Tableau de bord</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/manager-notes" routerLinkActive="active">
+                <i class="feather icon-file-text me-3 text-primary"></i>
+                <span>Notes de frais</span>
+              </a>
+            </div>
+          </li>
 
-    <!-- ===== TITRE ===== -->
-    <div class="row justify-content-center mb-5">
-      <div class="col-lg-10">
-        <div class="page-header text-center">
-          <h1 class="display-5 fw-bold text-primary mb-3">Liste des Notes de Frais</h1>
-          <p class="lead text-muted">Consultation de toutes les notes de frais enregistrées</p>
-          <div class="progress" style="height: 4px;">
-            <div class="progress-bar bg-primary" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+          <!-- Group: Documentation -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules">
+                <i class="feather icon-info me-3 text-info"></i>
+                <span>Règles de remboursement</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+                <i class="feather icon-mail me-3 text-info"></i>
+                <span>Contact</span>
+              </a>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </ng-scrollbar>
+  </aside>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content py-4 px-lg-4">
+    <div class="container-fluid">
+      
+      <!-- Page Header -->
+      <div class="page-header mb-4">
+        <h1 class="display-6 fw-semibold mb-2" style="color: #de511a;">Gestion des notes de frais</h1>
+        <p class="lead text-muted mb-4">Consultez et traitez les notes de frais des employés</p>
+      </div>
+
+      <!-- Statistiques -->
+      <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+          <div class="card border-0 bg-primary bg-opacity-10">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="text-muted mb-1">Total</h6>
+                  <h3 class="fw-bold mb-0">{{ getStats().total }}</h3>
+                </div>
+                <i class="feather icon-file-text display-6 text-primary opacity-50"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+          <div class="card border-0 bg-warning bg-opacity-10">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="text-muted mb-1">En attente</h6>
+                  <h3 class="fw-bold mb-0">{{ getStats().pending }}</h3>
+                </div>
+                <i class="feather icon-clock display-6 text-warning opacity-50"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+          <div class="card border-0 bg-success bg-opacity-10">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="text-muted mb-1">Validées</h6>
+                  <h3 class="fw-bold mb-0">{{ getStats().validated }}</h3>
+                </div>
+                <i class="feather icon-check-circle display-6 text-success opacity-50"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+          <div class="card border-0 bg-danger bg-opacity-10">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 class="text-muted mb-1">Total montant</h6>
+                  <h3 class="fw-bold mb-0">{{ getStats().totalAmount | currency:'EUR' }}</h3>
+                </div>
+                <i class="feather icon-dollar-sign display-6 text-danger opacity-50"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtres -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label">Statut</label>
+              <select class="form-select" [(ngModel)]="statusFilter">
+                <option value="ALL">Tous les statuts</option>
+                <option value="EN_ATTENTE">En attente</option>
+                <option value="VALIDEE">Validées</option>
+                <option value="REFUSEE">Refusées</option>
+                <option value="REMBOURSEE">Remboursées</option>
+              </select>
+            </div>
+            
+            <div class="col-md-3">
+              <label class="form-label">Date début</label>
+              <input type="date" class="form-control" [(ngModel)]="startDate">
+            </div>
+            
+            <div class="col-md-3">
+              <label class="form-label">Date fin</label>
+              <input type="date" class="form-control" [(ngModel)]="endDate">
+            </div>
+            
+            <div class="col-md-3">
+              <label class="form-label">Recherche</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="feather icon-search"></i></span>
+                <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm">
+              </div>
+            </div>
+            
+            <div class="col-12">
+              <div class="d-flex justify-content-end gap-2">
+                <button class="btn btn-outline-secondary" (click)="clearFilters()">
+                  <i class="feather icon-x me-2"></i>Réinitialiser
+                </button>
+                <button class="btn btn-primary" (click)="loadNotes()">
+                  <i class="feather icon-refresh-cw me-2"></i>Actualiser
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Liste des notes -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+          
+          <!-- LOADING -->
+          <div *ngIf="loading" class="text-center py-5">
+            <div class="spinner-grow text-primary" style="width: 3rem; height: 3rem;" role="status">
+              <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="text-muted mt-3">Chargement des notes de frais...</p>
+          </div>
+
+          <!-- ERROR -->
+          <div *ngIf="error" class="alert alert-danger alert-dismissible fade show d-flex align-items-center" role="alert">
+            <i class="feather icon-alert-triangle me-2"></i>
+            <div>Erreur lors du chargement des notes de frais. Veuillez réessayer.</div>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" (click)="error = false"></button>
+          </div>
+
+          <!-- LIST -->
+          <div *ngIf="!loading && filteredNotes.length > 0">
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Employé</th>
+                    <th>Projet</th>
+                    <th>Date création</th>
+                    <th>Montant total</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let note of filteredNotes" (click)="selectNote(note)" style="cursor: pointer;">
+                    <td class="fw-semibold">#{{ note.id }}</td>
+                    <td>{{ note.employeeId }}</td>
+                    <td>{{ getProjectName(note.projectId) }}</td>
+                    <td>{{ note.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="fw-bold">{{ note.totalAmount | currency:'EUR' }}</td>
+                    <td>
+                      <span class="badge" [ngClass]="getStatusClass(note.status)">
+                        {{ getStatusText(note.status) }}
+                      </span>
+                    </td>
+                    <td>
+                      <button class="btn btn-outline-primary btn-sm" (click)="selectNote(note); $event.stopPropagation()">
+                        <i class="feather icon-eye me-1"></i> Voir
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            
+            <div class="mt-3 text-muted small">
+              Affichage de {{ filteredNotes.length }} note(s) sur {{ expenseNotes.length }}
+            </div>
+          </div>
+
+          <!-- EMPTY -->
+          <div *ngIf="!loading && filteredNotes.length === 0" class="text-center py-5">
+            <div class="mb-4">
+              <i class="feather icon-file-text display-1 text-muted opacity-25"></i>
+            </div>
+            <h5 class="fw-semibold mb-2">Aucune note de frais trouvée</h5>
+            <p class="text-muted mb-4">Aucune note ne correspond aux critères de recherche.</p>
+            <button class="btn btn-primary" (click)="clearFilters()">
+              <i class="feather icon-refresh-cw me-2"></i>Réinitialiser les filtres
+            </button>
           </div>
         </div>
       </div>
     </div>
+  </main>
+</div>
 
-    <!-- ===== LOADING ===== -->
-    <div *ngIf="loading" class="text-center">
-      <div class="spinner-border text-primary"></div>
-    </div>
-
-    <!-- ===== ERROR ===== -->
-    <div *ngIf="error" class="alert alert-danger text-center">
-      Erreur lors du chargement des notes de frais
-    </div>
-
-    <!-- ===== TABLE ===== -->
-    <div *ngIf="!loading && expenseNotes.length > 0" class="row justify-content-center">
-      <div class="col-lg-10">
-        <div class="card shadow-lg border-0 rounded-3">
-          <div class="card-header bg-primary text-white py-3">
-            <h5 class="mb-0">
-              <i class="bi bi-receipt me-2"></i>Notes de frais
-            </h5>
+<!-- ===== DÉTAILS NOTE ===== -->
+<div class="modal fade" id="noteDetailsModal" tabindex="-1" aria-hidden="true" [class.show]="selectedNote" 
+     [style.display]="selectedNote ? 'block' : 'none'">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header border-bottom">
+        <div>
+          <h5 class="modal-title fw-bold">
+            <i class="feather icon-file-text me-2" style="color: #de511a;"></i>
+            Note de frais #{{ selectedNote?.id }}
+          </h5>
+          <p class="text-muted small mb-0">{{ selectedNote?.createdAt | date:'dd/MM/yyyy HH:mm' }}</p>
+        </div>
+        <button type="button" class="btn-close" (click)="closeDetails()"></button>
+      </div>
+      
+      <div class="modal-body p-4">
+        
+        <!-- En-tête -->
+        <div class="row mb-4">
+          <div class="col-md-4">
+            <div class="card bg-light">
+              <div class="card-body">
+                <h6 class="text-muted small mb-2">EMPLOYÉ</h6>
+                <h4 class="fw-bold mb-0">{{ selectedNote?.employeeId }}</h4>
+              </div>
+            </div>
           </div>
-
-          <div class="card-body p-4">
-            <table class="table table-hover align-middle">
-              <thead class="table-light">
+          
+          <div class="col-md-4">
+            <div class="card bg-light">
+              <div class="card-body">
+                <h6 class="text-muted small mb-2">PROJET</h6>
+                <h4 class="fw-bold mb-0">{{ getProjectName(selectedNote?.projectId || 0) }}</h4>
+              </div>
+            </div>
+          </div>
+          
+          <div class="col-md-4">
+            <div class="card" [ngClass]="{
+              'bg-warning bg-opacity-10': selectedNote?.status === 'EN_ATTENTE',
+              'bg-success bg-opacity-10': selectedNote?.status === 'VALIDEE',
+              'bg-danger bg-opacity-10': selectedNote?.status === 'REFUSEE'
+            }">
+              <div class="card-body">
+                <h6 class="text-muted small mb-2">STATUT</h6>
+                <h4 class="fw-bold mb-0">
+                  <span class="badge" [ngClass]="getStatusClass(selectedNote?.status)">
+                    {{ getStatusText(selectedNote?.status) }}
+                  </span>
+                </h4>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Montant total -->
+        <div class="text-center mb-5">
+          <h6 class="text-muted mb-2">MONTANT TOTAL</h6>
+          <h1 class="display-4 fw-bold" style="color: #de511a;">
+            {{ selectedNote?.totalAmount | currency:'EUR' }}
+          </h1>
+        </div>
+        
+        <!-- Description de la note -->
+        <div class="mb-5" *ngIf="selectedNote?.noteDescription">
+          <h6 class="fw-semibold mb-3">
+            <i class="feather icon-message-square me-2"></i>Description de la note
+          </h6>
+          <div class="card border">
+            <div class="card-body">
+              <p class="mb-0">{{ selectedNote?.noteDescription }}</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Lignes de frais -->
+        <h6 class="fw-semibold mb-3">
+          <i class="feather icon-list me-2"></i>Lignes de frais
+        </h6>
+        
+        <!-- Loading lines -->
+        <div *ngIf="loadingDetails" class="text-center py-3">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Chargement...</span>
+          </div>
+          <p class="text-muted mt-2">Chargement des détails...</p>
+        </div>
+        
+        <!-- Lines table -->
+        <div *ngIf="!loadingDetails && selectedNoteLines.length > 0">
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Projet</th>
+                  <th>Catégorie</th>
+                  <th>Description</th>
                   <th>Date</th>
-                  <th>Total</th>
-                  <th>Statut</th>
+                  <th>Montant</th>
+                  <th>Justificatif</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let note of expenseNotes">
-                  <td>{{ note.id }}</td>
-                  <td>{{ note.projectId }}</td>
-                  <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
-                  <td>{{ note.totalAmount | currency:'EUR' }}</td>
+                <tr *ngFor="let line of selectedNoteLines">
                   <td>
-                    <span [class]="getStatusClass(note.status)">
-                      {{ note.status }}
+                    <span class="badge bg-info">
+                      {{ getCategoryName(line.categoryId) }}
                     </span>
+                  </td>
+                  <td>{{ line.description }}</td>
+                  <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
+                  <td class="fw-bold">{{ line.amount | currency:'EUR' }}</td>
+                  <td>
+                    <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
+                      <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
+                      <small>{{ getFileType(line.justificatifPath) }}</small>
+                    </span>
+                    <span *ngIf="!line.justificatifPath" class="text-muted">
+                      <i class="bi bi-file-earmark-x"></i> Non fourni
+                    </span>
+                  </td>
+                  <td>
+                    <button *ngIf="line.justificatifPath" 
+                            class="btn btn-outline-primary btn-sm"
+                            (click)="previewFile(line.justificatifPath!)"
+                            [disabled]="downloadingFile === line.justificatifPath">
+                      <span *ngIf="downloadingFile === line.justificatifPath">
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                      </span>
+                      <span *ngIf="downloadingFile !== line.justificatifPath">
+                        <i class="feather icon-download me-1"></i>
+                      </span>
+                      Télécharger
+                    </button>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
+        
+        <!-- No lines -->
+        <div *ngIf="!loadingDetails && selectedNoteLines.length === 0" class="text-center py-4">
+          <i class="feather icon-list display-4 text-muted opacity-25 mb-3"></i>
+          <p class="text-muted">Aucune ligne de frais trouvée pour cette note.</p>
+        </div>
+        
+        <!-- Commentaire manager -->
+        <div class="mb-4" *ngIf="selectedNote?.managerComment">
+          <h6 class="fw-semibold mb-3">
+            <i class="feather icon-message-circle me-2"></i>Commentaire du manager
+          </h6>
+          <div class="card border">
+            <div class="card-body">
+              <p class="mb-0">{{ selectedNote?.managerComment }}</p>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+      
+      <!-- Actions -->
+      <div class="modal-footer border-top">
+        <div class="d-flex justify-content-between w-100">
+          <div>
+            <button class="btn btn-outline-secondary" (click)="closeDetails()">
+              <i class="feather icon-x me-2"></i>Fermer
+            </button>
+          </div>
+          
+          <div class="d-flex gap-2" *ngIf="selectedNote?.status === 'EN_ATTENTE'">
+            <button class="btn btn-success" (click)="validateNote()">
+              <i class="feather icon-check-circle me-2"></i>Valider
+            </button>
+            <button class="btn btn-outline-danger" (click)="openRejectModal()">
+              <i class="feather icon-x-circle me-2"></i>Refuser
+            </button>
+          </div>
+          
+          <div *ngIf="selectedNote?.status !== 'EN_ATTENTE'">
+            <span class="text-muted small">
+              Note déjà traitée
+            </span>
+          </div>
+        </div>
       </div>
     </div>
-
-    <!-- ===== EMPTY ===== -->
-    <div *ngIf="!loading && expenseNotes.length === 0"
-         class="alert alert-info text-center">
-      Aucune note de frais trouvée
-    </div>
-
   </div>
+</div>
 
-  <!-- ===== LOGOUT POPUP (INCHANGÉ) ===== -->
-  <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
-    <div class="logout-popup">
-      <p>Voulez-vous vraiment vous déconnecter ?</p>
-      <div class="popup-actions">
-        <button class="ghost" (click)="cancelLogout()">Annuler</button>
-        <button (click)="confirmLogout()">Oui</button>
+<!-- ===== MODAL REFUS ===== -->
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true" [class.show]="showRejectModal" 
+     [style.display]="showRejectModal ? 'block' : 'none'">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-danger">
+          <i class="feather icon-x-circle me-2"></i>Refuser la note
+        </h5>
+        <button type="button" class="btn-close" (click)="closeRejectModal()"></button>
+      </div>
+      
+      <div class="modal-body p-4">
+        <div class="alert alert-warning mb-4">
+          <i class="feather icon-alert-triangle me-2"></i>
+          Vous êtes sur le point de refuser la note #{{ selectedNote?.id }}. Cette action est irréversible.
+        </div>
+        
+        <div class="mb-3">
+          <label class="form-label fw-semibold">
+            <i class="feather icon-message-square me-1"></i>Commentaire de refus
+          </label>
+          <textarea class="form-control" rows="4" 
+                    placeholder="Veuillez indiquer la raison du refus..."
+                    [(ngModel)]="rejectComment"></textarea>
+          <div class="form-text">Ce commentaire sera visible par l'employé.</div>
+        </div>
+      </div>
+      
+      <div class="modal-footer border-top">
+        <button class="btn btn-outline-secondary" (click)="closeRejectModal()">
+          Annuler
+        </button>
+        <button class="btn btn-danger" 
+                (click)="rejectNote()" 
+                [disabled]="!rejectComment.trim()">
+          Confirmer le refus
+        </button>
       </div>
     </div>
   </div>
-</main>
+</div>
+
+<!-- Backdrop -->
+<div class="modal-backdrop fade show" *ngIf="selectedNote || showRejectModal" 
+     (click)="selectedNote ? closeDetails() : closeRejectModal()"></div>
+
+<!-- ===== LOGOUT MODAL ===== -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-body p-4">
+        <div class="text-center mb-4">
+          <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+            <i class="feather icon-log-out fs-2 text-warning"></i>
+          </div>
+          <h5 class="modal-title fw-semibold mb-2">Déconnexion</h5>
+          <p class="text-muted mb-0">Êtes-vous sûr de vouloir vous déconnecter ?</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">
+            Annuler
+          </button>
+          <button type="button" class="btn btn-warning flex-fill" (click)="confirmLogout()" data-bs-dismiss="modal">
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm" style="z-index: 1070;">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

@@ -20,8 +20,8 @@ export const roleRedirectGuard: CanActivateFn = (route, state) => {
       console.log('🔄 Redirecting ADMIN to dashboard');
       return router.parseUrl('/dashboard');
     } else if (authService.hasRole('MANAGER')) {
-      console.log('🔄 Redirecting MANAGER to expense-notes');
-      return router.parseUrl('/expense-notes');
+      console.log('🔄 Redirecting MANAGER to manager home');
+      return router.parseUrl('/manager-home');
     } else if (authService.hasRole('EMPLOYEE')) {
       console.log('🔄 Redirecting EMPLOYEE to add-note');
       return router.parseUrl('/add-note');

@@ -183,8 +183,8 @@ export class AuthService {
       console.log('✅ Redirecting admin to dashboard');
       this.router.navigate(['/dashboard']);
     } else if (this.hasRole('MANAGER')) {
-      console.log('✅ Redirecting manager to expense-notes');
-      this.router.navigate(['/expense-notes']);
+      console.log('✅ Redirecting manager to manager home');
+      this.router.navigate(['/manager-home']);
     } else if (this.hasRole('EMPLOYEE')) {
       console.log('✅ Redirecting employee to add-note');
       this.router.navigate(['/add-note']);

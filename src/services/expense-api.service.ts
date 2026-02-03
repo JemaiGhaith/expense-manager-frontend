@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Category, Project } from '../app/add-note/add-note';
+import { Category, ExpenseLine, Project } from '../app/add-note/add-note';
 import { ExpenseNote } from '../app/model/expense-note.model';
 
 @Injectable({
@@ -115,6 +115,39 @@ getExpenseLines(noteId: number) {
     `http://localhost:8888/api/expenses/${noteId}/lines`
   );
 }
+  submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
+    console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
+    
+    // CORRECTION: Le bon endpoint est /expenses/upload (pas /upload)
+    return this.http.post(`${this.BASE_URL}/expenses/upload`, formData, {
+      reportProgress: true,
+      observe: 'body',
+      responseType: 'json'
+    });
+  }
+// Dans expense-api.service.ts
+downloadFile(employeeId: number | string, filename: string): Observable<Blob> {
+      const token = localStorage.getItem('kc_token'); // get the token
+  return this.http.get(
+    `${this.BASE_URL}/expenses/files/${employeeId}/${filename}`,
+    { responseType: 'blob',      
+      headers: {
+          Authorization: `Bearer ${token || ''}` // include token
+      }
+   }
+  );
+}
 
 
+getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
+  return this.http.get<ExpenseLine[]>(`${this.BASE_URL}/expenses/${noteId}/lines`);
+}
+
+validateExpenseNote(noteId: number): Observable<ExpenseNote> {
+  return this.http.put<ExpenseNote>(`${this.BASE_URL}/expenses/validate/${noteId}`, {});
+}
+
+refuseExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
+  return this.http.put<ExpenseNote>(`${this.BASE_URL}/expenses/refuse/${noteId}?comment=${encodeURIComponent(comment)}`, {});
+}
 }

@@ -7,6 +7,7 @@ import { ForbiddenComponent } from './forbidden/forbidden.component';
 import { MyExpenseNotes } from './my-expense-notes/my-expense-notes';
 import { ExpenseNotes } from './expense-notes/expense-notes';
 import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this import
+import { ManagerHome } from './manager-home/manager-home';
 
 export const routes: Routes = [
   {
@@ -27,6 +28,12 @@ export const routes: Routes = [
   { 
     path: 'Myexpense-notes', 
     component: MyExpenseNotes 
+  },
+  { 
+    path: 'manager-home', 
+    component: ManagerHome,
+    canActivate: [canActivateAuthRole],
+    data: { role: 'MANAGER' }
   },
   { 
     path: 'expense-notes', 
