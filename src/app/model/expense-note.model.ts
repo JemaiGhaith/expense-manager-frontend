@@ -1,6 +1,7 @@
 export interface ExpenseNote {
   id?: number;
-  employeeId: number;
+  employeeId: string;
+  employeeName?: string; // <-- add this
   projectId: number;
   status?: ExpenseStatus;
   totalAmount?: number;

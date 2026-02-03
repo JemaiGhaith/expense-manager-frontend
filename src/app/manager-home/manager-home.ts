@@ -12,6 +12,8 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
 import { NavLeftComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-left/nav-left.component';
 import { NavRightComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-right/nav-right.component';
 import { SharedModule } from '../Dashboard/theme/shared/shared.module';
+import { UserApiService } from '../../services/user-api.service';
+import { map, catchError, of, forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-manager-home',
@@ -56,7 +58,9 @@ export class ManagerHome implements OnInit {
 
   constructor(
     private expenseService: ExpenseApiService,
-    private keycloak: KeycloakService
+    private keycloak: KeycloakService,
+      private userService: UserApiService, // <-- inject
+
   ) {
     this.menuClass = false;
     this.collapseStyle = 'none';
@@ -67,18 +71,49 @@ export class ManagerHome implements OnInit {
     this.loadAllNotes();
   }
 
-  loadAllNotes(): void {
-    this.expenseService.getAllExpenseNotes().subscribe({
-      next: data => {
-        this.expenseNotes = data;
-        this.loading = false;
-      },
-      error: () => {
-        this.error = true;
-        this.loading = false;
-      }
-    });
-  }
+loadAllNotes(): void {
+  this.expenseService.getAllExpenseNotes().subscribe({
+    next: notes => {
+      console.log('Expense notes fetched:', notes);
+
+      const observables = notes.map(note =>
+        this.userService.getUserById(note.employeeId)
+          .pipe(
+            map(user => {
+              console.log(`User fetched for employeeId ${note.employeeId}:`, user);
+              note.employeeName = `${user.firstName} ${user.lastName}`;
+              return note;
+            }),
+            catchError(err => {
+              console.error(`Failed to fetch user for employeeId ${note.employeeId}:`, err);
+              note.employeeName = 'Unknown';
+              return of(note);
+            })
+          )
+      );
+
+      forkJoin(observables).subscribe({
+        next: updatedNotes => {
+          console.log('All notes after mapping users:', updatedNotes);
+          this.expenseNotes = updatedNotes;
+          this.loading = false;
+        },
+        error: err => {
+          console.error('Error in forkJoin:', err);
+          this.error = true;
+          this.loading = false;
+        }
+      });
+    },
+    error: err => {
+      console.error('Failed to fetch expense notes:', err);
+      this.error = true;
+      this.loading = false;
+    }
+  });
+}
+
+
 
   // ✅ Add these helper methods for statistics
   getPendingCount(notes: ExpenseNote[]): number {

@@ -14,6 +14,7 @@ import { NavRightComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-r
 import { SharedModule } from '../Dashboard/theme/shared/shared.module';
 import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseLine, Category, Project } from '../add-note/add-note';
+import { UserApiService } from '../../services/user-api.service';
 
 @Component({
   selector: 'app-expense-notes',
@@ -45,7 +46,8 @@ export class ExpenseNotes implements OnInit {
   selectedNoteLines: ExpenseLine[] = [];
   categories: Category[] = [];
   projects: Project[] = [];
-  
+  users: Record<string, string> = {}; // key = employeeId, value = "Name"
+
   loading = true;
   loadingDetails = false;
   error = false;
@@ -64,7 +66,9 @@ export class ExpenseNotes implements OnInit {
   downloadingFile: string | null = null;
   
   constructor(
-    private keycloak: KeycloakService
+    private keycloak: KeycloakService,
+    private userService: UserApiService, // <-- inject
+  
   ) {}
   
   ngOnInit(): void {
@@ -72,21 +76,51 @@ export class ExpenseNotes implements OnInit {
     this.loadCategories();
     this.loadProjects();
   }
-  
-  loadNotes(): void {
-    this.loading = true;
-    this.expenseApi.getAllExpenseNotes().subscribe({
-      next: (data) => {
-        this.expenseNotes = data;
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Erreur chargement notes:', err);
-        this.error = true;
-        this.loading = false;
-      }
-    });
+  getEmployeeName(id: string): void {
+  if (!id) return;
+
+  // Already fetched
+  if (this.users[id]) return;
+
+  this.userService.getUserById(id).subscribe({
+    next: (user) => {
+      this.users[id] = `${user.firstName} ${user.lastName}`; // customize with your UserDto structure
+    },
+    error: (err) => {
+      console.error('Erreur fetching user:', err);
+      this.users[id] = `#${id}`; // fallback
+    }
+  });
+}
+getSelectedEmployeeName(): string {
+  if (!this.selectedNote?.employeeId) {
+    return 'Chargement…';
   }
+
+  return this.users[this.selectedNote.employeeId] || 'Chargement…';
+}
+
+loadNotes(): void {
+  this.loading = true;
+  this.expenseApi.getAllExpenseNotes().subscribe({
+    next: (data) => {
+      this.expenseNotes = data;
+
+      // For each note, fetch the employee name
+      this.expenseNotes.forEach(note => {
+        this.getEmployeeName(note.employeeId);
+      });
+
+      this.loading = false;
+    },
+    error: (err) => {
+      console.error('Erreur chargement notes:', err);
+      this.error = true;
+      this.loading = false;
+    }
+  });
+}
+
   
   loadCategories(): void {
     this.expenseApi.getCategories().subscribe({

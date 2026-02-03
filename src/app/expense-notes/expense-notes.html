@@ -220,7 +220,8 @@
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Employé</th>
+                    <th>Employé ID</th>
+                    <th>Nom </th>
                     <th>Projet</th>
                     <th>Date création</th>
                     <th>Montant total</th>
@@ -232,6 +233,7 @@
                   <tr *ngFor="let note of filteredNotes" (click)="selectNote(note)" style="cursor: pointer;">
                     <td class="fw-semibold">#{{ note.id }}</td>
                     <td>{{ note.employeeId }}</td>
+                    <td>{{ users[note.employeeId]  }}</td>
                     <td>{{ getProjectName(note.projectId) }}</td>
                     <td>{{ note.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
                     <td class="fw-bold">{{ note.totalAmount | currency:'EUR' }}</td>
@@ -296,7 +298,9 @@
             <div class="card bg-light">
               <div class="card-body">
                 <h6 class="text-muted small mb-2">EMPLOYÉ</h6>
-                <h4 class="fw-bold mb-0">{{ selectedNote?.employeeId }}</h4>
+                <h4 class="fw-bold mb-0">
+                  {{ getSelectedEmployeeName() }}
+                </h4>
               </div>
             </div>
           </div>

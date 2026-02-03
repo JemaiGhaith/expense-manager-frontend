@@ -242,6 +242,10 @@
                       <small class="text-muted">{{ note.employeeId }}</small>
                     </div>
                     <div class="d-flex align-items-center mb-2">
+                      <i class="feather icon-user me-2 text-muted"></i>
+                      <small class="text-muted">{{ note.employeeName }}</small>
+                    </div>
+                    <div class="d-flex align-items-center mb-2">
                       <i class="feather icon-calendar me-2 text-muted"></i>
                       <small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small>
                     </div>
@@ -351,6 +355,10 @@
             <div class="col-6">
               <label class="form-label small text-muted mb-1">Employé</label>
               <p class="fw-medium mb-0">{{ selectedNote.employeeId }}</p>
+            </div>
+            <div class="col-6">
+              <label class="form-label small text-muted mb-1">Employé</label>
+              <p class="fw-medium mb-0">{{ selectedNote.employeeName }}</p>
             </div>
             <div class="col-6">
               <label class="form-label small text-muted mb-1">Projet</label>
