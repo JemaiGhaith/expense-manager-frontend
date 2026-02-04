@@ -1,15 +1,16 @@
 <!-- ===== HEADER ===== -->
 <header class="header fixed-top border-bottom shadow-sm" 
         style="z-index: 1030; height: 75px; 
-               background: linear-gradient(90deg, #f3725c 0%, #8b9dfc 100%);">
+               background: linear-gradient(90deg, #ff5a2d 0%, #fcc58b 100%);">
   <div class="container-fluid px-3">
     <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
       
       <!-- Left: Logo -->
       <div class="d-flex align-items-center">
-        <a routerLink="/manager-home" class="text-decoration-none">
+        <!-- Logo (mobile & desktop) -->
+        <a routerLink="/" class="text-decoration-none">
           <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
-            Coral-io - Manager
+            Coral-io
           </h5>
         </a>
       </div>
@@ -20,7 +21,7 @@
           <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
                   data-bs-toggle="dropdown" aria-expanded="false">
             <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px;">
-              <i class="feather icon-user" style="font-size: 1rem;"></i>
+              <i class="feather icon-user" style="font-size: 1rem; "></i>
             </div>
             <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">Manager</span>
             <i class="feather icon-chevron-down ms-1 small"></i>
@@ -50,7 +51,7 @@
             <div class="nav-group ps-3">
               <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
                 <i class="feather icon-home me-3 text-primary"></i>
-                <span>Tableau de bord</span>
+                <span>Acceuil</span>
               </a>
               <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/manager-notes" routerLinkActive="active">
                 <i class="feather icon-file-text me-3 text-primary"></i>
@@ -153,7 +154,7 @@
           <div class="row g-3">
             <div class="col-md-3">
               <label class="form-label">Statut</label>
-              <select class="form-select" [(ngModel)]="statusFilter">
+              <select class="form-select" [(ngModel)]="statusFilter"   (ngModelChange)="onFilterChange()">
                 <option value="ALL">Tous les statuts</option>
                 <option value="EN_ATTENTE">En attente</option>
                 <option value="VALIDEE">Validées</option>
@@ -164,19 +165,19 @@
             
             <div class="col-md-3">
               <label class="form-label">Date début</label>
-              <input type="date" class="form-control" [(ngModel)]="startDate">
+              <input type="date" class="form-control" [(ngModel)]="startDate"   (ngModelChange)="onFilterChange()">
             </div>
             
             <div class="col-md-3">
               <label class="form-label">Date fin</label>
-              <input type="date" class="form-control" [(ngModel)]="endDate">
+              <input type="date" class="form-control" [(ngModel)]="endDate"   (ngModelChange)="onFilterChange()">
             </div>
             
             <div class="col-md-3">
               <label class="form-label">Recherche</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="feather icon-search"></i></span>
-                <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm">
+                <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm"   (ngModelChange)="onFilterChange()">
               </div>
             </div>
             
@@ -230,7 +231,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let note of filteredNotes" (click)="selectNote(note)" style="cursor: pointer;">
+                  <tr *ngFor="let note of paginatedNotes" (click)="selectNote(note)" style="cursor: pointer;">
                     <td class="fw-semibold">#{{ note.id }}</td>
                     <td>{{ note.employeeId }}</td>
                     <td>{{ users[note.employeeId]  }}</td>
@@ -251,10 +252,41 @@
                 </tbody>
               </table>
             </div>
-            
-            <div class="mt-3 text-muted small">
-              Affichage de {{ filteredNotes.length }} note(s) sur {{ expenseNotes.length }}
-            </div>
+  <nav *ngIf="totalPages > 1" class="mt-4">
+  <ul class="pagination justify-content-center">
+
+    <!-- Bouton précédent -->
+    <li class="page-item" [class.disabled]="currentPage === 1">
+      <button class="page-link" (click)="previousPage()">«</button>
+    </li>
+
+    <!-- Pages avec ellipses -->
+    <ng-container *ngFor="let p of pages">
+      <!-- Si c'est un nombre -->
+      <li class="page-item" [class.active]="p === currentPage" *ngIf="isNumber(p)">
+        <button class="page-link" (click)="goToPage(p)">{{ p }}</button>
+      </li>
+      <!-- Si c'est une ellipsis -->
+      <li class="page-item disabled" *ngIf="!isNumber(p)">
+        <span class="page-link">...</span>
+      </li>
+    </ng-container>
+
+    <!-- Bouton suivant -->
+    <li class="page-item" [class.disabled]="currentPage === totalPages">
+      <button class="page-link" (click)="nextPage()">»</button>
+    </li>
+  </ul>
+
+  <p class="text-center text-muted small">
+    Page {{ currentPage }} / {{ totalPages }}
+  </p>
+</nav>
+
+<div class="mt-3 text-muted small">
+  Affichage de {{ filteredNotes.length }} note(s) sur {{ expenseNotes.length }}
+</div>
+
           </div>
 
           <!-- EMPTY -->

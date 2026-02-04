@@ -1,4 +1,5 @@
 export interface ExpenseNote {
+  type: string;
   id?: number;
   employeeId: string;
   employeeName?: string; // <-- add this

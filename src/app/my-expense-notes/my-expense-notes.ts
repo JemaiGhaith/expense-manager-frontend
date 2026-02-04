@@ -27,6 +27,12 @@ export class MyExpenseNotes implements OnInit {
   notes: any[] = [];
   loading = true;
 categories: Category[] = [];
+// Pagination
+currentPage = 1;
+itemsPerPage = 5; // nombre de notes par page
+totalPages = 1;
+pagesArray: number[] = [];
+
 
   constructor(
     public ui: UiStateService,
@@ -72,16 +78,29 @@ async ngOnInit(): Promise<void> {
 }
 
 
-  loadNotes() {
-    this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
-      next: data => {
-        this.notes = data;
-        this.loading = false;
-      },
-      error: () => this.loading = false
-    });
-  }
+ loadNotes() {
+  this.loading = true;
+  this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
+    next: data => {
+      this.notes = data;
+      this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
+      this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
+      this.loading = false;
+    },
+    error: () => this.loading = false
+  });
+}
 
+
+get paginatedNotes() {
+  const start = (this.currentPage - 1) * this.itemsPerPage;
+  return this.notes.slice(start, start + this.itemsPerPage);
+}
+
+goToPage(page: number) {
+  if (page < 1 || page > this.totalPages) return;
+  this.currentPage = page;
+}
   getStatusBadge(status: string) {
     return {
       'EN_ATTENTE': 'badge bg-warning',
@@ -121,6 +140,34 @@ data.forEach(c => {
 
 getCategoryName(categoryId: number | null): string {
   return categoryId ? this.categoryMap.get(categoryId) || '—' : '—';
+}
+getPagesForDisplay(): (number | string)[] {
+  const pages: (number | string)[] = [];
+  const total = this.totalPages;
+  const current = this.currentPage;
+  const maxVisible = 5; // nombre de pages à afficher autour de la page courante
+
+  if (total <= maxVisible + 2) {
+    // On peut afficher toutes les pages
+    for (let i = 1; i <= total; i++) pages.push(i);
+  } else {
+    // Toujours afficher première et dernière page
+    pages.push(1);
+
+    let start = Math.max(2, current - 1);
+    let end = Math.min(total - 1, current + 1);
+
+    if (start > 2) pages.push('...');
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < total - 1) pages.push('...');
+
+    pages.push(total);
+  }
+
+  return pages;
+}
+pageIsNumber(page: number | string): page is number {
+  return typeof page === 'number';
 }
 
 }

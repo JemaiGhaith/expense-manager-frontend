@@ -1,7 +1,7 @@
 <!-- ===== HEADER ===== -->
 <header class="header fixed-top border-bottom shadow-sm" 
         style="z-index: 1030; height: 75px; 
-               background: linear-gradient(90deg, #f3725c 0%, #8b9dfc 100%);">
+               background: linear-gradient(90deg, #ff5a2d 0%, #fcc58b 100%);">
   <div class="container-fluid px-3">
     <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
       
@@ -194,6 +194,108 @@
         </div>
       </div>
 
+     <!-- ===== SECTION : STATISTIQUES PAR CATÉGORIE DE DÉPENSE ===== -->
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-0 py-3">
+        <h5 class="mb-0 fw-semibold" style="color: #de511a;">
+          <i class="feather icon-pie-chart me-2"></i>
+          Statistiques par catégorie de dépense
+        </h5>
+        <p class="text-muted small mb-0 mt-1">Analyse des catégories de dépenses les plus fréquentes et les plus coûteuses</p>
+      </div>
+      <div class="card-body">
+        <!-- Affichage conditionnel si des données existent -->
+        <div *ngIf="!loading && hasExpenseData()" class="row">
+          <!-- Pie Chart -->
+          <div class="col-lg-6 mb-4 mb-lg-0">
+            <div class="chart-container" style="position: relative; height: 300px;">
+              <h6 class="text-center mb-3 fw-semibold">Nombre de dépenses par catégorie</h6>
+              <canvas baseChart
+                      [data]="pieChartData"
+                      [options]="pieChartOptions"
+                      [type]="pieChartType">
+              </canvas>
+            </div>
+          </div>
+          
+          <!-- Bar Chart -->
+          <div class="col-lg-6">
+            <div class="chart-container" style="position: relative; height: 300px;">
+              <h6 class="text-center mb-3 fw-semibold">Montant total par catégorie (€)</h6>
+              <canvas baseChart
+                      [data]="barChartData"
+                      [options]="barChartOptions"
+                      [type]="barChartType">
+              </canvas>
+            </div>
+          </div>
+          
+          <!-- Tableau récapitulatif -->
+          <div class="col-12 mt-4">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-light">
+                  <tr>
+                    <th>Catégorie de dépense</th>
+                    <th class="text-end">Nombre de dépenses</th>
+                    <th class="text-end">Montant total</th>
+                    <th class="text-end">Montant moyen</th>
+                    <th class="text-end">% du total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let category of getSortedCategories(); let i = index">
+                    <td class="fw-medium">
+                      <span class="badge" 
+                            [style.background-color]="getChartColor(i) + '20'"
+                            [style.color]="getChartColor(i)"
+                            style="border: 1px solid currentColor;">
+                        {{ category.name }}
+                      </span>
+                    </td>
+                    <td class="text-end">{{ category.count }}</td>
+                    <td class="text-end fw-bold">{{ category.totalAmount | currency:'EUR' }}</td>
+                    <td class="text-end">
+                      {{ category.average | currency:'EUR' }}
+                    </td>
+                    <td class="text-end">
+                      {{ getCategoryPercentage(category.id) }}
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot class="table-light">
+                  <tr>
+                    <td class="fw-bold">TOTAL</td>
+                    <td class="text-end fw-bold">
+                      {{ getTotalExpensesCount() }}
+                    </td>
+                    <td class="text-end fw-bold">
+                      {{ getTotalExpensesAmount() | currency:'EUR' }}
+                    </td>
+                    <td class="text-end fw-bold">
+                      {{ (getTotalExpensesAmount() / getTotalExpensesCount()) | currency:'EUR' }}
+                    </td>
+                    <td class="text-end fw-bold">100%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Message si pas de données -->
+        <div *ngIf="!loading && !hasExpenseData()" class="text-center py-4">
+          <i class="feather icon-bar-chart-2 display-1 text-muted opacity-25 mb-3"></i>
+          <h6 class="fw-semibold mb-2">Aucune donnée de dépense disponible</h6>
+          <p class="text-muted mb-0">Les statistiques par catégorie seront affichées ici lorsque des dépenses seront enregistrées</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
       <!-- Content -->
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
@@ -211,10 +313,23 @@
             <div>Erreur lors du chargement des notes de frais. Veuillez réessayer.</div>
             <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
           </div>
-
+ <!-- Titre avec compteur -->
+  <div class="col-12 mb-3">
+    <div class="d-flex justify-content-between align-items-center">
+      <h6 class="mb-0 fw-semibold">
+        <i class="feather icon-clock me-2 text-primary"></i>
+        6 Notes de frais les plus récentes
+        <span class="badge bg-primary ms-2">{{ getRecentNotes().length }}</span>
+      </h6>
+      <div *ngIf="hasMoreNotes()" class="text-muted small">
+        <i class="feather icon-info me-1"></i>
+        Total : {{ getTotalNotesCount() }} notes
+      </div>
+    </div>
+  </div>
           <!-- LIST -->
           <div *ngIf="!loading && expenseNotes.length > 0" class="row g-3">
-            <div class="col-md-6 col-lg-4" *ngFor="let note of expenseNotes">
+            <div class="col-md-6 col-lg-4" *ngFor="let note of getRecentNotes()">
               <div class="expense-card card border-0 shadow-sm h-100" [class.border-start]="true" 
                    [class.border-start-5]="true"
                    [class.border-warning]="note.status === 'EN_ATTENTE'"

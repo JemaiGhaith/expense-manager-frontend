@@ -429,3 +429,117 @@
   justify-content: space-between;
   padding: 0 1rem;
 }
+/* Styles pour les conteneurs de graphiques */
+.chart-container {
+  position: relative;
+  height: 300px;
+  
+  canvas {
+    max-height: 300px;
+    width: 100% !important;
+  }
+}
+
+/* Styles pour le tableau des statistiques */
+.table-responsive {
+  margin-top: 1.5rem;
+  
+  .table {
+    th {
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background-color: #f8f9fa;
+    }
+    
+    td {
+      vertical-align: middle;
+      padding: 0.75rem 1rem;
+    }
+    
+    tfoot {
+      background-color: #f8f9fa;
+      
+      td {
+        font-weight: 600;
+      }
+    }
+  }
+}
+
+/* Badges personnalisés pour les types de dépenses dans le tableau */
+.badge {
+  padding: 0.35em 0.65em;
+  font-size: 0.75em;
+  font-weight: 500;
+  border-radius: 4px;
+}
+
+/* Responsive pour les graphiques */
+@media (max-width: 768px) {
+  .chart-container {
+    height: 250px !important;
+    
+    canvas {
+      max-height: 250px;
+    }
+  }
+  
+  .table-responsive {
+    font-size: 0.85rem;
+    
+    .table {
+      th, td {
+        padding: 0.5rem 0.75rem;
+      }
+    }
+  }
+}
+
+/* Animation pour les cartes de graphiques */
+.card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1) !important;
+  }
+}
+
+/* Styles spécifiques pour la section des graphiques */
+.stats-section {
+  .card-header {
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+    border-bottom: 2px solid #e2e8f0;
+    
+    h5 {
+      color: #de511a;
+      font-weight: 600;
+    }
+  }
+}
+
+/* Alignement des titres de graphiques */
+h6.text-center {
+  color: #4a5568;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+/* Message quand pas de données */
+.text-center.py-4 {
+  .display-1 {
+    opacity: 0.15;
+  }
+  
+  h6 {
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+  }
+  
+  p {
+    color: #adb5bd;
+    font-size: 0.9rem;
+  }
+}

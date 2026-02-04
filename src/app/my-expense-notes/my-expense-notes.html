@@ -59,7 +59,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let note of notes">
+            <tr *ngFor="let note of paginatedNotes">
               <td>{{ note.id }}</td>
               <td>{{ note.projectName }}</td>
               <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
@@ -84,6 +84,39 @@
         </table>
       </div>
     </div>
+<!-- PAGINATION INTELLIGENTE -->
+<div *ngIf="!loading && notes.length > 0" class="pagination-container mt-4">
+  <nav>
+    <ul class="pagination justify-content-center">
+      <!-- Bouton précédent -->
+      <li class="page-item" [class.disabled]="currentPage === 1">
+        <button class="page-link" (click)="goToPage(currentPage - 1)">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+      </li>
+
+      <!-- Pages dynamiques avec ellipses -->
+      <ng-container *ngFor="let page of getPagesForDisplay()">
+  <!-- Si c'est un nombre -->
+  <li class="page-item" [class.active]="page === currentPage" *ngIf="page !== '...'">
+    <button class="page-link" (click)="pageIsNumber(page) && goToPage(page)">{{ page }}</button>
+  </li>
+  <!-- Si c'est une ellipsis -->
+  <li class="page-item disabled" *ngIf="page === '...'">
+    <span class="page-link">...</span>
+  </li>
+</ng-container>
+
+      <!-- Bouton suivant -->
+      <li class="page-item" [class.disabled]="currentPage === totalPages">
+        <button class="page-link" (click)="goToPage(currentPage + 1)">
+          <i class="bi bi-chevron-right"></i>
+        </button>
+      </li>
+    </ul>
+  </nav>
+</div>
+
 
     <!-- EMPTY -->
     <div *ngIf="!loading && notes.length === 0" class="alert alert-info text-center">

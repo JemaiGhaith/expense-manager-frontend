@@ -57,7 +57,14 @@ export class ExpenseNotes implements OnInit {
   searchTerm: string = '';
   startDate: string = '';
   endDate: string = '';
-  
+  // ====================
+  // PAGINATION (AJOUT)
+  // ====================
+  currentPage = 1;
+  pageSize = 5;
+  totalPages = 0;
+  paginatedNotes: ExpenseNote[] = [];
+
   // Pour le modal de refus
   showRejectModal = false;
   rejectComment = '';
@@ -110,6 +117,7 @@ loadNotes(): void {
       this.expenseNotes.forEach(note => {
         this.getEmployeeName(note.employeeId);
       });
+        this.applyPagination();
 
       this.loading = false;
     },
@@ -120,6 +128,68 @@ loadNotes(): void {
     }
   });
 }
+applyPagination(): void {
+  const filtered = this.filteredNotes;
+
+  this.totalPages = Math.max(
+    Math.ceil(filtered.length / this.pageSize),
+    1
+  );
+
+  const start = (this.currentPage - 1) * this.pageSize;
+  this.paginatedNotes = filtered.slice(start, start + this.pageSize);
+}
+
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+      this.applyPagination();
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+      this.applyPagination();
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+      this.applyPagination();
+    }
+  }
+
+get pages(): (number | string)[] {
+  const total = this.totalPages;
+  const current = this.currentPage;
+  const delta = 2; // combien de pages avant/après la page courante
+
+  const range: (number | string)[] = [];
+  const rangeWithDots: (number | string)[] = [];
+
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
+      range.push(i);
+    }
+  }
+
+  let last: number | undefined;
+for (const i of range) {
+  if (last !== undefined) {
+    if (typeof i === 'number' && i - last > 1) {
+      rangeWithDots.push('...');
+    }
+  }
+  rangeWithDots.push(i);
+  if (typeof i === 'number') last = i;
+}
+
+  return rangeWithDots;
+}
+
 
   
   loadCategories(): void {
@@ -429,4 +499,43 @@ downloadJustificatif(filename: string): void {
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();
   }
+
+
+
+  onFilterChange(): void {
+  this.currentPage = 1;
+  this.applyPagination();
+}
+isNumber(value: number | string): value is number {
+  return typeof value === 'number';
+}
+getPagesForDisplay(): (number | string)[] {
+  const pages: (number | string)[] = [];
+  const total = this.totalPages;
+  const current = this.currentPage;
+  const maxVisible = 5; // nombre de pages à afficher autour de la page courante
+
+  if (total <= maxVisible + 2) {
+    // On peut afficher toutes les pages
+    for (let i = 1; i <= total; i++) pages.push(i);
+  } else {
+    // Toujours afficher première et dernière page
+    pages.push(1);
+
+    let start = Math.max(2, current - 1);
+    let end = Math.min(total - 1, current + 1);
+
+    if (start > 2) pages.push('...');
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < total - 1) pages.push('...');
+
+    pages.push(total);
+  }
+
+  return pages;
+}
+pageIsNumber(page: number | string): page is number {
+  return typeof page === 'number';
+}
+
 }
