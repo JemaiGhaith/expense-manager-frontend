@@ -95,9 +95,9 @@ export class ManagerHome implements OnInit {
         position: 'right',
         labels: {
           font: {
-            size: 12
+            size: 11
           },
-          padding: 20
+          padding: 15
         }
       },
       tooltip: {
@@ -346,8 +346,146 @@ export class ManagerHome implements OnInit {
     if (this.chart) {
       this.chart.update();
     }
+
+      this.updateStatusChart();
+
   }
 
+getStatusStats(): { 
+  pending: number, 
+  validated: number, 
+  rejected: number, 
+  reimbursed: number,
+  total: number 
+} {
+  const pending = this.getPendingCount(this.expenseNotes);
+  const validated = this.getValidatedCount(this.expenseNotes);
+  const rejected = this.getRejectedCount(this.expenseNotes);
+  const reimbursed = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+  const total = pending + validated + rejected + reimbursed;
+  
+  return { pending, validated, rejected, reimbursed, total };
+}
+
+// Méthode pour obtenir le pourcentage d'un statut
+getStatusPercentage(count: number): string {
+  const total = this.getStatusStats().total;
+  return total > 0 ? ((count / total) * 100).toFixed(1) + '%' : '0%';
+}
+
+
+
+// Ajoutez ces méthodes dans votre classe ManagerHome :
+
+// Méthode pour obtenir le nombre de notes remboursées
+getReimbursedCount(): number {
+  return this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+}
+
+// Méthode pour obtenir le montant total par statut
+getTotalAmountByStatus(status: ExpenseStatus): number {
+  return this.expenseNotes
+    .filter(note => note.status === status)
+    .reduce((total, note) => total + (note.totalAmount || 0), 0);
+}
+
+// Méthode pour calculer le taux de validation
+getTauxValidation(): string {
+  const validated = this.getValidatedCount(this.expenseNotes);
+  const treated = validated + this.getRejectedCount(this.expenseNotes);
+  return treated > 0 ? ((validated / treated) * 100).toFixed(1) : '0.0';
+}
+
+// Méthode pour calculer le taux de traitement
+getTauxTraitement(): string {
+  const total = this.expenseNotes.length;
+  const pending = this.getPendingCount(this.expenseNotes);
+  return total > 0 ? (((total - pending) / total) * 100).toFixed(1) : '0.0';
+}
+
+// Méthode pour obtenir la couleur d'un statut (pour le tableau)
+getStatusColor(status: ExpenseStatus): string {
+  switch (status) {
+    case ExpenseStatus.EN_ATTENTE: return '#ffc107';
+    case ExpenseStatus.VALIDEE: return '#198754';
+    case ExpenseStatus.REFUSEE: return '#dc3545';
+    case ExpenseStatus.REMBOURSEE: return '#0dcaf0';
+    default: return '#6c757d';
+  }
+}
+  public doughnutChartOptions: ChartConfiguration['options'] = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'right',
+      labels: {
+        font: {
+          size: 11
+        },
+        padding: 15
+      }
+    },
+    tooltip: {
+      callbacks: {
+        label: (context: any) => {
+          const label = context.label || '';
+          const value = context.raw || 0;
+          const total = context.dataset.data?.reduce((a: number, b: number) => a + b, 0) || 0;
+          const percentage = Math.round((value / total) * 100);
+          return `${label}: ${value} notes (${percentage}%)`;
+        }
+      }
+    }
+  }
+};
+
+public doughnutChartLabels: string[] = ['En attente', 'Validées', 'Refusées', 'Remboursées'];
+public doughnutChartData: ChartData<'doughnut'> = {
+  labels: this.doughnutChartLabels,
+  datasets: [{
+    data: [0, 0, 0, 0],
+    backgroundColor: [
+      'rgba(255, 193, 7, 0.8)',   // En attente - orange/jaune
+      'rgba(25, 135, 84, 0.8)',   // Validées - vert
+      'rgba(220, 53, 69, 0.8)',   // Refusées - rouge
+      'rgba(13, 202, 240, 0.8)'   // Remboursées - bleu
+    ],
+    hoverBackgroundColor: [
+      'rgb(255, 193, 7)',   // En attente
+      'rgb(25, 135, 84)',   // Validées
+      'rgb(220, 53, 69)',   // Refusées
+      'rgb(13, 202, 240)'   // Remboursées
+    ],
+    borderWidth: 2,
+    borderColor: '#fff',
+    hoverOffset: 15
+  }]
+};
+public doughnutChartType: ChartType = 'doughnut';
+// ============ FIN DOUGHNUT CHART ============
+
+// Ajoutez cette méthode pour mettre à jour les données du doughnut chart :
+updateStatusChart(): void {
+  // Calculer les counts par statut
+  const pendingCount = this.getPendingCount(this.expenseNotes);
+  const validatedCount = this.getValidatedCount(this.expenseNotes);
+  const rejectedCount = this.getRejectedCount(this.expenseNotes);
+  const reimbursedCount = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+  
+  // Mettre à jour les données du doughnut chart
+  this.doughnutChartData.datasets[0].data = [
+    pendingCount,
+    validatedCount,
+    rejectedCount,
+    reimbursedCount
+  ];
+  
+  // Rafraîchir le graphique s'il est déjà rendu
+  if (this.chart) {
+    this.chart.update();
+  }
+}
   // ============ MÉTHODES POUR LES CHARTS ============
   getCategoryTotal(categoryId: string): number {
     return this.expenseCategoryData[categoryId]?.totalAmount || 0;

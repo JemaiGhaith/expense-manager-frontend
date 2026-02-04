@@ -442,7 +442,7 @@
 
 /* Styles pour le tableau des statistiques */
 .table-responsive {
-  margin-top: 1.5rem;
+  margin-top: 10px;
   
   .table {
     th {
@@ -542,4 +542,244 @@ h6.text-center {
     color: #adb5bd;
     font-size: 0.9rem;
   }
+
+
+
+  /* Styles spécifiques pour le doughnut chart */
+.doughnut-chart-container {
+  position: relative;
+  height: 300px;
+  
+  canvas {
+    max-height: 300px;
+    width: 100% !important;
+  }
 }
+
+/* Styles pour les indicateurs de performance */
+.card.bg-light {
+  transition: all 0.3s ease;
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05) !important;
+  }
+  
+  .card-body {
+    .text-primary {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    
+    .text-muted {
+      font-size: 0.85rem;
+    }
+  }
+}
+
+/* Badges pour les statuts */
+.badge {
+  padding: 0.4em 0.8em;
+  font-size: 0.85em;
+  font-weight: 500;
+  
+  &.bg-warning {
+    color: #000 !important;
+  }
+}
+
+/* Responsive pour le doughnut chart */
+@media (max-width: 768px) {
+  .doughnut-chart-container {
+    height: 250px !important;
+    
+    canvas {
+      max-height: 250px;
+    }
+  }
+  
+  .table-responsive {
+    font-size: 0.85rem;
+  }
+}
+}
+/* ===== STYLES POUR LES GRAPHIQUES COMPACTS ===== */
+
+/* Styles pour les conteneurs de graphiques réduits */
+.chart-container {
+  position: relative;
+  height: 250px; /* Réduit de 300px à 250px */
+  
+  canvas {
+    max-height: 250px; /* Réduit de 300px à 250px */
+    width: 100% !important;
+  }
+}
+
+/* Styles pour le doughnut chart réduit */
+.doughnut-chart-container {
+  position: relative;
+  height: 250px; /* Réduit de 300px à 250px */
+  
+  canvas {
+    max-height: 250px; /* Réduit de 300px à 250px */
+    width: 100% !important;
+  }
+}
+
+/* Styles pour les tableaux compacts */
+.table-responsive {
+  margin-top: 1rem;
+  
+  .table {
+    th {
+      font-weight: 600;
+      font-size: 0.8rem; /* Réduit de 0.85rem */
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      background-color: #f8f9fa;
+      padding: 0.5rem 0.75rem; /* Réduit le padding */
+    }
+    
+    td {
+      vertical-align: middle;
+      padding: 0.5rem 0.75rem; /* Réduit de 0.75rem 1rem */
+      font-size: 0.9rem;
+    }
+    
+    tfoot {
+      background-color: #f8f9fa;
+      
+      td {
+        font-weight: 600;
+        font-size: 0.85rem;
+      }
+    }
+  }
+}
+
+/* Badges plus compacts */
+.badge {
+  padding: 0.25em 0.5em; /* Réduit de 0.35em 0.65em */
+  font-size: 0.75em;
+  font-weight: 500;
+  border-radius: 3px;
+}
+
+/* Titres de graphiques réduits */
+h6.text-center {
+  color: #4a5568;
+  font-weight: 600;
+  margin-bottom: 0.75rem; /* Réduit de 1rem */
+  font-size: 0.9rem; /* Ajouté pour réduire la taille */
+}
+
+/* En-têtes de cartes plus compacts */
+.card-header {
+  padding: 0.75rem 1.25rem; /* Réduit le padding */
+  
+  h5 {
+    font-size: 1.1rem; /* Réduit légèrement */
+    margin-bottom: 0.25rem;
+  }
+  
+  p.small {
+    font-size: 0.8rem; /* Réduit légèrement */
+    margin-bottom: 0;
+  }
+}
+
+/* Indicateurs de performance plus compacts */
+.card.bg-light {
+  transition: all 0.3s ease;
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05) !important;
+  }
+  
+  .card-body {
+    padding: 0.75rem; /* Réduit de 1rem */
+    
+    .text-primary {
+      font-size: 1rem; /* Réduit de 1.25rem */
+      font-weight: 600;
+    }
+    
+    .text-muted {
+      font-size: 0.75rem; /* Réduit de 0.85rem */
+    }
+  }
+}
+
+/* Réduction générale des marges pour une page plus compacte */
+.row.mb-4 {
+  margin-bottom: 1rem !important; /* Réduit de 1.5rem */
+}
+
+.card.mb-4 {
+  margin-bottom: 1rem !important; /* Réduit de 1.5rem */
+}
+
+/* Responsive pour les graphiques réduits */
+@media (max-width: 768px) {
+  .chart-container {
+    height: 200px !important; /* Réduit de 250px */
+    
+    canvas {
+      max-height: 200px; /* Réduit de 250px */
+    }
+  }
+  
+  .doughnut-chart-container {
+    height: 200px !important; /* Réduit de 250px */
+    
+    canvas {
+      max-height: 200px; /* Réduit de 250px */
+    }
+  }
+  
+  .table-responsive {
+    font-size: 0.8rem;
+    
+    .table {
+      th, td {
+        padding: 0.4rem 0.6rem; /* Encore plus compact sur mobile */
+      }
+    }
+  }
+  
+  /* Sur mobile, les graphiques prennent toute la largeur */
+  .col-lg-5, .col-lg-6, .col-lg-7 {
+    margin-bottom: 1rem;
+  }
+}
+
+/* Ajustements pour les titres sur mobile */
+@media (max-width: 768px) {
+  h6.text-center {
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .card-header h5 {
+    font-size: 1rem;
+  }
+}
+
+/* Ajustement des icônes dans les badges */
+.badge i.feather {
+  font-size: 0.7rem; /* Réduit légèrement les icônes */
+  margin-right: 0.25rem;
+}
+
+/* ===== FIN DES STYLES POUR LES GRAPHIQUES COMPACTS ===== */
+
+/* VOTRE CSS EXISTANT RESTE EN DESSOUS - NE PAS SUPPRIMER */
+.main-content {
+  margin-top: 80px; /* Hauteur du header fixed */
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+}
+
+/* ... le reste de votre SCSS existant ... */
