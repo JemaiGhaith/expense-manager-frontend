@@ -66,6 +66,13 @@ const routes: Routes = [
       }
     ]
   },
+    {
+  path: 'users',
+  loadComponent: () =>
+    import('./demo/pages/users/list-users/list-users.component')
+      .then(c => c.ListUsersComponent)
+},
+
 
   { path: '**', redirectTo: '' }
 ];

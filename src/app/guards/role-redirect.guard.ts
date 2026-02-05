@@ -24,7 +24,7 @@ export const roleRedirectGuard: CanActivateFn = (route, state) => {
       return router.parseUrl('/manager-home');
     } else if (authService.hasRole('EMPLOYEE')) {
       console.log('🔄 Redirecting EMPLOYEE to add-note');
-      return router.parseUrl('/add-note');
+      return router.parseUrl('/employee-home');
     } else {
       console.log('ℹ️ User has no specific role, staying on home');
       return true;

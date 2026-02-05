@@ -1,23 +1,150 @@
-<!-- ===== HEADER (INCHANGÉ) ===== -->
-<header id="header" class="header d-flex align-items-center fixed-top">
-  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between">
-    <a href="index.html" class="logo d-flex align-items-center me-auto me-xl-0">
-      <h1 class="sitename"><b>Coral-io</b></h1>
+<!-- ===== HEADER WITH USER PROFILE ===== -->
+<header id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
+  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
+    
+    <!-- Logo -->
+    <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
+
+      <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
     </a>
 
+    <!-- Navigation -->
     <nav id="navmenu" class="navmenu">
       <ul>
-        <li><a [routerLink]="['/']">Accueil</a></li>
-        <li><a [routerLink]="['/expense-notes']" class="active">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/employee-home']" >Accueil</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']" class="active">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
         <li><a href="#rules">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
     </nav>
 
-    <li class="nav-cta">
-      <button class="btn-getstarted" (click)="logout()">Déconnexion</button>
-    </li>
+    <!-- User Profile & Notifications -->
+    <div class="user-profile d-flex align-items-center gap-3">
+      
+      <!-- Notifications Dropdown -->
+      <div class="dropdown position-relative">
+        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
+                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="feather icon-bell fs-5"></i>
+          <span *ngIf="notificationCount > 0" 
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
+            {{ notificationCount }}
+          </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
+            style="width: 320px;" aria-labelledby="notificationDropdown">
+          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
+            <h6 class="mb-0 fw-semibold">Notifications</h6>
+            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
+          </li>
+          <li class="dropdown-notifications">
+            <div style="max-height: 300px; overflow-y: auto;">
+              <div *ngFor="let notification of notifications" 
+                   class="notification-item px-4 py-3 border-bottom">
+                <div class="d-flex align-items-start">
+                  <div class="me-3">
+                    <span class="badge" 
+                          [ngClass]="{
+                            'bg-danger': notification.type === 'rejected',
+                            'bg-warning': notification.type === 'pending',
+                            'bg-success': notification.type === 'approved',
+                            'bg-info': notification.type === 'missing_docs'
+                          }">
+                      <i class="feather" 
+                         [ngClass]="{
+                           'icon-x-circle': notification.type === 'rejected',
+                           'icon-clock': notification.type === 'pending',
+                           'icon-check-circle': notification.type === 'approved',
+                           'icon-paperclip': notification.type === 'missing_docs'
+                         }"></i>
+                    </span>
+                  </div>
+                  <div class="flex-grow-1">
+                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
+                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
+                    <small class="text-muted">{{ notification.time }}</small>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="notifications.length === 0" class="text-center py-4">
+                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucune notification</p>
+              </div>
+            </div>
+          </li>
+          <li class="dropdown-footer bg-light py-2 px-4">
+            <a href="#" class="btn btn-sm btn-outline-primary w-100">Voir toutes les notifications</a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- User Profile Dropdown -->
+      <div class="dropdown">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
+                type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <div class="avatar position-relative">
+            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                 style="width: 40px; height: 40px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%);">
+              <span class="text-white fw-semibold">{{ getInitials() }}</span>
+            </div>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                  style="width: 10px; height: 10px;"></span>
+          </div>
+          <div class="user-info d-none d-md-block text-start">
+            <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
+            <small class="text-muted" style="font-size: 0.75rem;">Employé</small>
+          </div>
+          <i class="feather icon-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown">
+          <li class="dropdown-header bg-light py-3 px-4">
+            <div class="d-flex align-items-center">
+              <div class="me-3">
+                <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                     style="width: 48px; height: 48px;">
+                  <span class="text-white fw-semibold fs-5">{{ getInitials() }}</span>
+                </div>
+              </div>
+              <div>
+                <h6 class="mb-0 fw-semibold">{{ employeeName }}</h6>
+                <small class="text-muted">Employé</small>
+              </div>
+            </div>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#">
+              <i class="feather icon-user me-2"></i>
+              Mon profil
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#">
+              <i class="feather icon-settings me-2"></i>
+              Paramètres
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#rules">
+              <i class="feather icon-info me-2"></i>
+              Règles de remboursement
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
+              <i class="feather icon-log-out me-2"></i>
+              Déconnexion
+            </a>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+
   </div>
 </header>
 

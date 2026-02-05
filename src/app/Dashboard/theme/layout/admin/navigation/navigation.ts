@@ -87,7 +87,23 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-
+  {
+  id: 'users',
+  title: 'Users',
+  type: 'group',
+  icon: 'icon-group',
+  children: [
+    {
+      id: 'list-users',
+      title: 'List Users',
+      type: 'item',
+      url: '/dashboard/users',
+      icon: 'feather icon-users',
+      classes: 'nav-item',
+      breadcrumbs: true
+    }
+  ]
+},
   {
     id: 'chart',
     title: 'Chart',

@@ -84,6 +84,12 @@ export class AddNote implements OnInit {
   isDragOverArray: boolean[] = [];
   lineFiles: Map<number, File> = new Map();
   currentEmployeeId: number = 0;
+  
+  // User profile and notifications
+  employeeName: string = '';
+  notifications: any[] = [];
+  notificationCount: number = 0;
+  myNotes: any[] = []; // For notification calculations
 
   // Données avec plafonds
   projects: Project[] = [];
@@ -112,6 +118,137 @@ export class AddNote implements OnInit {
     await this.loadCurrentUser();
     this.loadProjects();
     this.loadCategories();
+    this.loadMyNotesForNotifications();
+  }
+
+  // ====================
+  // USER PROFILE METHODS
+  // ====================
+  getInitials(): string {
+    if (!this.employeeName) return 'U';
+    const names = this.employeeName.split(' ');
+    if (names.length === 1) return names[0].charAt(0).toUpperCase();
+    return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
+  }
+
+  // ====================
+  // NOTIFICATION METHODS
+  // ====================
+ // ====================
+// NOTIFICATION METHODS
+// ====================
+private generateNotifications(): void {
+  this.notifications = [];
+  
+  if (!this.myNotes || this.myNotes.length === 0) {
+    this.notificationCount = 0;
+    return;
+  }
+  
+  // Check for rejected notes
+  const rejectedCount = this.myNotes.filter(n => n.status === 'REFUSEE').length;
+  if (rejectedCount > 0) {
+    this.notifications.push({
+      type: 'rejected',
+      title: `${rejectedCount} note(s) rejetée(s)`,
+      message: 'Veuillez vérifier les commentaires et apporter les corrections nécessaires',
+      time: 'Aujourd\'hui',
+      read: false,
+      icon: 'bi-exclamation-triangle'
+    });
+  }
+  
+  // Check for pending notes
+  const pendingCount = this.myNotes.filter(n => n.status === 'EN_ATTENTE').length;
+  if (pendingCount > 0) {
+    this.notifications.push({
+      type: 'pending',
+      title: `${pendingCount} note(s) en attente`,
+      message: 'En attente de validation par votre manager',
+      time: 'Cette semaine',
+      read: false,
+      icon: 'bi-clock'
+    });
+  }
+  
+  // Check for approved notes
+  const approvedCount = this.myNotes.filter(n => n.status === 'VALIDEE').length;
+  if (approvedCount > 0) {
+    this.notifications.push({
+      type: 'approved',
+      title: `${approvedCount} note(s) validée(s)`,
+      message: 'Vos notes ont été approuvées par le manager',
+      time: 'Cette semaine',
+      read: true,
+      icon: 'bi-check-circle'
+    });
+  }
+
+  // Check for reimbursed notes
+  const reimbursedCount = this.myNotes.filter(n => n.status === 'REMBOURSEE').length;
+  if (reimbursedCount > 0) {
+    this.notifications.push({
+      type: 'reimbursed',
+      title: `${reimbursedCount} note(s) remboursée(s)`,
+      message: 'Vos notes ont été remboursées',
+      time: 'Ce mois',
+      read: true,
+      icon: 'bi-cash'
+    });
+  }
+  
+  // Add missing documents notification
+  const notesWithMissingDocs = this.myNotes.filter(note => 
+    note.status === 'EN_ATTENTE'
+  ).length;
+  
+  if (notesWithMissingDocs > 0) {
+    this.notifications.push({
+      type: 'missing_docs',
+      title: 'Justificatifs manquants',
+      message: `${notesWithMissingDocs} note(s) nécessitent des justificatifs supplémentaires`,
+      time: 'Hier',
+      read: false,
+      icon: 'bi-file-earmark-excel'
+    });
+  }
+  
+  // Calculate unread notifications
+  this.notificationCount = this.notifications.filter(n => !n.read).length;
+}
+
+// Add these helper methods to the AddNote component:
+markNotificationAsRead(index: number): void {
+  if (index >= 0 && index < this.notifications.length) {
+    this.notifications[index].read = true;
+    this.notificationCount = this.notifications.filter(n => !n.read).length;
+  }
+}
+
+markAllNotificationsAsRead(): void {
+  this.notifications.forEach(notification => {
+    notification.read = true;
+  });
+  this.notificationCount = 0;
+}
+
+clearAllNotifications(): void {
+  this.notifications = [];
+  this.notificationCount = 0;
+}
+
+  private loadMyNotesForNotifications(): void {
+    if (!this.currentEmployeeId) return;
+    
+    this.expenseApi.getNotesByEmployee(this.currentEmployeeId.toString()).subscribe({
+      next: (notes) => {
+        this.myNotes = notes;
+        this.generateNotifications();
+      },
+      error: (err) => {
+        console.error('Error loading notes for notifications:', err);
+      }
+    });
   }
 
   loadProjects(): void {
@@ -153,9 +290,13 @@ export class AddNote implements OnInit {
           ? parseInt(attributes.employeeId[0])
           : 0;
       }
+      
+      // Get employee name
+      this.employeeName = this.authService.getFullName() || 'Utilisateur';
     } catch (e) {
       console.error('Erreur lors du chargement de l\'utilisateur', e);
       this.currentEmployeeId = 0;
+      this.employeeName = 'Utilisateur';
     }
   }
 
@@ -422,6 +563,9 @@ export class AddNote implements OnInit {
           this.showSuccess('Note de frais soumise avec succès!');
           this.resetForm();
 
+          // Reload notes for notifications after successful submission
+          this.loadMyNotesForNotifications();
+
           // Rediriger vers la liste des notes
           setTimeout(() => {
             this.router.navigate(['/Myexpense-notes']);
@@ -657,23 +801,20 @@ export class AddNote implements OnInit {
       this.showError('Erreur lors du chargement du brouillon');
     }
   }
-
   // ====================
   // DÉCONNEXION
   // ====================
   logout(): void {
-    console.log('Logout button clicked');
     this.ui.showLogoutConfirm = true;
   }
-
+  
   cancelLogout(): void {
-    console.log('Cancel clicked');
     this.ui.showLogoutConfirm = false;
   }
-
+  
   async confirmLogout(): Promise<void> {
-    console.log('Confirm clicked');
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();
   }
+
 }

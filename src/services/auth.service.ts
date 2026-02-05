@@ -240,4 +240,34 @@ export class AuthService {
   async getUserProfile() {
     return await this.keycloak.loadUserProfile();
   }
+  // =====================
+// Additional helper methods
+// =====================
+
+getEmployeeId(): string | null {
+  return localStorage.getItem('employeeId');
+}
+
+getFullName(): string {
+  const token = this.keycloak.tokenParsed;
+  if (token) {
+    const firstName = token['given_name'] ?? '';
+    const lastName = token['family_name'] ?? '';
+    const fullName = `${firstName} ${lastName}`.trim();
+    if (fullName) return fullName;
+  }
+
+  // Fallback to userProfile
+  if (this.userProfile) {
+    const firstName = this.userProfile.firstName ?? '';
+    const lastName = this.userProfile.lastName ?? '';
+    const username = this.userProfile.username ?? 'Utilisateur';
+    const fullName = `${firstName} ${lastName}`.trim();
+    return fullName || username;
+  }
+
+  return 'Utilisateur';
+}
+
+
 }

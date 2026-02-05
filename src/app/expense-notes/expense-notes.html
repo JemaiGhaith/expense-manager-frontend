@@ -51,16 +51,16 @@
             <div class="nav-group ps-3">
               <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
                 <i class="feather icon-home me-3 text-primary"></i>
-                <span>Acceuil</span>
+                <span>Accueil</span>
               </a>
-              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/manager-notes" routerLinkActive="active">
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
                 <i class="feather icon-file-text me-3 text-primary"></i>
-                <span>Notes de frais</span>
+                <span>les notes de frais</span>
               </a>
             </div>
           </li>
 
-          <!-- Group: Documentation -->
+           <!-- Group: Documentation -->
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
             <div class="nav-group ps-3">
@@ -74,11 +74,36 @@
               </a>
             </div>
           </li>
+
+          <!-- Direct Link: Support -->
+          <li class="nav-item mb-5">
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
+              <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
+              <span>Support</span>
+              <i class="feather icon-external-link ms-auto text-muted small"></i>
+            </a>
+          </li>
         </ul>
+
+        <!-- Support Card -->
+        <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
+          <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
+          <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
+          <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
+          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">
+            Contacter le support
+          </a>
+        </div>
+
+        <!-- Version - Removed version display since property doesn't exist -->
+        <div class="version text-center">
+          <span class="badge bg-light text-muted fw-normal px-3 py-2">
+            Gestion des notes de frais
+          </span>
+        </div>
       </div>
     </ng-scrollbar>
   </aside>
-
   <!-- ===== MAIN CONTENT ===== -->
   <main class="main-content py-4 px-lg-4">
     <div class="container-fluid">

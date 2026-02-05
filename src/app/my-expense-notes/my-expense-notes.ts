@@ -17,90 +17,172 @@ import { Category } from '../add-note/add-note';
     FormsModule,
   ],
   templateUrl: './my-expense-notes.html',
-  styleUrls: ['./my-expense-notes.scss'], // <-- fixed typo
+  styleUrls: ['./my-expense-notes.scss'],
 })
 export class MyExpenseNotes implements OnInit {
   private authService = inject(AuthService);
   private keycloakService = inject(KeycloakService);
 
-  employeeId!: string;  // <-- change from number to string
+  employeeId!: string;
+  employeeName: string = '';
   notes: any[] = [];
   loading = true;
-categories: Category[] = [];
-// Pagination
-currentPage = 1;
-itemsPerPage = 5; // nombre de notes par page
-totalPages = 1;
-pagesArray: number[] = [];
+  categories: Category[] = [];
+  
+  // Pagination
+  currentPage = 1;
+  itemsPerPage = 5;
+  totalPages = 1;
+  pagesArray: number[] = [];
 
+  // User profile and notifications
+  notifications: any[] = [];
+  notificationCount: number = 0;
+  
+  // UI State
+  ui = { showLogoutConfirm: false };
 
   constructor(
-    public ui: UiStateService,
+    public uiState: UiStateService,
     private route: ActivatedRoute,
     private expenseService: ExpenseApiService
   ) {}
-selectedLines: any[] = [];
-showDetailsModal = false;
 
-openDetails(noteId: number) {
-  this.expenseService.getExpenseLines(noteId).subscribe({
-    next: (lines) => {
-      this.selectedLines = lines;
-      this.showDetailsModal = true;
-    },
-    error: (err) => {
-      console.error('Erreur chargement lignes', err);
-    }
-  });
-}
+  selectedLines: any[] = [];
+  showDetailsModal = false;
 
-closeModal() {
-  this.showDetailsModal = false;
-}
-
-async ngOnInit(): Promise<void> { 
-
-  this.loadCategories();
-
-
-  try {
-    // employeeId is now a string (Keycloak sub)
-    this.employeeId = localStorage.getItem('employeeId')!; 
+  async ngOnInit(): Promise<void> { 
+    // Initialize user data
+    await this.initializeUserData();
     
-    console.log('Logged-in employeeId:', this.employeeId);
-    
-    this.loadNotes(); // load notes after setting the employeeId
-  } catch (err) {
-    console.error('Error loading user ID:', err);
-    this.employeeId = 'fallback-id'; // fallback
+    this.loadCategories();
     this.loadNotes();
+    this.generateNotifications();
   }
-}
 
+  private async initializeUserData(): Promise<void> {
+    try {
+      this.employeeId = this.authService.getEmployeeId() || localStorage.getItem('employeeId') || 'unknown';
+      this.employeeName = this.authService.getFullName() || 'Utilisateur';
+      
+      console.log('Logged-in employeeId:', this.employeeId);
+      console.log('Employee name:', this.employeeName);
+    } catch (err) {
+      console.error('Error loading user ID:', err);
+      this.employeeId = 'fallback-id';
+      this.employeeName = 'Utilisateur';
+    }
+  }
 
- loadNotes() {
-  this.loading = true;
-  this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
-    next: data => {
-      this.notes = data;
-      this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
-      this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
-      this.loading = false;
-    },
-    error: () => this.loading = false
-  });
-}
+  // User profile methods
+  getInitials(): string {
+    if (!this.employeeName) return 'U';
+    const names = this.employeeName.split(' ');
+    if (names.length === 1) return names[0].charAt(0).toUpperCase();
+    return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
+  }
 
+  // Notifications methods
+  private generateNotifications(): void {
+    this.notifications = [];
+    
+    // Check for rejected notes
+    const rejectedCount = this.notes.filter(n => n.status === 'REFUSEE').length;
+    if (rejectedCount > 0) {
+      this.notifications.push({
+        type: 'rejected',
+        title: `${rejectedCount} note(s) rejetée(s)`,
+        message: 'Veuillez vérifier les commentaires et apporter les corrections nécessaires',
+        time: 'Aujourd\'hui',
+        read: false
+      });
+    }
+    
+    // Check for pending notes
+    const pendingCount = this.notes.filter(n => n.status === 'EN_ATTENTE').length;
+    if (pendingCount > 0) {
+      this.notifications.push({
+        type: 'pending',
+        title: `${pendingCount} note(s) en attente`,
+        message: 'En attente de validation par votre manager',
+        time: 'Cette semaine',
+        read: false
+      });
+    }
+    
+    // Check for approved notes
+    const approvedCount = this.notes.filter(n => n.status === 'VALIDEE').length;
+    if (approvedCount > 0) {
+      this.notifications.push({
+        type: 'approved',
+        title: `${approvedCount} note(s) validée(s)`,
+        message: 'Vos notes ont été approuvées par le manager',
+        time: 'Cette semaine',
+        read: true
+      });
+    }
+    
+    // Add missing documents notification (mock for now)
+    if (this.notes.some(note => note.status === 'EN_ATTENTE')) {
+      this.notifications.push({
+        type: 'missing_docs',
+        title: 'Justificatifs manquants',
+        message: 'Certaines notes nécessitent des justificatifs supplémentaires',
+        time: 'Hier',
+        read: false
+      });
+    }
+    
+    // Calculate unread notifications
+    this.notificationCount = this.notifications.filter(n => !n.read).length;
+  }
 
-get paginatedNotes() {
-  const start = (this.currentPage - 1) * this.itemsPerPage;
-  return this.notes.slice(start, start + this.itemsPerPage);
-}
+  // Note details methods
+  openDetails(noteId: number) {
+    this.expenseService.getExpenseLines(noteId).subscribe({
+      next: (lines) => {
+        this.selectedLines = lines;
+        this.showDetailsModal = true;
+      },
+      error: (err) => {
+        console.error('Erreur chargement lignes', err);
+      }
+    });
+  }
 
-goToPage(page: number) {
-  if (page < 1 || page > this.totalPages) return;
-  this.currentPage = page;
-}
+  closeModal() {
+    this.showDetailsModal = false;
+  }
+
+  loadNotes() {
+    this.loading = true;
+    this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
+      next: data => {
+        this.notes = data;
+        this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
+        this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
+        
+        // Regenerate notifications after loading notes
+        this.generateNotifications();
+        
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+      }
+    });
+  }
+
+  get paginatedNotes() {
+    const start = (this.currentPage - 1) * this.itemsPerPage;
+    return this.notes.slice(start, start + this.itemsPerPage);
+  }
+
+  goToPage(page: number) {
+    if (page < 1 || page > this.totalPages) return;
+    this.currentPage = page;
+  }
+
   getStatusBadge(status: string) {
     return {
       'EN_ATTENTE': 'badge bg-warning',
@@ -109,6 +191,7 @@ goToPage(page: number) {
     }[status] || 'badge bg-secondary';
   }
 
+  // Logout methods
   logout(): void {
     console.log('Logout button clicked');
     this.ui.showLogoutConfirm = true;
@@ -125,49 +208,49 @@ goToPage(page: number) {
     await this.authService.logout();
   }
 
-
+  // Category methods
   categoryMap = new Map<number, string>();
 
-loadCategories() {
-  this.expenseService.getCategories().subscribe(data => {
-data.forEach(c => {
-  if (c.id !== undefined) {
-    this.categoryMap.set(c.id, c.name);
-  }
-});
-  });
-}
-
-getCategoryName(categoryId: number | null): string {
-  return categoryId ? this.categoryMap.get(categoryId) || '—' : '—';
-}
-getPagesForDisplay(): (number | string)[] {
-  const pages: (number | string)[] = [];
-  const total = this.totalPages;
-  const current = this.currentPage;
-  const maxVisible = 5; // nombre de pages à afficher autour de la page courante
-
-  if (total <= maxVisible + 2) {
-    // On peut afficher toutes les pages
-    for (let i = 1; i <= total; i++) pages.push(i);
-  } else {
-    // Toujours afficher première et dernière page
-    pages.push(1);
-
-    let start = Math.max(2, current - 1);
-    let end = Math.min(total - 1, current + 1);
-
-    if (start > 2) pages.push('...');
-    for (let i = start; i <= end; i++) pages.push(i);
-    if (end < total - 1) pages.push('...');
-
-    pages.push(total);
+  loadCategories() {
+    this.expenseService.getCategories().subscribe(data => {
+      data.forEach(c => {
+        if (c.id !== undefined) {
+          this.categoryMap.set(c.id, c.name);
+        }
+      });
+    });
   }
 
-  return pages;
-}
-pageIsNumber(page: number | string): page is number {
-  return typeof page === 'number';
-}
+  getCategoryName(categoryId: number | null): string {
+    return categoryId ? this.categoryMap.get(categoryId) || '—' : '—';
+  }
 
+  // Pagination display methods
+  getPagesForDisplay(): (number | string)[] {
+    const pages: (number | string)[] = [];
+    const total = this.totalPages;
+    const current = this.currentPage;
+    const maxVisible = 5;
+
+    if (total <= maxVisible + 2) {
+      for (let i = 1; i <= total; i++) pages.push(i);
+    } else {
+      pages.push(1);
+
+      let start = Math.max(2, current - 1);
+      let end = Math.min(total - 1, current + 1);
+
+      if (start > 2) pages.push('...');
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (end < total - 1) pages.push('...');
+
+      pages.push(total);
+    }
+
+    return pages;
+  }
+
+  pageIsNumber(page: number | string): page is number {
+    return typeof page === 'number';
+  }
 }

@@ -25,12 +25,12 @@ export class UserApiService {
       });
   }
   getAllUsers(): Observable<UserDto[]> {
-    const token = localStorage.getItem('kc_token'); // get the token
-  return this.http.get<any[]>(`${this.baseUrl}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-        }
-      });
-}
+    const token = localStorage.getItem('kc_token');
+    return this.http.get<UserDto[]>(this.baseUrl, {
+      headers: {
+        Authorization: `Bearer ${token || ''}`,
+      },
+    });
+  }
+
 }

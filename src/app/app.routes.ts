@@ -8,6 +8,7 @@ import { MyExpenseNotes } from './my-expense-notes/my-expense-notes';
 import { ExpenseNotes } from './expense-notes/expense-notes';
 import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this import
 import { ManagerHome } from './manager-home/manager-home';
+import { EmployeeHome } from './employee-home/employee-home';
 
 export const routes: Routes = [
   {
@@ -34,6 +35,10 @@ export const routes: Routes = [
     component: ManagerHome,
     canActivate: [canActivateAuthRole],
     data: { role: 'MANAGER' }
+  },
+  { 
+    path: 'employee-home', 
+    component: EmployeeHome,
   },
   { 
     path: 'expense-notes', 

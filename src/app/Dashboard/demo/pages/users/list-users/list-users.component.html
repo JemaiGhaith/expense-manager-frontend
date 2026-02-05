@@ -1,0 +1,88 @@
+<app-navigation
+  class="pcoded-navbar menupos-fixed menu-light"
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed,
+    'mob-open': navCollapsedMob
+  }"
+  (NavCollapsedMob)="navMobClick()"
+></app-navigation>
+
+<app-nav-bar
+  class="navbar pcoded-header navbar-expand-lg navbar-light header-blue headerPos-fixed"
+  (NavCollapse)="this.navCollapsed = !this.navCollapsed"
+  (NavCollapsedMob)="navMobClick()"
+></app-nav-bar>
+
+<div class="pcoded-main-container">
+  <div class="pcoded-wrapper">
+    <div class="pcoded-content">
+      <div class="pcoded-inner-content">
+        <div class="main-body">
+          <div class="page-wrapper">
+
+            <!-- ===== USERS LIST (INSTEAD OF BREADCRUMB) ===== -->
+            <div class="users-container card p-4">
+              <h3 class="mb-3">Liste des utilisateurs</h3>
+
+<button
+  class="btn mb-3 text-white"
+  (click)="loadUsers()"
+  style="
+    background: linear-gradient(90deg, #f3725c 0%, #8b9dfc 100%);
+    border: none;
+  "
+>
+  Lister les users
+</button>
+
+
+              <div *ngIf="loading">Chargement...</div>
+              <div *ngIf="error" class="text-danger">{{ error }}</div>
+
+              <table
+                class="table table-striped"
+                *ngIf="!loading && !error && users.length > 0"
+              >
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>First Name</th>
+                    <th>Last Name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let user of users">
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.email }}</td>
+                    <td>{{ user.firstName }}</td>
+                    <td>{{ user.lastName }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div *ngIf="!loading && !error && users.length === 0">
+                Aucun utilisateur trouvé.
+              </div>
+            </div>
+            <!-- ===== END USERS LIST ===== -->
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="pc-menu-overlay"
+    (click)="closeMenu()"
+    (keydown)="handleKeyDown($event)"
+    tabindex="0"
+  ></div>
+</div>
+
+<app-footer
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed
+  }"
+/>
