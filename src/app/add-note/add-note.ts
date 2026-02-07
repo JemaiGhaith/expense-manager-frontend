@@ -95,6 +95,24 @@ export class AddNote implements OnInit {
   projects: Project[] = [];
   categories: Category[] = [];
 
+
+  // ====================
+// JOURS FÉRIÉS TUNISIE
+// ====================
+private readonly TUNISIA_HOLIDAYS = [
+  '01-01', // Jour de l'An
+  '14-01', // Révolution
+  '20-03', // Indépendance
+  '09-04', // Martyrs
+  '01-05', // Travail
+  '25-07', // République
+  '13-08', // Femme
+  '15-10', // Évacuation
+  '17-12'  // Révolution
+];
+
+
+
   constructor(
     private fb: FormBuilder, 
     private keycloak: KeycloakService,
@@ -120,6 +138,53 @@ export class AddNote implements OnInit {
     this.loadCategories();
     this.loadMyNotesForNotifications();
   }
+
+getDailyTotal(date: string | null): number {
+  if (!date) return 0;
+
+  return this.expenseLines.controls.reduce((total, ctrl) => {
+    const fg = ctrl as FormGroup;
+    if (fg.get('expenseDate')?.value === date) {
+      return total + (+fg.get('amount')?.value || 0);
+    }
+    return total;
+  }, 0);
+}
+
+
+
+
+  private isWeekend(date: Date): boolean {
+  const day = date.getDay(); // 0 = dimanche, 6 = samedi
+  return day === 0 || day === 6;
+}
+
+private isTunisianHoliday(date: Date): boolean {
+  const formatted = formatDate(date, 'dd-MM', 'en');
+  return this.TUNISIA_HOLIDAYS.includes(formatted);
+}
+
+private isForbiddenExpenseDate(dateStr: string): string | null {
+  const date = new Date(dateStr);
+
+  if (this.isWeekend(date)) {
+    return 'Les dépenses ne sont pas autorisées le week-end';
+  }
+
+  if (this.isTunisianHoliday(date)) {
+    return 'Les dépenses ne sont pas autorisées pendant les jours fériés';
+  }
+
+  return null;
+}
+
+expenseDateValidator = (control: AbstractControl) => {
+  if (!control.value) return null;
+
+  const errorMessage = this.isForbiddenExpenseDate(control.value);
+  return errorMessage ? { forbiddenDate: errorMessage } : null;
+};
+
 
   // ====================
   // USER PROFILE METHODS
@@ -216,6 +281,17 @@ private generateNotifications(): void {
   // Calculate unread notifications
   this.notificationCount = this.notifications.filter(n => !n.read).length;
 }
+async getTotalWithExisting(date: string): Promise<number> {
+  const alreadySpent = await this.expenseApi.getTotalSpentByDate(this.getEmployeeId(), date).toPromise();
+  
+  // Total des lignes locales pour cette date
+  const localTotal = this.expenseLines.controls
+    .filter(ctrl => ctrl.get('expenseDate')?.value === date)
+    .reduce((sum, ctrl) => sum + (+ctrl.get('amount')?.value || 0), 0);
+
+  return (alreadySpent || 0) + localTotal;
+}
+
 
 // Add these helper methods to the AddNote component:
 markNotificationAsRead(index: number): void {
@@ -346,16 +422,20 @@ clearAllNotifications(): void {
     });
   }
 
-  createExpenseLine(): FormGroup {
-    const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
+ createExpenseLine(): FormGroup {
+  const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
 
-    return this.fb.group({
-      categoryId: ['', Validators.required],
-      amount: ['', [Validators.required, Validators.min(0.01)]],
-      expenseDate: [today, Validators.required],
-      description: ['', [Validators.required, Validators.minLength(5)]]
-    });
-  }
+  return this.fb.group({
+    categoryId: ['', Validators.required],
+    amount: ['', [Validators.required, Validators.min(0.01)]],
+    expenseDate: [
+      today,
+      [Validators.required, this.expenseDateValidator]
+    ],
+    description: ['', [Validators.required]]
+  });
+}
+
 
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
@@ -523,14 +603,19 @@ clearAllNotifications(): void {
     const allLinesValid = this.expenseLines.controls.every((line: AbstractControl) =>
       line.valid
     );
+// ❌ nouveau contrôle plafond journalier
+  const dates = this.expenseLines.controls
+    .map(line => line.get('expenseDate')?.value)
+    .filter(Boolean);
 
-    return noteValid && allFilesPresent && allLinesValid;
+
+  return noteValid && allFilesPresent && allLinesValid ;
   }
 
   // ====================
   // SOUMISSION DU FORMULAIRE (fusionnée du deuxième code)
   // ====================
-  onSubmit(): void {
+  async onSubmit(): Promise<void> {
     console.log('Début de la soumission...');
     console.log('Employee ID utilisé:', this.getEmployeeId());
 
@@ -551,6 +636,7 @@ clearAllNotifications(): void {
     if (!this.validatePlafonds()) return;
 
     this.isSubmitting = true;
+
 
     try {
       const formData = this.prepareFormDataForBackend();
@@ -596,6 +682,9 @@ clearAllNotifications(): void {
       console.error('Erreur lors de la préparation des données:', error);
       this.showError('Erreur lors de la préparation des données');
     }
+
+
+
   }
 
   private validatePlafonds(): boolean {

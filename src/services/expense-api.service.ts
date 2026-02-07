@@ -138,6 +138,19 @@ downloadFile(employeeId: number | string, filename: string): Observable<Blob> {
   );
 }
 
+// expense-api.service.ts
+getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
+  const token = localStorage.getItem('kc_token');
+  return this.http.get<number>(
+    `${this.BASE_URL}/expenses/total?employeeId=${employeeId}&date=${date}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}`
+      }
+    }
+  );
+}
+
 
 getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
   return this.http.get<ExpenseLine[]>(`${this.BASE_URL}/expenses/${noteId}/lines`);

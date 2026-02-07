@@ -276,6 +276,7 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       </div>
                     </div>
 
+
                     <!-- MONTANT -->
                     <div class="col-md-2">
                       <div class="form-floating">
@@ -308,7 +309,10 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       </button>
                     </div>
                   </div>
-
+<div class="invalid-feedback d-block"
+     *ngIf="line.get('expenseDate')?.errors?.['forbiddenDate']">
+  {{ line.get('expenseDate')?.errors?.['forbiddenDate'] }}
+</div>
                   <!-- JUSTIFICATIF -->
                   <div class="row mt-3">
                     <div class="col-12">
@@ -383,8 +387,16 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       </div>
                     </div>
                   </div>
+
+
+             
+
                 </div>
               </div>
+
+
+              
+             
 
               <!-- BOUTON AJOUTER LIGNE -->
               <div class="text-center mb-5">
@@ -423,7 +435,7 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                   <div>
                 
                     <button type="submit" class="btn btn-primary px-5" 
-                            [disabled]="!isFormValid" >
+                            [disabled]="!isFormValid " >
                       <span *ngIf="!isSubmitting">
                         <i class="bi bi-send-check me-2"></i>Soumettre la note
                       </span>
