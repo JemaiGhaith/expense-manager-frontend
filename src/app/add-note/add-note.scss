@@ -122,7 +122,100 @@
     }
   }
 }
+/* ================= NOTIFICATION DROPDOWN FIX ================= */
+/* ================= NOTIFICATION DROPDOWN ONLY ================= */
+/* Target specifically the notification dropdown by its ID attribute */
+.dropdown-menu[aria-labelledby="notificationDropdown"] {
+  background-color: #ffffff !important; /* Force white background */
+  background-image: none !important; /* Remove any gradient */
+  
+  /* Fix the dropdown container */
+  &.shadow-lg.border-0.p-0 {
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+  
+  /* Style the dropdown-notifications section */
+  .dropdown-notifications {
+    background-color: #ffffff !important;
+    
+    /* Style each notification item */
+    .notification-item {
+      background-color: #ffffff !important; 
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      
+      &:hover {
+        background-color: #f8f9fa !important; /* Light gray on hover */
+        transform: translateX(2px);
+      }
+      
+      /* Keep your colored badges for different notification types */
+      .badge {
+        &.bg-danger { 
+          background-color: #dc3545 !important; /* Red for rejected */
+          color: #ffffff !important;
+        }
+        &.bg-warning { 
+          background-color: #ffc107 !important; /* Yellow for pending */
+          color: #212529 !important; /* Dark text for better contrast */
+        }
+        &.bg-success { 
+          background-color: #198754 !important; /* Green for approved */
+          color: #ffffff !important;
+        }
+        &.bg-info { 
+          background-color: #0dcaf0 !important; /* Blue for missing docs */
+          color: #ffffff !important;
+        }
+        
+        /* Feather icons inside badges */
+        i {
+          color: inherit !important; /* Inherit badge text color */
+        }
+      }
+    }
+    
+    /* Fix for empty state (no notifications) */
+    .text-center {
+      background-color: #ffffff !important;
+      
+      i, p {
+        background-color: transparent !important;
+      }
+    }
+  }
+  
+  /* Fix header */
+  .dropdown-header.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+  }
+  
+  /* Fix footer */
+  .dropdown-footer.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+    
+    /* Style the "View all notifications" button */
+    .btn-outline-primary {
+      border-color: #de511a !important;
+      color: #de511a !important;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        background-color: #de511a !important;
+        color: #ffffff !important;
+      }
+    }
+  }
+}
 
+/* Even more specific - only within header */
+#header .user-profile .dropdown:first-child .dropdown-menu[aria-labelledby="notificationDropdown"] {
+  /* This targets only the notification dropdown in user-profile */
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
 .file-preview {
   border-left: 3px solid #e0640c;
   transition: all 0.3s ease;

@@ -1,14 +1,15 @@
 import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 import { AuthService } from '../../services/auth.service';
-import { formatDate } from '@angular/common';
 import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseApiService } from '../../services/expense-api.service';
+import { NotificationService, Notification } from '../../services/notification.service';
 import { Component, inject, OnInit } from '@angular/core';
-
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 // ====================
 // INTERFACES
 // ====================
@@ -44,7 +45,7 @@ export enum ExpenseStatus {
 
 export interface ExpenseNote {
   id?: number;
-  employeeId: number;
+  employeeId: string; // Now string
   projectId: number;
   status?: ExpenseStatus;
   totalAmount?: number;
@@ -52,14 +53,6 @@ export interface ExpenseNote {
   createdAt?: string;
   updatedAt?: string;
   noteDescription?: string;
-}
-
-interface ExpenseLineForm {
-  categoryId: FormControl<number | null>;
-  amount: FormControl<number | null>;
-  expenseDate: FormControl<string | null>;
-  description: FormControl<string | null>;
-  justificatifFile?: File;
 }
 
 // ====================
@@ -73,25 +66,24 @@ interface ExpenseLineForm {
   imports: [CommonModule, ReactiveFormsModule, RouterLink]
 })
 export class AddNote implements OnInit {
+
   private authService = inject(AuthService);
   private router = inject(Router);
-  
+  private notificationService = inject(NotificationService);
+
   expenseNoteForm: FormGroup;
   isSubmitting = false;
-  currentDate = new Date();
   today: string;
   maxDate: string;
   isDragOverArray: boolean[] = [];
   lineFiles: Map<number, File> = new Map();
-  currentEmployeeId: number = 0;
-  
+  currentEmployeeId: string = ''; // String
+
   // User profile and notifications
   employeeName: string = '';
-  notifications: any[] = [];
-  notificationCount: number = 0;
-  myNotes: any[] = []; // For notification calculations
+  notifications: Notification[] = [];
+  notificationCount = 0;
 
-  // Données avec plafonds
   projects: Project[] = [];
   categories: Category[] = [];
 
@@ -189,6 +181,29 @@ expenseDateValidator = (control: AbstractControl) => {
   // ====================
   // USER PROFILE METHODS
   // ====================
+  async loadCurrentUser(): Promise<void> {
+    try {
+      const storedId = localStorage.getItem('employeeId');
+      if (storedId) {
+        this.currentEmployeeId = storedId;
+      } else {
+        const profile = await this.authService.getUserProfile();
+        const attributes = (profile as any)?.attributes;
+        
+        if (attributes?.employeeId && Array.isArray(attributes.employeeId) && attributes.employeeId.length > 0) {
+          this.currentEmployeeId = attributes.employeeId[0];
+          localStorage.setItem('employeeId', this.currentEmployeeId);
+        } else {
+          this.currentEmployeeId = 'unknown';
+        }
+      }
+      this.employeeName = this.authService.getFullName() || 'Utilisateur';
+    } catch {
+      this.currentEmployeeId = 'unknown';
+      this.employeeName = 'Utilisateur';
+    }
+  }
+
   getInitials(): string {
     if (!this.employeeName) return 'U';
     const names = this.employeeName.split(' ');
@@ -197,185 +212,93 @@ expenseDateValidator = (control: AbstractControl) => {
   }
 
   // ====================
-  // NOTIFICATION METHODS
+  // NOTIFICATIONS
   // ====================
- // ====================
-// NOTIFICATION METHODS
-// ====================
-private generateNotifications(): void {
-  this.notifications = [];
-  
-  if (!this.myNotes || this.myNotes.length === 0) {
-    this.notificationCount = 0;
-    return;
-  }
-  
-  // Check for rejected notes
-  const rejectedCount = this.myNotes.filter(n => n.status === 'REFUSEE').length;
-  if (rejectedCount > 0) {
-    this.notifications.push({
-      type: 'rejected',
-      title: `${rejectedCount} note(s) rejetée(s)`,
-      message: 'Veuillez vérifier les commentaires et apporter les corrections nécessaires',
-      time: 'Aujourd\'hui',
-      read: false,
-      icon: 'bi-exclamation-triangle'
-    });
-  }
-  
-  // Check for pending notes
-  const pendingCount = this.myNotes.filter(n => n.status === 'EN_ATTENTE').length;
-  if (pendingCount > 0) {
-    this.notifications.push({
-      type: 'pending',
-      title: `${pendingCount} note(s) en attente`,
-      message: 'En attente de validation par votre manager',
-      time: 'Cette semaine',
-      read: false,
-      icon: 'bi-clock'
-    });
-  }
-  
-  // Check for approved notes
-  const approvedCount = this.myNotes.filter(n => n.status === 'VALIDEE').length;
-  if (approvedCount > 0) {
-    this.notifications.push({
-      type: 'approved',
-      title: `${approvedCount} note(s) validée(s)`,
-      message: 'Vos notes ont été approuvées par le manager',
-      time: 'Cette semaine',
-      read: true,
-      icon: 'bi-check-circle'
-    });
-  }
 
-  // Check for reimbursed notes
-  const reimbursedCount = this.myNotes.filter(n => n.status === 'REMBOURSEE').length;
-  if (reimbursedCount > 0) {
-    this.notifications.push({
-      type: 'reimbursed',
-      title: `${reimbursedCount} note(s) remboursée(s)`,
-      message: 'Vos notes ont été remboursées',
-      time: 'Ce mois',
-      read: true,
-      icon: 'bi-cash'
-    });
-  }
-  
-  // Add missing documents notification
-  const notesWithMissingDocs = this.myNotes.filter(note => 
-    note.status === 'EN_ATTENTE'
-  ).length;
-  
-  if (notesWithMissingDocs > 0) {
-    this.notifications.push({
-      type: 'missing_docs',
-      title: 'Justificatifs manquants',
-      message: `${notesWithMissingDocs} note(s) nécessitent des justificatifs supplémentaires`,
-      time: 'Hier',
-      read: false,
-      icon: 'bi-file-earmark-excel'
-    });
-  }
-  
-  // Calculate unread notifications
-  this.notificationCount = this.notifications.filter(n => !n.read).length;
-}
-async getTotalWithExisting(date: string): Promise<number> {
-  const alreadySpent = await this.expenseApi.getTotalSpentByDate(this.getEmployeeId(), date).toPromise();
-  
-  // Total des lignes locales pour cette date
-  const localTotal = this.expenseLines.controls
-    .filter(ctrl => ctrl.get('expenseDate')?.value === date)
-    .reduce((sum, ctrl) => sum + (+ctrl.get('amount')?.value || 0), 0);
+private loadMyNotesForNotifications(): void {
+  if (!this.currentEmployeeId) return;
 
-  return (alreadySpent || 0) + localTotal;
-}
+  this.expenseApi.getNotesByEmployee(this.currentEmployeeId).subscribe({
+    next: (notes) => {
+      // First get notes, then load expense lines for each note
+      const notesWithExpenseLines$ = notes.map(note => 
+        this.expenseApi.getExpenseLines(note.id!).pipe(
+          catchError(() => of([])), // Handle errors
+          map((lines: any[]) => ({
+            ...note,
+            expenseLines: lines
+          }))
+        )
+      );
 
-
-// Add these helper methods to the AddNote component:
-markNotificationAsRead(index: number): void {
-  if (index >= 0 && index < this.notifications.length) {
-    this.notifications[index].read = true;
-    this.notificationCount = this.notifications.filter(n => !n.read).length;
-  }
-}
-
-markAllNotificationsAsRead(): void {
-  this.notifications.forEach(notification => {
-    notification.read = true;
+      // Combine all observables
+      forkJoin(notesWithExpenseLines$).subscribe({
+        next: (notesWithLines) => {
+          console.log('Notes with expense lines:', notesWithLines);
+          
+          // Now generate notifications with complete data
+          this.notifications = this.notificationService.generateExpenseNotifications(
+            notesWithLines, 
+            this.currentEmployeeId
+          );
+          
+          this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.currentEmployeeId);
+          console.log('Generated notifications:', this.notifications);
+        },
+        error: (err) => {
+          console.error('Error loading expense lines:', err);
+          // Fallback: generate notifications without expense lines
+          this.notifications = this.notificationService.generateExpenseNotifications(
+            notes, 
+            this.currentEmployeeId
+          );
+          this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.currentEmployeeId);
+        }
+      });
+    },
+    error: (err) => {
+      console.error('Error loading notifications:', err);
+      this.notifications = [];
+      this.notificationCount = 0;
+    }
   });
-  this.notificationCount = 0;
 }
 
-clearAllNotifications(): void {
-  this.notifications = [];
-  this.notificationCount = 0;
-}
-
-  private loadMyNotesForNotifications(): void {
-    if (!this.currentEmployeeId) return;
-    
-    this.expenseApi.getNotesByEmployee(this.currentEmployeeId.toString()).subscribe({
-      next: (notes) => {
-        this.myNotes = notes;
-        this.generateNotifications();
-      },
-      error: (err) => {
-        console.error('Error loading notes for notifications:', err);
-      }
-    });
+  markNotificationAsRead(notification: Notification): void {
+    this.notificationService.markAsRead(notification.id);
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.currentEmployeeId);
   }
 
+  markAllNotificationsAsRead(): void {
+    this.notificationService.markAllAsRead(this.currentEmployeeId);
+    this.notificationCount = 0;
+  }
+
+  clearAllNotifications(): void {
+    this.notificationService.clearForEmployee(this.currentEmployeeId);
+    this.notifications = [];
+    this.notificationCount = 0;
+  }
+
+  // ====================
+  // DATA LOAD
+  // ====================
   loadProjects(): void {
     this.expenseApi.getProjects().subscribe({
-      next: (data) => {
-        this.projects = data;
-      },
-      error: (err) => {
-        console.error(err);
-        this.showError('Erreur lors du chargement des projets');
-      }
+      next: (data) => this.projects = data,
+      error: (err) => console.error(err)
     });
   }
 
   loadCategories(): void {
     this.expenseApi.getCategories().subscribe({
-      next: (data) => {
-        this.categories = data;
-      },
-      error: (err) => {
-        console.error(err);
-        this.showError('Erreur lors du chargement des catégories');
-      }
+      next: (data) => this.categories = data,
+      error: (err) => console.error(err)
     });
   }
-
   // ====================
   // FONCTIONS UTILITAIRES
   // ====================
-  async loadCurrentUser(): Promise<void> {
-    try {
-      const idFromStorage = localStorage.getItem('employeeId');
-      if (idFromStorage && !isNaN(+idFromStorage)) {
-        this.currentEmployeeId = +idFromStorage;
-      } else {
-        const profile = await this.authService.getUserProfile();
-        const attributes: any = profile?.attributes;
-        this.currentEmployeeId = attributes?.employeeId && !isNaN(parseInt(attributes.employeeId[0]))
-          ? parseInt(attributes.employeeId[0])
-          : 0;
-      }
-      
-      // Get employee name
-      this.employeeName = this.authService.getFullName() || 'Utilisateur';
-    } catch (e) {
-      console.error('Erreur lors du chargement de l\'utilisateur', e);
-      this.currentEmployeeId = 0;
-      this.employeeName = 'Utilisateur';
-    }
-  }
-
   private showSuccess(message: string): void {
     alert(`✅ ${message}`);
   }
@@ -387,15 +310,13 @@ clearAllNotifications(): void {
   private showInfo(message: string): void {
     alert(`ℹ️ ${message}`);
   }
-
   // ====================
-  // GESTION DU FORMULAIRE
+  // FORM METHODS
   // ====================
   get expenseLines(): FormArray {
     return this.expenseNoteForm.get('expenseLines') as FormArray;
   }
-
-  private markAllAsTouched(): void {
+private markAllAsTouched(): void {
     this.expenseNoteForm.markAllAsTouched();
     this.expenseLines.controls.forEach((line: AbstractControl) => {
       if (line instanceof FormGroup) {
@@ -421,7 +342,6 @@ clearAllNotifications(): void {
       }
     });
   }
-
  createExpenseLine(): FormGroup {
   const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
 
@@ -451,7 +371,64 @@ clearAllNotifications(): void {
   }
 
   // ====================
-  // GESTION DES FICHIERS (fusionnée du deuxième code)
+  // VALIDATION METHODS (ADDED)
+  // ====================
+  
+  // Get line file
+  getLineFile(index: number): File | null {
+    return this.lineFiles.get(index) || null;
+  }
+
+  // Remove line file
+  removeLineFile(index: number): void {
+    this.lineFiles.delete(index);
+  }
+
+  // Format file size
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  // Get file icon based on file type
+  getFileIcon(fileType: string): string {
+    if (fileType.includes('pdf')) return 'bi-file-earmark-pdf text-danger';
+    if (fileType.includes('image')) return 'bi-file-earmark-image text-success';
+    if (fileType.includes('word') || fileType.includes('document')) return 'bi-file-earmark-word text-primary';
+    if (fileType.includes('excel') || fileType.includes('spreadsheet')) return 'bi-file-earmark-excel text-success';
+    return 'bi-file-earmark text-secondary';
+  }
+
+// ====================
+  // DRAG & DROP METHODS (ADDED)
+  // ====================
+  onDragOver(event: DragEvent, index: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOverArray[index] = true;
+  }
+
+  onDragLeave(event: DragEvent, index: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOverArray[index] = false;
+  }
+
+  onDrop(event: DragEvent, index: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOverArray[index] = false;
+    
+    if (event.dataTransfer?.files.length) {
+      const file = event.dataTransfer.files[0];
+      this.validateAndAddFile(file, index);
+    }
+  }
+  // ====================
+  // FILE METHODS
   // ====================
   onFileSelected(event: Event, lineIndex: number): void {
     const input = event.target as HTMLInputElement;
@@ -461,81 +438,55 @@ clearAllNotifications(): void {
     }
   }
 
-  onDragOver(event: DragEvent, lineIndex: number): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.isDragOverArray[lineIndex] = true;
-  }
-
-  onDragLeave(event: DragEvent, lineIndex: number): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.isDragOverArray[lineIndex] = false;
-  }
-
-  onDrop(event: DragEvent, lineIndex: number): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.isDragOverArray[lineIndex] = false;
-
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      const file = event.dataTransfer.files[0];
-      this.validateAndAddFile(file, lineIndex);
-    }
-  }
-
   private validateAndAddFile(file: File, lineIndex: number): void {
-    const maxSize = 10 * 1024 * 1024; // 10MB (augmenté du deuxième code)
-    if (file.size > maxSize) {
-      this.showError(`Le fichier "${file.name}" dépasse la taille maximale de 10MB`);
-      return;
-    }
-
+    const maxSize = 10 * 1024 * 1024; // 10MB
     const validTypes = [
-      'application/pdf',
-      'image/jpeg',
-      'image/jpg',
+      'application/pdf', 
+      'image/jpeg', 
+      'image/jpg', 
       'image/png',
-      'application/msword',
+      'application/msword', 
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ];
-
-    if (!validTypes.includes(file.type)) {
-      this.showError(`Le format "${file.type}" n'est pas supporté`);
+    
+    if (file.size > maxSize) {
+      console.error('File too large. Max size is 10MB');
       return;
     }
-
+    
+    if (!validTypes.includes(file.type)) {
+      console.error('Invalid file type. Allowed: PDF, JPEG, PNG, DOC, DOCX');
+      return;
+    }
+    
     this.lineFiles.set(lineIndex, file);
-    this.showSuccess(`Fichier "${file.name}" ajouté avec succès`);
-  }
-
-  getLineFile(lineIndex: number): File | undefined {
-    return this.lineFiles.get(lineIndex);
-  }
-
-  removeLineFile(lineIndex: number): void {
-    this.lineFiles.delete(lineIndex);
-    const input = document.getElementById(`justificatif_${lineIndex}`) as HTMLInputElement;
-    if (input) input.value = '';
-    this.showInfo('Fichier supprimé');
-  }
-
-  getFileIcon(fileType: string): string {
-    if (fileType.includes('pdf')) return 'bi bi-filetype-pdf text-danger';
-    if (fileType.includes('image')) return 'bi bi-filetype-jpg text-primary';
-    if (fileType.includes('word') || fileType.includes('document')) return 'bi bi-filetype-docx text-info';
-    return 'bi bi-file-earmark';
-  }
-
-  formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
   // ====================
+  // ACTION METHODS (ADDED)
+  // ====================
+  onCancel(): void {
+    if (confirm('Are you sure you want to cancel? All unsaved changes will be lost.')) {
+      this.router.navigate(['/Myexpense-notes']);
+    }
+  }
+
+  onSaveDraft(): void {
+    // Save form data to localStorage as draft
+    const draftData = {
+      formData: this.expenseNoteForm.value,
+      lineFiles: Array.from(this.lineFiles.entries()).map(([index, file]) => ({
+        index,
+        fileName: file.name,
+        fileType: file.type
+      })),
+      savedAt: new Date().toISOString()
+    };
+    
+    localStorage.setItem('expenseNoteDraft', JSON.stringify(draftData));
+    alert('Draft saved successfully!');
+  }
+// ====================
   // CALCULS ET VALIDATIONS
   // ====================
   calculateTotalAmount(): number {
@@ -632,9 +583,6 @@ clearAllNotifications(): void {
       return;
     }
 
-    // Validation des plafonds
-    if (!this.validatePlafonds()) return;
-
     this.isSubmitting = true;
 
 
@@ -653,9 +601,11 @@ clearAllNotifications(): void {
           this.loadMyNotesForNotifications();
 
           // Rediriger vers la liste des notes
-          setTimeout(() => {
-            this.router.navigate(['/Myexpense-notes']);
-          }, 1500);
+        this.router.navigate(
+          ['/Myexpense-notes'],
+          { queryParams: { fromAdd: '1' } }
+        );
+
         },
         error: (err) => {
           this.isSubmitting = false;
@@ -707,101 +657,36 @@ clearAllNotifications(): void {
   private prepareFormDataForBackend(): FormData {
     const formData = new FormData();
 
-    // 1. Préparer la note
-    const note = {
-      employeeId: this.getEmployeeId(), // Utilise la méthode existante
-      projectId: parseInt(this.expenseNoteForm.get('projectId')?.value),
-      status: 'EN_ATTENTE',
+    const note: ExpenseNote = {
+      employeeId: this.currentEmployeeId,
+      projectId: +this.expenseNoteForm.get('projectId')?.value,
+      status: ExpenseStatus.EN_ATTENTE,
       totalAmount: this.calculateTotalAmount(),
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
-      managerComment: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
     };
 
-    console.log('Note à envoyer:', note);
-
-    // 2. Préparer les lignes
-    const lines = this.expenseLines.controls.map((line: AbstractControl, index: number) => {
-      const fg = line as FormGroup;
-      return {
-        description: fg.get('description')?.value,
-        amount: parseFloat(fg.get('amount')?.value),
-        categoryId: parseInt(fg.get('categoryId')?.value),
-        expenseDate: fg.get('expenseDate')?.value || this.today,
-        justificatifPath: null // Sera rempli par le backend
-      };
-    });
-
-    console.log('Lignes à envoyer:', lines);
-
-    // 3. Ajouter les parties au FormData
-    formData.append('note', new Blob([JSON.stringify(note)], {
-      type: 'application/json'
+    const lines = this.expenseLines.controls.map((l, index) => ({
+      categoryId: +l.get('categoryId')?.value,
+      amount: +l.get('amount')?.value,
+      expenseDate: l.get('expenseDate')?.value,
+      description: l.get('description')?.value
     }));
 
-    formData.append('lines', new Blob([JSON.stringify(lines)], {
-      type: 'application/json'
-    }));
+    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
 
-    // 4. Ajouter les fichiers avec noms personnalisés
-    this.lineFiles.forEach((file) => {
-      formData.append('files', file); // NOM ORIGINAL
+    this.lineFiles.forEach(file => {
+      formData.append('files', file);
     });
 
-    console.log('Nombre total de fichiers:', this.lineFiles.size);
     return formData;
   }
-
-  private getEmployeeId(): string {
+    private getEmployeeId(): string {
     const id = localStorage.getItem('employeeId');
     console.log('ID depuis localStorage:', id);
     console.log('Type de l\'ID:', typeof id);
     return id || this.currentEmployeeId.toString();
   }
-
-  // ====================
-  // BROUILLON ET ANNULATION
-  // ====================
-  onSaveDraft(): void {
-    if (this.expenseNoteForm.valid) {
-      const draftData = {
-        note: {
-          projectId: this.expenseNoteForm.get('projectId')?.value,
-          noteDescription: this.expenseNoteForm.get('noteDescription')?.value,
-          totalAmount: this.calculateTotalAmount()
-        },
-        lines: this.expenseLines.controls.map((line: AbstractControl, index: number) => {
-          if (line instanceof FormGroup) {
-            return {
-              categoryId: line.get('categoryId')?.value,
-              amount: line.get('amount')?.value,
-              expenseDate: line.get('expenseDate')?.value,
-              description: line.get('description')?.value,
-              hasJustificatif: this.lineFiles.has(index)
-            };
-          }
-          return null;
-        }).filter(Boolean),
-        savedAt: new Date().toISOString()
-      };
-
-      localStorage.setItem('expenseNoteDraft', JSON.stringify(draftData));
-      console.log('Brouillon enregistré:', draftData);
-      this.showSuccess('Brouillon enregistré avec succès!');
-    } else {
-      this.markAllAsTouched();
-      this.showError('Veuillez corriger les erreurs avant de sauvegarder');
-    }
-  }
-
-  onCancel(): void {
-    if (confirm('Voulez-vous vraiment annuler? Toutes les modifications non enregistrées seront perdues.')) {
-      this.resetForm();
-      this.router.navigate(['/Myexpense-notes']);
-    }
-  }
-
   private resetForm(): void {
     this.expenseNoteForm.reset({
       projectId: '',
@@ -816,94 +701,13 @@ clearAllNotifications(): void {
     this.lineFiles.clear();
     this.isDragOverArray = [false];
   }
-
   // ====================
-  // GESTION DES ERREURS
+  // LOGOUT
   // ====================
-  getFormErrors(): string[] {
-    const errors: string[] = [];
-
-    if (this.expenseNoteForm.get('projectId')?.errors) {
-      errors.push('Le projet est obligatoire');
-    }
-
-    this.expenseLines.controls.forEach((line: AbstractControl, index: number) => {
-      if (line instanceof FormGroup) {
-        if (line.get('categoryId')?.errors) errors.push(`Ligne ${index + 1}: La catégorie est obligatoire`);
-        if (line.get('amount')?.errors) errors.push(`Ligne ${index + 1}: Le montant est invalide`);
-        if (line.get('expenseDate')?.errors) errors.push(`Ligne ${index + 1}: La date est obligatoire`);
-        if (line.get('description')?.errors) errors.push(`Ligne ${index + 1}: La description est trop courte`);
-      }
-    });
-
-    // Vérifier les fichiers
-    this.expenseLines.controls.forEach((_, index: number) => {
-      if (!this.lineFiles.has(index)) {
-        errors.push(`Ligne ${index + 1}: Justificatif obligatoire`);
-      }
-    });
-
-    return errors;
-  }
-
-  // ====================
-  // CHARGEMENT DE BROUILLON
-  // ====================
-  loadDraft(): void {
-    const draftData = localStorage.getItem('expenseNoteDraft');
-    if (!draftData) {
-      this.showInfo('Aucun brouillon trouvé');
-      return;
-    }
-
-    try {
-      const draft = JSON.parse(draftData);
-
-      if (confirm('Un brouillon a été trouvé. Voulez-vous le charger ?')) {
-        this.expenseNoteForm.patchValue({
-          projectId: draft.note.projectId,
-          noteDescription: draft.note.noteDescription
-        });
-
-        // Vider les lignes existantes
-        while (this.expenseLines.length !== 0) {
-          this.expenseLines.removeAt(0);
-        }
-
-        // Ajouter les lignes du brouillon
-        draft.lines.forEach((line: any) => {
-          const newLine = this.createExpenseLine();
-          newLine.patchValue({
-            categoryId: line.categoryId,
-            amount: line.amount,
-            expenseDate: line.expenseDate,
-            description: line.description
-          });
-          this.expenseLines.push(newLine);
-        });
-
-        this.isDragOverArray = new Array(this.expenseLines.length).fill(false);
-        this.showSuccess('Brouillon chargé avec succès');
-      }
-    } catch (error) {
-      console.error('Erreur lors du chargement du brouillon:', error);
-      this.showError('Erreur lors du chargement du brouillon');
-    }
-  }
-  // ====================
-  // DÉCONNEXION
-  // ====================
-  logout(): void {
-    this.ui.showLogoutConfirm = true;
-  }
-  
-  cancelLogout(): void {
-    this.ui.showLogoutConfirm = false;
-  }
-  
+  logout(): void { this.ui.showLogoutConfirm = true; }
+  cancelLogout(): void { this.ui.showLogoutConfirm = false; }
   async confirmLogout(): Promise<void> {
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();
   }
-
 }

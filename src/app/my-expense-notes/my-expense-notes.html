@@ -315,13 +315,38 @@
 
           <div class="col-md-2">
             <strong>Justificatif</strong><br>
-            <span *ngIf="line.justificatifPath; else noJustif">
-              {{ line.justificatifPath }}
-            </span>
+
+            <!-- If exists -->
+          <div *ngIf="line.justificatifPath; else noJustif"
+     class="d-flex align-items-center gap-2 mt-1">
+
+  <i [class]="getFileIcon(line.justificatifPath)"></i>
+  <small class="text-muted">
+    {{ getFileType(line.justificatifPath) }}
+  </small>
+
+  <!-- Preview button -->
+  <button class="btn btn-outline-success btn-sm ms-auto"
+          (click)="previewFile(line.justificatifPath)">
+    <i class="feather icon-eye"></i>
+  </button>
+
+  <!-- Optional download button if you still want both -->
+  <button class="btn btn-outline-primary btn-sm ms-1"
+          (click)="downloadJustificatif(line.justificatifPath)">
+    <i class="feather icon-download"></i>
+  </button>
+</div>
+
+
+            <!-- If missing -->
             <ng-template #noJustif>
-              <span class="text-muted">—</span>
+              <span class="text-muted">
+                <i class="bi bi-file-earmark-x"></i> Non fourni
+              </span>
             </ng-template>
           </div>
+
 
         </div>
       </div>

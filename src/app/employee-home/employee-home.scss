@@ -1,3 +1,4 @@
+/* ================= MAIN SCSS ================= */
 .main-content {
   margin-top: 80px; /* Hauteur du header fixed */
   min-height: calc(100vh - 80px);
@@ -6,20 +7,20 @@
 
 .page-header {
   h1 {
-    font-size: 2rem !important; /* Réduit de display-5 à h2 */
-    font-weight: 600 !important; /* Réduit de fw-bold à fw-semibold */
+    font-size: 2rem !important;
+    font-weight: 600 !important;
     margin-bottom: 0.75rem !important;
     color: #de511a !important;
   }
 
   .lead {
-    font-size: 1rem !important; /* Réduit de lead à normal */
+    font-size: 1rem !important;
     margin-bottom: 1rem !important;
   }
 
   .progress {
-    width: 80px; /* Réduit la largeur */
-    height: 3px; /* Réduit l'épaisseur */
+    width: 80px;
+    height: 3px;
     margin: 0 auto;
   }
 }
@@ -49,9 +50,7 @@
 }
 
 .form-floating {
-  label {
-    font-weight: 500;
-  }
+  label { font-weight: 500; }
 
   .form-select, .form-control {
     border: 2px solid #e2e8f0;
@@ -73,12 +72,7 @@
   }
 }
 
-.section-header {
-  padding-bottom: 1rem;
-  border-bottom: 2px solid #e2e8f0;
-  margin-bottom: 2rem;
-}
-
+/* ================= EXPENSE CARDS ================= */
 .expense-line-card {
   background: #ffffff;
   transition: all 0.3s ease;
@@ -88,19 +82,11 @@
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
   }
 
-  &.border-warning {
-    border-left-color: #ffc107 !important;
-  }
-
-  &.border-success {
-    border-left-color: #198754 !important;
-  }
+  &.border-warning { border-left-color: #ffc107 !important; }
+  &.border-success { border-left-color: #198754 !important; }
 }
 
-.line-number {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
+/* ================= DROP ZONE ================= */
 .drop-zone {
   border: 2px dashed #cbd5e0;
   border-radius: 0.75rem;
@@ -123,13 +109,12 @@
   }
 }
 
+/* ================= FILE PREVIEW ================= */
 .file-preview {
   border-left: 3px solid #e0640c;
   transition: all 0.3s ease;
 
-  &:hover {
-    background-color: #f1f5f9;
-  }
+  &:hover { background-color: #f1f5f9; }
 
   .btn-outline-secondary:hover {
     background-color: #e85b2c;
@@ -138,6 +123,7 @@
   }
 }
 
+/* ================= TOTAL SECTION ================= */
 .total-section {
   background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
   border: 2px solid #e2e8f0;
@@ -151,15 +137,14 @@
   }
 }
 
+/* ================= ACTION BUTTONS ================= */
 .action-buttons {
   .btn {
     padding: 0.75rem 2rem;
     font-weight: 500;
     transition: all 0.3s ease;
 
-    &:hover {
-      transform: translateY(-1px);
-    }
+    &:hover { transform: translateY(-1px); }
 
     &.btn-primary {
       background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
@@ -177,6 +162,7 @@
   }
 }
 
+/* ================= ALERTS ================= */
 .alert {
   border: none;
   border-radius: 0.75rem;
@@ -192,77 +178,129 @@
   }
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .main-content {
-    margin-top: 70px;
-    padding: 1rem;
+/* ================= NOTIFICATIONS DROPDOWN ================= */
+/* ================= NOTIFICATION DROPDOWN ONLY ================= */
+/* Target specifically the notification dropdown by its ID attribute */
+.dropdown-menu[aria-labelledby="notificationDropdown"] {
+  background-color: #ffffff !important; /* Force white background */
+  background-image: none !important; /* Remove any gradient */
+  
+  /* Fix the dropdown container */
+  &.shadow-lg.border-0.p-0 {
+    background-color: #ffffff !important;
+    background-image: none !important;
   }
-
-  .expense-line-card {
-    padding: 1.5rem !important;
-
-    .row > div {
-      margin-bottom: 1rem;
+  
+  /* Style the dropdown-notifications section */
+  .dropdown-notifications {
+    background-color: #ffffff !important;
+    
+    /* Style each notification item */
+    .notification-item {
+      background-color: #ffffff !important; 
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      
+      &:hover {
+        background-color: #f8f9fa !important; /* Light gray on hover */
+        transform: translateX(2px);
+      }
+      
+      /* Keep your colored badges for different notification types */
+      .badge {
+        &.bg-danger { 
+          background-color: #dc3545 !important; /* Red for rejected */
+          color: #ffffff !important;
+        }
+        &.bg-warning { 
+          background-color: #ffc107 !important; /* Yellow for pending */
+          color: #212529 !important; /* Dark text for better contrast */
+        }
+        &.bg-success { 
+          background-color: #198754 !important; /* Green for approved */
+          color: #ffffff !important;
+        }
+        &.bg-info { 
+          background-color: #0dcaf0 !important; /* Blue for missing docs */
+          color: #ffffff !important;
+        }
+        
+        /* Feather icons inside badges */
+        i {
+          color: inherit !important; /* Inherit badge text color */
+        }
+      }
     }
-
-    .row > div:last-child {
-      margin-bottom: 0;
+    
+    /* Fix for empty state (no notifications) */
+    .text-center {
+      background-color: #ffffff !important;
+      
+      i, p {
+        background-color: transparent !important;
+      }
     }
   }
-
-  .action-buttons .d-flex {
-    flex-direction: column;
-    gap: 1rem;
-
-    > div {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
+  
+  /* Fix header */
+  .dropdown-header.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+  }
+  
+  /* Fix footer */
+  .dropdown-footer.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+    
+    /* Style the "View all notifications" button */
+    .btn-outline-primary {
+      border-color: #de511a !important;
+      color: #de511a !important;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        background-color: #de511a !important;
+        color: #ffffff !important;
+      }
     }
   }
 }
 
-/* Animations */
+/* Even more specific - only within header */
+#header .user-profile .dropdown:first-child .dropdown-menu[aria-labelledby="notificationDropdown"] {
+  /* This targets only the notification dropdown in user-profile */
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+/* ================= ANIMATIONS ================= */
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.expense-line-card {
-  animation: fadeIn 0.4s ease-out;
-}
+.expense-line-card { animation: fadeIn 0.4s ease-out; }
 
-/* Custom scrollbar */
+/* Custom scrollbar for expense lines */
 .expense-lines-container {
   max-height: 600px;
   overflow-y: auto;
 
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 10px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: #94a3b8;
-    border-radius: 10px;
-
-    &:hover {
-      background: #64748b;
-    }
-  }
+  &::-webkit-scrollbar { width: 6px; }
+  &::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+  &::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; &:hover { background: #64748b; } }
 }
+
+/* Feather icons support */
+.feather { width: 16px; height: 16px; vertical-align: text-bottom; }
+
+/* Table row hover effect */
+.table-hover tbody tr:hover { background-color: rgba(222, 81, 26, 0.05); }
+
+/* Badge customizations */
+.badge { font-weight: 500; }
+
+/* ================= FIN ================= */
 
 .logo {
   display: flex;
@@ -330,510 +368,4 @@
 @keyframes popupFade {
   from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: translateY(0); }
-}/* Manager Layout */
-.manager-layout {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  min-height: 100vh;
-}
-
-.sidebar {
-  position: sticky;
-  top: 80px;
-  box-shadow: 2px 0 8px rgba(0,0,0,0.04);
-}
-
-.nav-link.active {
-  background: linear-gradient(135deg, rgba(238, 73, 67, 0.1) 0%, rgba(255, 89, 12, 0.1) 100%);
-  color: #de511a !important;
-  border: 1px solid rgba(222, 81, 26, 0.2);
-}
-
-.nav-link {
-  color: #4a5568;
-  transition: all 0.2s ease;
-}
-
-.nav-link:hover:not(.active) {
-  background-color: #f7fafc;
-  color: #2d3748;
-}
-
-.support-card {
-  background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
-}
-
-/* Expense Cards */
-.expense-card {
-  cursor: pointer;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.expense-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 25px rgba(0,0,0,0.08) !important;
-}
-
-/* Status Badges */
-.bg-warning { background-color: #ffc107 !important; }
-.bg-success { background-color: #198754 !important; }
-.bg-danger { background-color: #dc3545 !important; }
-
-/* Soft backgrounds */
-.bg-primary-soft { background-color: rgba(222, 81, 26, 0.1); }
-.bg-success-soft { background-color: rgba(25, 135, 84, 0.1); }
-.bg-danger-soft { background-color: rgba(220, 53, 69, 0.1); }
-.bg-info-soft { background-color: rgba(13, 202, 240, 0.1); }
-
-/* Offcanvas Custom */
-.offcanvas {
-  border-left: 1px solid #e2e8f0;
-}
-
-/* Modal Custom */
-.modal-content {
-  border-radius: 16px;
-}
-
-/* Responsive */
-@media (max-width: 992px) {
-  .manager-layout {
-    grid-template-columns: 1fr;
-  }
-  
-  .sidebar {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .page-header h1 {
-    font-size: 1.75rem !important;
-  }
-  
-  .offcanvas {
-    width: 100% !important;
-  }
-}
-.m-header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 60px;
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
-  z-index: 1030;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 1rem;
-}
-/* Styles pour les conteneurs de graphiques */
-.chart-container {
-  position: relative;
-  height: 300px;
-  
-  canvas {
-    max-height: 300px;
-    width: 100% !important;
-  }
-}
-
-/* Styles pour le tableau des statistiques */
-.table-responsive {
-  margin-top: 10px;
-  
-  .table {
-    th {
-      font-weight: 600;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      background-color: #f8f9fa;
-    }
-    
-    td {
-      vertical-align: middle;
-      padding: 0.75rem 1rem;
-    }
-    
-    tfoot {
-      background-color: #f8f9fa;
-      
-      td {
-        font-weight: 600;
-      }
-    }
-  }
-}
-
-/* Badges personnalisés pour les types de dépenses dans le tableau */
-.badge {
-  padding: 0.35em 0.65em;
-  font-size: 0.75em;
-  font-weight: 500;
-  border-radius: 4px;
-}
-
-/* Responsive pour les graphiques */
-@media (max-width: 768px) {
-  .chart-container {
-    height: 250px !important;
-    
-    canvas {
-      max-height: 250px;
-    }
-  }
-  
-  .table-responsive {
-    font-size: 0.85rem;
-    
-    .table {
-      th, td {
-        padding: 0.5rem 0.75rem;
-      }
-    }
-  }
-}
-
-/* Animation pour les cartes de graphiques */
-.card {
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1) !important;
-  }
-}
-
-/* Styles spécifiques pour la section des graphiques */
-.stats-section {
-  .card-header {
-    background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
-    border-bottom: 2px solid #e2e8f0;
-    
-    h5 {
-      color: #de511a;
-      font-weight: 600;
-    }
-  }
-}
-
-/* Alignement des titres de graphiques */
-h6.text-center {
-  color: #4a5568;
-  font-weight: 600;
-  margin-bottom: 1rem;
-}
-
-/* Message quand pas de données */
-.text-center.py-4 {
-  .display-1 {
-    opacity: 0.15;
-  }
-  
-  h6 {
-    color: #6c757d;
-    margin-bottom: 0.5rem;
-  }
-  
-  p {
-    color: #adb5bd;
-    font-size: 0.9rem;
-  }
-
-
-
-  /* Styles spécifiques pour le doughnut chart */
-.doughnut-chart-container {
-  position: relative;
-  height: 300px;
-  
-  canvas {
-    max-height: 300px;
-    width: 100% !important;
-  }
-}
-
-/* Styles pour les indicateurs de performance */
-.card.bg-light {
-  transition: all 0.3s ease;
-  
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05) !important;
-  }
-  
-  .card-body {
-    .text-primary {
-      font-size: 1.25rem;
-      font-weight: 600;
-    }
-    
-    .text-muted {
-      font-size: 0.85rem;
-    }
-  }
-}
-
-/* Badges pour les statuts */
-.badge {
-  padding: 0.4em 0.8em;
-  font-size: 0.85em;
-  font-weight: 500;
-  
-  &.bg-warning {
-    color: #000 !important;
-  }
-}
-
-/* Responsive pour le doughnut chart */
-@media (max-width: 768px) {
-  .doughnut-chart-container {
-    height: 250px !important;
-    
-    canvas {
-      max-height: 250px;
-    }
-  }
-  
-  .table-responsive {
-    font-size: 0.85rem;
-  }
-}
-}
-/* ===== STYLES POUR LES GRAPHIQUES COMPACTS ===== */
-
-/* Styles pour les conteneurs de graphiques réduits */
-.chart-container {
-  position: relative;
-  height: 250px; /* Réduit de 300px à 250px */
-  
-  canvas {
-    max-height: 250px; /* Réduit de 300px à 250px */
-    width: 100% !important;
-  }
-}
-
-/* Styles pour le doughnut chart réduit */
-.doughnut-chart-container {
-  position: relative;
-  height: 250px; /* Réduit de 300px à 250px */
-  
-  canvas {
-    max-height: 250px; /* Réduit de 300px à 250px */
-    width: 100% !important;
-  }
-}
-
-/* Styles pour les tableaux compacts */
-.table-responsive {
-  margin-top: 1rem;
-  
-  .table {
-    th {
-      font-weight: 600;
-      font-size: 0.8rem; /* Réduit de 0.85rem */
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-      background-color: #f8f9fa;
-      padding: 0.5rem 0.75rem; /* Réduit le padding */
-    }
-    
-    td {
-      vertical-align: middle;
-      padding: 0.5rem 0.75rem; /* Réduit de 0.75rem 1rem */
-      font-size: 0.9rem;
-    }
-    
-    tfoot {
-      background-color: #f8f9fa;
-      
-      td {
-        font-weight: 600;
-        font-size: 0.85rem;
-      }
-    }
-  }
-}
-
-/* Badges plus compacts */
-.badge {
-  padding: 0.25em 0.5em; /* Réduit de 0.35em 0.65em */
-  font-size: 0.75em;
-  font-weight: 500;
-  border-radius: 3px;
-}
-
-/* Titres de graphiques réduits */
-h6.text-center {
-  color: #4a5568;
-  font-weight: 600;
-  margin-bottom: 0.75rem; /* Réduit de 1rem */
-  font-size: 0.9rem; /* Ajouté pour réduire la taille */
-}
-
-/* En-têtes de cartes plus compacts */
-.card-header {
-  padding: 0.75rem 1.25rem; /* Réduit le padding */
-  
-  h5 {
-    font-size: 1.1rem; /* Réduit légèrement */
-    margin-bottom: 0.25rem;
-  }
-  
-  p.small {
-    font-size: 0.8rem; /* Réduit légèrement */
-    margin-bottom: 0;
-  }
-}
-
-/* Indicateurs de performance plus compacts */
-.card.bg-light {
-  transition: all 0.3s ease;
-  
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05) !important;
-  }
-  
-  .card-body {
-    padding: 0.75rem; /* Réduit de 1rem */
-    
-    .text-primary {
-      font-size: 1rem; /* Réduit de 1.25rem */
-      font-weight: 600;
-    }
-    
-    .text-muted {
-      font-size: 0.75rem; /* Réduit de 0.85rem */
-    }
-  }
-}
-
-/* Réduction générale des marges pour une page plus compacte */
-.row.mb-4 {
-  margin-bottom: 1rem !important; /* Réduit de 1.5rem */
-}
-
-.card.mb-4 {
-  margin-bottom: 1rem !important; /* Réduit de 1.5rem */
-}
-
-/* Responsive pour les graphiques réduits */
-@media (max-width: 768px) {
-  .chart-container {
-    height: 200px !important; /* Réduit de 250px */
-    
-    canvas {
-      max-height: 200px; /* Réduit de 250px */
-    }
-  }
-  
-  .doughnut-chart-container {
-    height: 200px !important; /* Réduit de 250px */
-    
-    canvas {
-      max-height: 200px; /* Réduit de 250px */
-    }
-  }
-  
-  .table-responsive {
-    font-size: 0.8rem;
-    
-    .table {
-      th, td {
-        padding: 0.4rem 0.6rem; /* Encore plus compact sur mobile */
-      }
-    }
-  }
-  
-  /* Sur mobile, les graphiques prennent toute la largeur */
-  .col-lg-5, .col-lg-6, .col-lg-7 {
-    margin-bottom: 1rem;
-  }
-}
-
-/* Ajustements pour les titres sur mobile */
-@media (max-width: 768px) {
-  h6.text-center {
-    font-size: 0.85rem;
-    margin-bottom: 0.5rem;
-  }
-  
-  .card-header h5 {
-    font-size: 1rem;
-  }
-}
-
-/* Ajustement des icônes dans les badges */
-.badge i.feather {
-  font-size: 0.7rem; /* Réduit légèrement les icônes */
-  margin-right: 0.25rem;
-}
-
-/* ===== FIN DES STYLES POUR LES GRAPHIQUES COMPACTS ===== */
-
-/* VOTRE CSS EXISTANT RESTE EN DESSOUS - NE PAS SUPPRIMER */
-.main-content {
-  margin-top: 80px; /* Hauteur du header fixed */
-  min-height: calc(100vh - 80px);
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
-}
-
-/* ... le reste de votre SCSS existant ... */.bg-warning-soft {
-  background-color: rgba(255, 193, 7, 0.1) !important;
-}
-
-.bg-success-soft {
-  background-color: rgba(25, 135, 84, 0.1) !important;
-}
-
-.bg-danger-soft {
-  background-color: rgba(220, 53, 69, 0.1) !important;
-}
-
-.bg-info-soft {
-  background-color: rgba(13, 202, 240, 0.1) !important;
-}
-
-.bg-primary-soft {
-  background-color: rgba(222, 81, 26, 0.1) !important;
-}
-
-// Feather icons support
-.feather {
-  width: 16px;
-  height: 16px;
-  vertical-align: text-bottom;
-}
-
-// Chart container styles
-.chart-container {
-  position: relative;
-}
-
-// Hover effects for expense cards
-.expense-card:hover {
-  transform: translateY(-2px);
-  transition: transform 0.2s ease-in-out;
-  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
-}
-
-// Table row hover effect
-.table-hover tbody tr:hover {
-  background-color: rgba(222, 81, 26, 0.05);
-}
-
-// Badge customizations
-.badge {
-  font-weight: 500;
-}
-
-// Responsive adjustments
-@media (max-width: 768px) {
-  .chart-container {
-    height: 200px !important;
-  }
 }

@@ -6,10 +6,14 @@ import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { UiStateService } from '../../services/ui-state.service';
 import { AuthService } from '../../services/auth.service';
 import { KeycloakService } from 'keycloak-angular';
-import { Category } from '../add-note/add-note';
+import { Category, ExpenseNote } from '../add-note/add-note';
+import { NotificationService, Notification } from '../../services/notification.service';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 @Component({
   selector: 'app-my-expense-notes',
+  standalone: true,
   imports: [    
     CommonModule,
     RouterModule,
@@ -22,12 +26,15 @@ import { Category } from '../add-note/add-note';
 export class MyExpenseNotes implements OnInit {
   private authService = inject(AuthService);
   private keycloakService = inject(KeycloakService);
+  private notificationService = inject(NotificationService);
+  private jumpToLastPage = false;
 
   employeeId!: string;
   employeeName: string = '';
   notes: any[] = [];
   loading = true;
   categories: Category[] = [];
+  selectedNote: ExpenseNote | null = null;
   
   // Pagination
   currentPage = 1;
@@ -36,11 +43,15 @@ export class MyExpenseNotes implements OnInit {
   pagesArray: number[] = [];
 
   // User profile and notifications
-  notifications: any[] = [];
+  notifications: Notification[] = [];
   notificationCount: number = 0;
-  
+    downloadingFile: string | null = null;
+
   // UI State
-  ui = { showLogoutConfirm: false };
+  ui = { 
+    showLogoutConfirm: false,
+    showNotifications: false 
+  };
 
   constructor(
     public uiState: UiStateService,
@@ -50,15 +61,20 @@ export class MyExpenseNotes implements OnInit {
 
   selectedLines: any[] = [];
   showDetailsModal = false;
+  missingDocsCount: number = 0;
 
-  async ngOnInit(): Promise<void> { 
-    // Initialize user data
-    await this.initializeUserData();
-    
-    this.loadCategories();
-    this.loadNotes();
-    this.generateNotifications();
-  }
+async ngOnInit(): Promise<void> { 
+  await this.initializeUserData();
+
+  this.route.queryParams.subscribe(params => {
+    if (params['fromAdd'] === '1') {
+      this.jumpToLastPage = true;
+    }
+  });
+
+  this.loadCategories();
+  this.loadNotes();
+}
 
   private async initializeUserData(): Promise<void> {
     try {
@@ -82,73 +98,122 @@ export class MyExpenseNotes implements OnInit {
     return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
   }
 
-  // Notifications methods
-  private generateNotifications(): void {
-    this.notifications = [];
+  // Notifications methods using NotificationService
+// Notifications methods using NotificationService
+private generateNotifications(): void {
+  // Use the NotificationService to generate notifications
+  this.notifications = this.notificationService.generateExpenseNotifications(this.notes, this.employeeId);
+  
+  // Get the unread count for this employee
+  this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+  
+  // Get missing documents count
+  this.missingDocsCount = this.notificationService.getMissingDocumentsCount(this.notes);
+  
+  // ❌ REMOVE THIS - Don't overwrite the times!
+  // this.notifications.forEach(notification => {
+  //   notification.time = this.notificationService.getTimeAgo(notification.createdAt);
+  // });
+  
+  console.log('Generated notifications:', this.notifications);
+  console.log('Missing docs count:', this.missingDocsCount);
+}
+// Helper method to format notification time
+private formatNotificationTime(notification: Notification): string {
+  if (!notification.createdAt) {
+    return 'À l\'instant';
+  }
+  
+  let date: Date;
+  
+  if (notification.createdAt instanceof Date) {
+    date = notification.createdAt;
+  } else if (typeof notification.createdAt === 'string') {
+    // Parse the string date
+    date = new Date(notification.createdAt);
     
-    // Check for rejected notes
-    const rejectedCount = this.notes.filter(n => n.status === 'REFUSEE').length;
-    if (rejectedCount > 0) {
-      this.notifications.push({
-        type: 'rejected',
-        title: `${rejectedCount} note(s) rejetée(s)`,
-        message: 'Veuillez vérifier les commentaires et apporter les corrections nécessaires',
-        time: 'Aujourd\'hui',
-        read: false
-      });
+    // If date is invalid, use current date
+    if (isNaN(date.getTime())) {
+      date = new Date();
     }
-    
-    // Check for pending notes
-    const pendingCount = this.notes.filter(n => n.status === 'EN_ATTENTE').length;
-    if (pendingCount > 0) {
-      this.notifications.push({
-        type: 'pending',
-        title: `${pendingCount} note(s) en attente`,
-        message: 'En attente de validation par votre manager',
-        time: 'Cette semaine',
-        read: false
-      });
+  } else {
+    date = new Date();
+  }
+  
+  return this.notificationService.getTimeAgo(date);
+}
+
+  // Mark notification as read
+  markNotificationAsRead(notification: Notification, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
     }
-    
-    // Check for approved notes
-    const approvedCount = this.notes.filter(n => n.status === 'VALIDEE').length;
-    if (approvedCount > 0) {
-      this.notifications.push({
-        type: 'approved',
-        title: `${approvedCount} note(s) validée(s)`,
-        message: 'Vos notes ont été approuvées par le manager',
-        time: 'Cette semaine',
-        read: true
-      });
+    this.notificationService.markAsRead(notification.id);
+    notification.read = true;
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+  }
+
+  // Mark all notifications as read
+  markAllNotificationsAsRead(): void {
+    this.notificationService.markAllAsRead(this.employeeId);
+    this.notifications.forEach(notification => {
+      notification.read = true;
+    });
+    this.notificationCount = 0;
+    this.ui.showNotifications = false;
+  }
+
+  // Remove a notification
+  removeNotification(notificationId: string, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
     }
-    
-    // Add missing documents notification (mock for now)
-    if (this.notes.some(note => note.status === 'EN_ATTENTE')) {
-      this.notifications.push({
-        type: 'missing_docs',
-        title: 'Justificatifs manquants',
-        message: 'Certaines notes nécessitent des justificatifs supplémentaires',
-        time: 'Hier',
-        read: false
-      });
+    this.notificationService.removeNotification(notificationId);
+    this.notifications = this.notifications.filter(n => n.id !== notificationId);
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+  }
+
+  // Toggle notifications dropdown
+  toggleNotifications(): void {
+    this.ui.showNotifications = !this.ui.showNotifications;
+    if (!this.ui.showNotifications) {
+      // Mark all as read when closing
+      this.markAllNotificationsAsRead();
     }
-    
-    // Calculate unread notifications
-    this.notificationCount = this.notifications.filter(n => !n.read).length;
+  }
+
+  // Check if has any notifications
+  hasNotifications(): boolean {
+    return this.notifications.length > 0;
   }
 
   // Note details methods
-  openDetails(noteId: number) {
-    this.expenseService.getExpenseLines(noteId).subscribe({
-      next: (lines) => {
-        this.selectedLines = lines;
-        this.showDetailsModal = true;
-      },
-      error: (err) => {
-        console.error('Erreur chargement lignes', err);
-      }
-    });
+// Note details methods
+openDetails(noteId: number) {
+  // Find the note in the existing notes array
+  const note = this.notes.find(n => n.id === noteId);
+  if (!note) {
+    console.error('Note introuvable pour l’ID:', noteId);
+    return;
   }
+
+  // Assign the selected note
+  this.selectedNote = note;
+
+  // Load expense lines for the selected note
+  this.loading = true;
+  this.expenseService.getExpenseLines(noteId).subscribe({
+    next: (lines) => {
+      this.selectedLines = lines;
+      this.showDetailsModal = true;
+      this.loading = false;
+    },
+    error: (err) => {
+      console.error('Erreur chargement lignes', err);
+      this.loading = false;
+    }
+  });
+}
 
   closeModal() {
     this.showDetailsModal = false;
@@ -159,15 +224,52 @@ export class MyExpenseNotes implements OnInit {
     this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
       next: data => {
         this.notes = data;
-        this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
-        this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
         
-        // Regenerate notifications after loading notes
-        this.generateNotifications();
-        
-        this.loading = false;
+        // Load expense lines for each note before generating notifications
+        const notesWithExpenseLines$ = this.notes.map(note => 
+          this.expenseService.getExpenseLines(note.id!).pipe(
+            catchError(() => of([])), // Handle errors gracefully
+            map((lines: any[]) => ({
+              ...note,
+              expenseLines: lines
+            }))
+          )
+        );
+
+        // Combine all observables
+        forkJoin(notesWithExpenseLines$).subscribe({
+          next: (notesWithLines) => {
+            this.notes = notesWithLines;
+            this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
+            this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
+            if (this.jumpToLastPage) {
+            this.currentPage = this.totalPages || 1;
+            this.jumpToLastPage = false;
+
+            // clean URL immediately
+            window.history.replaceState({}, '', '/Myexpense-notes');
+          }
+
+            // Generate notifications with complete data (including expense lines)
+            this.generateNotifications();
+            
+            this.loading = false;
+          },
+          error: (err) => {
+            console.error('Error loading expense lines:', err);
+            // Fallback: calculate without expense lines
+            this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
+            this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
+            
+            // Generate notifications without expense lines
+            this.generateNotifications();
+            
+            this.loading = false;
+          }
+        });
       },
-      error: () => {
+      error: (error) => {
+        console.error('Error loading notes:', error);
         this.loading = false;
       }
     });
@@ -187,8 +289,18 @@ export class MyExpenseNotes implements OnInit {
     return {
       'EN_ATTENTE': 'badge bg-warning',
       'VALIDEE': 'badge bg-success',
-      'REFUSEE': 'badge bg-danger'
+      'REFUSEE': 'badge bg-danger',
+      'REMBOURSEE': 'badge bg-info'
     }[status] || 'badge bg-secondary';
+  }
+
+  getStatusText(status: string): string {
+    return {
+      'EN_ATTENTE': 'En attente',
+      'VALIDEE': 'Validée',
+      'REFUSEE': 'Refusée',
+      'REMBOURSEE': 'Remboursée'
+    }[status] || status;
   }
 
   // Logout methods
@@ -253,4 +365,116 @@ export class MyExpenseNotes implements OnInit {
   pageIsNumber(page: number | string): page is number {
     return typeof page === 'number';
   }
+
+  // Helper method to get notification icon class
+  getNotificationIconClass(notification: Notification): string {
+    switch (notification.type) {
+      case 'rejected': return 'bi-exclamation-triangle text-danger';
+      case 'pending': return 'bi-clock text-warning';
+      case 'approved': return 'bi-check-circle text-success';
+      case 'reimbursed': return 'bi-cash text-info';
+      case 'missing_docs': return 'bi-file-earmark-excel text-warning';
+      default: return 'bi-bell text-secondary';
+    }
+  }
+
+  // Get notification type in French
+  getNotificationTypeText(type: string): string {
+    switch (type) {
+      case 'rejected': return 'Rejeté';
+      case 'pending': return 'En attente';
+      case 'approved': return 'Validé';
+      case 'reimbursed': return 'Remboursé';
+      case 'missing_docs': return 'Documents manquants';
+      default: return 'Notification';
+    }
+  }
+
+  // Refresh notifications (useful for manual refresh)
+  refreshNotifications(): void {
+    this.generateNotifications();
+  }
+
+  // Format date for display
+  formatDate(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
+  // Get total amount for a note
+  getNoteTotal(note: any): number {
+    if (!note.expenseLines || note.expenseLines.length === 0) return 0;
+    return note.expenseLines.reduce((sum: number, line: any) => sum + (line.amount || 0), 0);
+  }
+  downloadJustificatif(filename: string): void {
+  if (!filename || !this.selectedNote) {
+    alert('❌ Aucun fichier disponible');
+    return;
+  }
+
+  const employeeId = this.selectedNote.employeeId;
+
+  this.downloadingFile = filename;
+
+  this.expenseService.downloadFile(employeeId, filename).subscribe({
+    next: (blob) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      this.downloadingFile = null;
+      alert(`✅ Fichier ${filename} téléchargé`);
+    },
+    error: () => {
+      this.downloadingFile = null;
+      alert('❌ Erreur lors du téléchargement');
+    }
+  });
+}
+
+previewFile(filename: string): void {
+  if (!filename) {
+    alert('❌ Aucun fichier disponible');
+    return;
+  }
+
+  if (!this.selectedNote) return;
+
+  // PDF or images open in a new tab
+  if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
+    const fileUrl = `http://localhost:8082/api/expenses/files/${this.selectedNote.employeeId}/${filename}`;
+    window.open(fileUrl, '_blank');
+  } else {
+    // Other types are downloaded
+    this.downloadJustificatif(filename);
+  }
+}
+
+getFileIcon(filename: string): string {
+  if (!filename) return 'bi bi-file-earmark';
+  if (filename.endsWith('.pdf')) return 'bi bi-filetype-pdf text-danger';
+  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'bi bi-filetype-jpg text-primary';
+  if (filename.endsWith('.png')) return 'bi bi-filetype-png text-success';
+  if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'bi bi-filetype-docx text-info';
+  return 'bi bi-file-earmark';
+}
+
+getFileType(filename: string): string {
+  if (!filename) return 'Fichier';
+  if (filename.endsWith('.pdf')) return 'PDF';
+  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'Image JPEG';
+  if (filename.endsWith('.png')) return 'Image PNG';
+  if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'Document Word';
+  return 'Fichier';
+}
+
 }

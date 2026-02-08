@@ -9,6 +9,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from 'chart.js';
 import { RouterModule } from '@angular/router';
 import { map, catchError, of, forkJoin, switchMap } from 'rxjs';
+import { NotificationService } from '../../services/notification.service'; // Import the notification service
 
 Chart.register(...registerables);
 
@@ -23,6 +24,7 @@ export class EmployeeHome implements OnInit {
   
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  private notificationService = inject(NotificationService); // Inject notification service
 
   employeeId!: string;
   employeeName: string = '';
@@ -42,10 +44,9 @@ export class EmployeeHome implements OnInit {
   loading = true;
   error = false;
 
-  // Graphiques - Même approche que manager-home
+  // Graphiques
   @ViewChild(BaseChartDirective) chart: BaseChartDirective | undefined;
   
-  // Données pour le graphique par catégorie de dépense
   expenseCategoryData: { [key: string]: { 
     name: string; 
     count: number; 
@@ -53,7 +54,6 @@ export class EmployeeHome implements OnInit {
     average: number;
   } } = {};
 
-  // DONUT CHART FOR STATUS DISTRIBUTION - Comme manager-home
   public doughnutChartOptions: ChartConfiguration['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -86,16 +86,16 @@ export class EmployeeHome implements OnInit {
     datasets: [{
       data: [0, 0, 0, 0],
       backgroundColor: [
-        'rgba(255, 193, 7, 0.8)',   // En attente
-        'rgba(25, 135, 84, 0.8)',   // Validées
-        'rgba(220, 53, 69, 0.8)',   // Refusées
-        'rgba(13, 202, 240, 0.8)'   // Remboursées
+        'rgba(255, 193, 7, 0.8)',
+        'rgba(25, 135, 84, 0.8)',
+        'rgba(220, 53, 69, 0.8)',
+        'rgba(13, 202, 240, 0.8)'
       ],
       hoverBackgroundColor: [
-        'rgb(255, 193, 7)',   // En attente
-        'rgb(25, 135, 84)',   // Validées
-        'rgb(220, 53, 69)',   // Refusées
-        'rgb(13, 202, 240)'   // Remboursées
+        'rgb(255, 193, 7)',
+        'rgb(25, 135, 84)',
+        'rgb(220, 53, 69)',
+        'rgb(13, 202, 240)'
       ],
       borderWidth: 2,
       borderColor: '#fff',
@@ -104,7 +104,6 @@ export class EmployeeHome implements OnInit {
   };
   public doughnutChartType: ChartType = 'doughnut';
 
-  // BAR CHART FOR CATEGORIES - Comme manager-home
   public barChartOptions: ChartConfiguration['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -146,7 +145,6 @@ export class EmployeeHome implements OnInit {
   };
   public barChartType: ChartType = 'bar';
 
-  // Propriétés pour les couleurs des badges - Comme manager-home
   public chartColors: string[] = [
     '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
     '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
@@ -158,33 +156,25 @@ export class EmployeeHome implements OnInit {
   ngOnInit(): void {
     this.initializeUserData();
     this.loadAllData();
-    
   }
 
-  // ===== Initialiser les données utilisateur =====
   private initializeUserData(): void {
     this.employeeId = this.authService.getEmployeeId() || 'unknown';
     this.employeeName = this.authService.getFullName() || 'Utilisateur';
   }
 
-  // ===== Charger toutes les données - Même logique que manager-home =====
   loadAllData(): void {
     this.loading = true;
     
-    // Charger les catégories d'abord
     this.expenseService.getCategories().pipe(
       switchMap(categories => {
         this.categories = categories;
-        console.log('Categories loaded:', categories);
         
-        // Charger les notes de l'employé
         return this.expenseService.getNotesByEmployee(this.employeeId);
       }),
       switchMap(notes => {
-        console.log('Expense notes fetched:', notes.length);
         this.expenseNotes = notes;
         
-        // Récupérer toutes les lignes de dépense
         const lineObservables = notes.map(note =>
           this.expenseService.getExpenseLines(note.id!).pipe(
             catchError(err => {
@@ -198,29 +188,18 @@ export class EmployeeHome implements OnInit {
       })
     ).subscribe({
       next: (linesArrays) => {
-        // Combiner toutes les lignes
         this.expenseLines = linesArrays.flat();
         
-        // Associer les lignes aux notes
         this.expenseNotes.forEach((note, index) => {
           (note as any).expenseLines = linesArrays[index];
         });
         
-        console.log('All data loaded:', {
-          notes: this.expenseNotes,
-          lines: this.expenseLines,
-          categories: this.categories
-        });
-        
         this.loading = false;
         
-        // Générer les notifications
+        // Use notification service to generate notifications
         this.generateNotifications();
         
-        // Analyser les données pour les statistiques par catégorie
         this.analyzeExpensesByCategory();
-        
-        // Mettre à jour le change detection
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -232,11 +211,53 @@ export class EmployeeHome implements OnInit {
     });
   }
 
-  // ===== Analyser les dépenses par catégorie - Même méthode que manager-home =====
+  // ===== NOTIFICATIONS USING SERVICE =====
+  private generateNotifications(): void {
+    // Call the service to generate notifications based on expense notes
+    this.notifications = this.notificationService.generateExpenseNotifications(
+      this.expenseNotes,
+      this.employeeId
+    );
+    
+    // Get the unread count from the service
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+  }
+
+  // Mark a single notification as read
+  markNotificationAsRead(index: number): void {
+    if (index >= 0 && index < this.notifications.length) {
+      const notification = this.notifications[index];
+      this.notificationService.markAsRead(notification.id);
+      
+      // Update local notifications from service
+      this.updateLocalNotifications();
+    }
+  }
+
+  // Mark all notifications as read
+  markAllNotificationsAsRead(): void {
+    this.notificationService.markAllAsRead(this.employeeId);
+    this.updateLocalNotifications();
+  }
+
+  // Clear all notifications
+  clearAllNotifications(): void {
+    this.notificationService.clearForEmployee(this.employeeId);
+    this.updateLocalNotifications();
+  }
+
+  // Helper method to update local notifications from service
+  private updateLocalNotifications(): void {
+    this.notifications = this.notificationService.getNotificationsByEmployee(this.employeeId);
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+    this.cdr.detectChanges();
+  }
+
+  // ===== Rest of the methods remain the same =====
+  
   analyzeExpensesByCategory(): void {
     this.expenseCategoryData = {};
     
-    // Initialiser avec toutes les catégories
     this.categories.forEach(category => {
       this.expenseCategoryData[category.id!.toString()] = {
         name: category.name,
@@ -246,7 +267,6 @@ export class EmployeeHome implements OnInit {
       };
     });
     
-    // Ajouter une catégorie pour les dépenses non catégorisées
     this.expenseCategoryData['0'] = {
       name: 'Non catégorisé',
       count: 0,
@@ -254,7 +274,6 @@ export class EmployeeHome implements OnInit {
       average: 0
     };
     
-    // Parcourir toutes les lignes de dépense
     this.expenseLines.forEach(line => {
       const categoryId = line.categoryId?.toString() || '0';
       const categoryName = this.getCategoryName(line.categoryId) || 'Non catégorisé';
@@ -272,40 +291,31 @@ export class EmployeeHome implements OnInit {
       this.expenseCategoryData[categoryId].totalAmount += line.amount || 0;
     });
     
-    // Calculer les moyennes
     Object.keys(this.expenseCategoryData).forEach(key => {
       const data = this.expenseCategoryData[key];
       data.average = data.count > 0 ? data.totalAmount / data.count : 0;
     });
     
-    // Filtrer les catégories sans données
     Object.keys(this.expenseCategoryData).forEach(key => {
       if (this.expenseCategoryData[key].count === 0 && key !== '0') {
         delete this.expenseCategoryData[key];
       }
     });
 
-    // Mettre à jour les graphiques
     this.updateCharts();
   }
 
-  // ===== Mettre à jour les graphiques - Même méthode que manager-home =====
   updateCharts(): void {
-    // Mettre à jour le doughnut chart des statuts
     this.updateStatusChart();
-    
-    // Mettre à jour le bar chart des catégories
     this.updateCategoryChart();
   }
 
-  // ===== Mettre à jour le doughnut chart des statuts =====
   updateStatusChart(): void {
     const pendingCount = this.getPendingCount();
     const validatedCount = this.getValidatedCount();
     const rejectedCount = this.getRejectedCount();
     const reimbursedCount = this.getReimbursedCount();
     
-    // Mettre à jour les données du doughnut chart
     this.doughnutChartData.datasets[0].data = [
       pendingCount,
       validatedCount,
@@ -313,38 +323,31 @@ export class EmployeeHome implements OnInit {
       reimbursedCount
     ];
     
-    // Mettre à jour la distribution des statuts pour la légende
     this.updateStatusDistribution();
     
-    // Rafraîchir le graphique s'il est déjà rendu
     if (this.chart) {
       this.chart.update();
     }
   }
 
-  // ===== Mettre à jour le bar chart des catégories =====
   updateCategoryChart(): void {
-    // Convertir en tableau et trier par montant total (décroissant)
     const categoryArray = Object.keys(this.expenseCategoryData)
       .map(key => ({
         id: key,
         ...this.expenseCategoryData[key]
       }))
       .sort((a, b) => b.totalAmount - a.totalAmount)
-      .slice(0, 6); // Limiter à 6 catégories pour une meilleure lisibilité
+      .slice(0, 6);
 
-    // Mise à jour des labels et données
     this.barChartLabels = categoryArray.map(cat => cat.name);
     this.barChartData.labels = categoryArray.map(cat => cat.name);
     this.barChartData.datasets[0].data = categoryArray.map(cat => cat.totalAmount);
 
-    // Rafraîchir le graphique s'il est déjà rendu
     if (this.chart) {
       this.chart.update();
     }
   }
 
-  // ===== Mettre à jour la distribution des statuts =====
   updateStatusDistribution(): void {
     const pendingCount = this.getPendingCount();
     const validatedCount = this.getValidatedCount();
@@ -380,129 +383,12 @@ export class EmployeeHome implements OnInit {
     ];
   }
 
-  // ===== Méthode pour obtenir le nom d'une catégorie =====
   getCategoryName(categoryId?: number): string {
     if (!categoryId) return 'Non catégorisé';
     const category = this.categories.find(c => c.id === categoryId);
     return category?.name || `Catégorie ${categoryId}`;
   }
 
-  // ===== Notifications =====
-// ===== Notifications =====
-private generateNotifications(): void {
-  this.notifications = [];
-
-  if (!this.expenseNotes || this.expenseNotes.length === 0) {
-    this.notificationCount = 0;
-    return;
-  }
-
-  const rejectedCount = this.expenseNotes.filter(
-    n => n.status === ExpenseStatus.REFUSEE
-  ).length;
-
-  const pendingCount = this.expenseNotes.filter(
-    n => n.status === ExpenseStatus.EN_ATTENTE
-  ).length;
-
-  const approvedCount = this.expenseNotes.filter(
-    n => n.status === ExpenseStatus.VALIDEE
-  ).length;
-
-  const reimbursedCount = this.expenseNotes.filter(
-    n => n.status === ExpenseStatus.REMBOURSEE
-  ).length;
-
-  // Add notifications based on status counts
-  if (rejectedCount > 0) {
-    this.notifications.push({
-      type: 'rejected',
-      title: `${rejectedCount} note(s) rejetée(s)`,
-      message: 'Veuillez vérifier les commentaires et corriger vos notes',
-      time: 'Aujourd\'hui',
-      read: false,
-      icon: 'bi-exclamation-triangle'
-    });
-  }
-
-  if (pendingCount > 0) {
-    this.notifications.push({
-      type: 'pending',
-      title: `${pendingCount} note(s) en attente`,
-      message: 'En attente de validation par votre manager',
-      time: 'Cette semaine',
-      read: false,
-      icon: 'bi-clock'
-    });
-  }
-
-  if (approvedCount > 0) {
-    this.notifications.push({
-      type: 'approved',
-      title: `${approvedCount} note(s) validée(s)`,
-      message: 'Vos notes ont été validées',
-      time: 'Cette semaine',
-      read: true,
-      icon: 'bi-check-circle'
-    });
-  }
-
-  if (reimbursedCount > 0) {
-    this.notifications.push({
-      type: 'reimbursed',
-      title: `${reimbursedCount} note(s) remboursée(s)`,
-      message: 'Vos notes ont été remboursées',
-      time: 'Ce mois',
-      read: true,
-      icon: 'bi-cash'
-    });
-  }
-
-  // Add missing documents notification
-  const notesMissingDocs = this.expenseNotes.filter(note => {
-    // Check if note has lines without justificatifs
-    const lines = (note as any).expenseLines || [];
-    return lines.some((line: ExpenseLine) => !line.justificatifPath);
-  }).length;
-
-  if (notesMissingDocs > 0) {
-    this.notifications.push({
-      type: 'missing_docs',
-      title: 'Justificatifs manquants',
-      message: `${notesMissingDocs} note(s) nécessitent des justificatifs supplémentaires`,
-      time: 'Hier',
-      read: false,
-      icon: 'bi-file-earmark-excel'
-    });
-  }
-
-  // Calculate unread notifications
-  this.notificationCount = this.notifications.filter(n => !n.read).length;
-}
-
-// Add this method to mark notifications as read
-markNotificationAsRead(index: number): void {
-  if (index >= 0 && index < this.notifications.length) {
-    this.notifications[index].read = true;
-    this.notificationCount = this.notifications.filter(n => !n.read).length;
-  }
-}
-
-// Add this method to mark all as read
-markAllNotificationsAsRead(): void {
-  this.notifications.forEach(notification => {
-    notification.read = true;
-  });
-  this.notificationCount = 0;
-}
-
-// Add this method to clear all notifications
-clearAllNotifications(): void {
-  this.notifications = [];
-  this.notificationCount = 0;
-}
-
-  // ===== User Initials =====
   getInitials(): string {
     if (!this.employeeName) return 'U';
     const names = this.employeeName.split(' ');
@@ -510,8 +396,6 @@ clearAllNotifications(): void {
     return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
   }
 
-  // ===== Méthodes de statistiques (comme manager-home) =====
-  
   getThisMonthSubmissions(): number {
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -526,7 +410,7 @@ clearAllNotifications(): void {
   }
 
   getMonthlyProgress(): number {
-    const target = 10; // Objectif mensuel
+    const target = 10;
     const current = this.getThisMonthSubmissions();
     return Math.min(Math.round((current / target) * 100), 100);
   }
@@ -572,11 +456,15 @@ clearAllNotifications(): void {
     return Math.round((difference / previousMonthCount) * 100);
   }
 
-  hasMissingDocuments(): boolean {
-    // Logique simplifiée - à adapter selon vos besoins
-    return false;
-  }
+// Update hasMissingDocuments() to use service
+hasMissingDocuments(): boolean {
+  return this.notificationService.hasMissingDocuments(this.expenseNotes);
+}
 
+// Get missing documents count from service
+getMissingDocumentsCount(): number {
+  return this.notificationService.getMissingDocumentsCount(this.expenseNotes);
+}
   getStatusStats(): { 
     pending: number, 
     validated: number, 
@@ -640,7 +528,6 @@ clearAllNotifications(): void {
       .sort((a, b) => b.totalAmount - a.totalAmount);
   }
 
-  // ===== Méthodes pour obtenir les données des catégories =====
   getCategoryTotal(categoryId: string): number {
     return this.expenseCategoryData[categoryId]?.totalAmount || 0;
   }
@@ -657,12 +544,10 @@ clearAllNotifications(): void {
     return this.expenseCategoryData[categoryId]?.name || 'Non catégorisé';
   }
 
-  // Méthode pour obtenir la couleur d'une catégorie
   getChartColor(index: number): string {
     return this.chartColors[index % this.chartColors.length];
   }
 
-  // ===== Méthodes de base pour les notes =====
   getPendingCount(): number {
     return this.expenseNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length;
   }
@@ -695,7 +580,6 @@ clearAllNotifications(): void {
     }
   }
 
-  // ===== Logout =====
   logout(): void { 
     this.ui.showLogoutConfirm = true; 
     this.cdr.detectChanges();
@@ -712,6 +596,5 @@ clearAllNotifications(): void {
     await this.authService.logout();
   }
 
-  // Ajoutez cette propriété pour le statusDistribution
   statusDistribution: any[] = [];
 }
