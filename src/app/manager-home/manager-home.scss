@@ -783,3 +783,22 @@ h6.text-center {
 }
 
 /* ... le reste de votre SCSS existant ... */
+/* Conteneur du montant total uniquement */
+/* Target only the Stats Summary cards */
+.stats-summary .card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center; /* centre verticalement */
+  align-items: flex-start; /* reste à gauche */
+  padding: 0.75rem 1rem;   /* réduit le padding si nécessaire */
+  overflow: hidden;        /* coupe tout ce qui dépasse */
+}
+
+.stats-summary .card-body h4 {
+  white-space: nowrap;     /* empêche le retour à la ligne */
+  overflow: hidden;        /* cache le texte qui dépasse */
+  text-overflow: ellipsis; /* ajoute "..." si trop long */
+  font-size: 1.25rem;      /* ajustable selon l’espace */
+  margin: 0;
+}
+

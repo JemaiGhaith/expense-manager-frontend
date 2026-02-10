@@ -603,7 +603,6 @@ private markAllAsTouched(): void {
           // Rediriger vers la liste des notes
         this.router.navigate(
           ['/Myexpense-notes'],
-          { queryParams: { fromAdd: '1' } }
         );
 
         },

@@ -6,10 +6,12 @@ import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { UiStateService } from '../../services/ui-state.service';
 import { AuthService } from '../../services/auth.service';
 import { KeycloakService } from 'keycloak-angular';
-import { Category, ExpenseNote } from '../add-note/add-note';
+import { Category, Project } from '../add-note/add-note';
 import { NotificationService, Notification } from '../../services/notification.service';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { DetailsPopup } from '../details-popup/details-popup';
+import { ExpenseNote } from '../model/expense-note.model';
 
 @Component({
   selector: 'app-my-expense-notes',
@@ -19,6 +21,7 @@ import { catchError, map } from 'rxjs/operators';
     RouterModule,
     ReactiveFormsModule,
     FormsModule,
+    DetailsPopup // Add DetailsPopup to imports
   ],
   templateUrl: './my-expense-notes.html',
   styleUrls: ['./my-expense-notes.scss'],
@@ -31,10 +34,12 @@ export class MyExpenseNotes implements OnInit {
 
   employeeId!: string;
   employeeName: string = '';
-  notes: any[] = [];
+  notes: any[] = []; // Main array for template compatibility
+  allNotes: any[] = []; // Store ALL notes for filtering
+  filteredNotes: any[] = []; // Store filtered notes
   loading = true;
   categories: Category[] = [];
-  selectedNote: ExpenseNote | null = null;
+  projects: Project[] = []; // Add projects array for filtering
   
   // Pagination
   currentPage = 1;
@@ -45,8 +50,14 @@ export class MyExpenseNotes implements OnInit {
   // User profile and notifications
   notifications: Notification[] = [];
   notificationCount: number = 0;
-    downloadingFile: string | null = null;
+  downloadingFile: string | null = null;
 
+  // Filtres
+  statusFilter: string = 'ALL';
+  searchTerm: string = '';
+  startDate: string = '';
+  endDate: string = '';
+  
   // UI State
   ui = { 
     showLogoutConfirm: false,
@@ -56,25 +67,29 @@ export class MyExpenseNotes implements OnInit {
   constructor(
     public uiState: UiStateService,
     private route: ActivatedRoute,
-    private expenseService: ExpenseApiService
+    public  expenseService: ExpenseApiService
   ) {}
 
-  selectedLines: any[] = [];
-  showDetailsModal = false;
-  missingDocsCount: number = 0;
+  // Details popup properties (replaces the old modal logic)
+  selectedNoteForPopup: ExpenseNote | null = null;
+  showDetailsPopup = false;
 
-async ngOnInit(): Promise<void> { 
-  await this.initializeUserData();
+  async ngOnInit(): Promise<void> { 
+    await this.initializeUserData();
 
-  this.route.queryParams.subscribe(params => {
-    if (params['fromAdd'] === '1') {
-      this.jumpToLastPage = true;
-    }
-  });
+    this.route.queryParams.subscribe(params => {
+      if (params['fromAdd'] === '1') {
+        this.jumpToLastPage = true;
+      }
+    });
 
-  this.loadCategories();
-  this.loadNotes();
-}
+    // Chargez d'abord les catégories et les projets
+    await this.loadCategories();
+    await this.loadProjects();
+    
+    // Ensuite chargez les notes
+    this.loadNotes();
+  }
 
   private async initializeUserData(): Promise<void> {
     try {
@@ -99,49 +114,36 @@ async ngOnInit(): Promise<void> {
   }
 
   // Notifications methods using NotificationService
-// Notifications methods using NotificationService
-private generateNotifications(): void {
-  // Use the NotificationService to generate notifications
-  this.notifications = this.notificationService.generateExpenseNotifications(this.notes, this.employeeId);
-  
-  // Get the unread count for this employee
-  this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
-  
-  // Get missing documents count
-  this.missingDocsCount = this.notificationService.getMissingDocumentsCount(this.notes);
-  
-  // ❌ REMOVE THIS - Don't overwrite the times!
-  // this.notifications.forEach(notification => {
-  //   notification.time = this.notificationService.getTimeAgo(notification.createdAt);
-  // });
-  
-  console.log('Generated notifications:', this.notifications);
-  console.log('Missing docs count:', this.missingDocsCount);
-}
-// Helper method to format notification time
-private formatNotificationTime(notification: Notification): string {
-  if (!notification.createdAt) {
-    return 'À l\'instant';
-  }
-  
-  let date: Date;
-  
-  if (notification.createdAt instanceof Date) {
-    date = notification.createdAt;
-  } else if (typeof notification.createdAt === 'string') {
-    // Parse the string date
-    date = new Date(notification.createdAt);
+  private generateNotifications(): void {
+    this.notifications = this.notificationService.generateExpenseNotifications(this.allNotes, this.employeeId);
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
+    // Removed missingDocsCount as it's handled by the notification service
     
-    // If date is invalid, use current date
-    if (isNaN(date.getTime())) {
+    console.log('Generated notifications:', this.notifications);
+  }
+
+  // Helper method to format notification time
+  private formatNotificationTime(notification: Notification): string {
+    if (!notification.createdAt) {
+      return 'À l\'instant';
+    }
+    
+    let date: Date;
+    
+    if (notification.createdAt instanceof Date) {
+      date = notification.createdAt;
+    } else if (typeof notification.createdAt === 'string') {
+      date = new Date(notification.createdAt);
+      
+      if (isNaN(date.getTime())) {
+        date = new Date();
+      }
+    } else {
       date = new Date();
     }
-  } else {
-    date = new Date();
+    
+    return this.notificationService.getTimeAgo(date);
   }
-  
-  return this.notificationService.getTimeAgo(date);
-}
 
   // Mark notification as read
   markNotificationAsRead(notification: Notification, event?: Event): void {
@@ -177,7 +179,6 @@ private formatNotificationTime(notification: Notification): string {
   toggleNotifications(): void {
     this.ui.showNotifications = !this.ui.showNotifications;
     if (!this.ui.showNotifications) {
-      // Mark all as read when closing
       this.markAllNotificationsAsRead();
     }
   }
@@ -187,48 +188,69 @@ private formatNotificationTime(notification: Notification): string {
     return this.notifications.length > 0;
   }
 
-  // Note details methods
-// Note details methods
-openDetails(noteId: number) {
-  // Find the note in the existing notes array
-  const note = this.notes.find(n => n.id === noteId);
-  if (!note) {
-    console.error('Note introuvable pour l’ID:', noteId);
-    return;
+  // Note details methods - Updated to use the popup component
+  openDetails(noteId: number) {
+    const note = this.allNotes.find(n => n.id === noteId);
+    if (!note) {
+      console.error('Note introuvable pour l\'ID:', noteId);
+      return;
+    }
+
+    this.selectedNoteForPopup = note;
+    this.showDetailsPopup = true;
   }
 
-  // Assign the selected note
-  this.selectedNote = note;
+  // Handle popup close
+  onPopupClose() {
+    this.showDetailsPopup = false;
+    this.selectedNoteForPopup = null;
+  }
 
-  // Load expense lines for the selected note
-  this.loading = true;
-  this.expenseService.getExpenseLines(noteId).subscribe({
-    next: (lines) => {
-      this.selectedLines = lines;
-      this.showDetailsModal = true;
-      this.loading = false;
-    },
-    error: (err) => {
-      console.error('Erreur chargement lignes', err);
-      this.loading = false;
+  // Handle file preview/download from popup
+  onPreviewFile(filename: string) {
+    if (!filename || !this.selectedNoteForPopup) {
+      alert('❌ Aucun fichier disponible');
+      return;
     }
-  });
-}
 
-  closeModal() {
-    this.showDetailsModal = false;
+    const employeeId = this.selectedNoteForPopup.employeeId;
+
+    this.downloadingFile = filename;
+
+    this.expenseService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
+          const url = window.URL.createObjectURL(blob);
+          window.open(url, '_blank');
+        } else {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+          alert(`✅ Fichier ${filename} téléchargé`);
+        }
+        this.downloadingFile = null;
+      },
+      error: () => {
+        this.downloadingFile = null;
+        alert('❌ Erreur lors du téléchargement');
+      }
+    });
   }
 
   loadNotes() {
     this.loading = true;
     this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
       next: data => {
-        this.notes = data;
+        this.allNotes = data; // Store all notes
         
-        // Load expense lines for each note before generating notifications
-        const notesWithExpenseLines$ = this.notes.map(note => 
+        const notesWithExpenseLines$ = this.allNotes.map(note => 
           this.expenseService.getExpenseLines(note.id!).pipe(
-            catchError(() => of([])), // Handle errors gracefully
+            catchError(() => of([])),
             map((lines: any[]) => ({
               ...note,
               expenseLines: lines
@@ -236,34 +258,32 @@ openDetails(noteId: number) {
           )
         );
 
-        // Combine all observables
         forkJoin(notesWithExpenseLines$).subscribe({
           next: (notesWithLines) => {
-            this.notes = notesWithLines;
-            this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
-            this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
-            if (this.jumpToLastPage) {
-            this.currentPage = this.totalPages || 1;
-            this.jumpToLastPage = false;
+            this.allNotes = notesWithLines;
+            this.allNotes.sort((a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
 
-            // clean URL immediately
-            window.history.replaceState({}, '', '/Myexpense-notes');
-          }
-
-            // Generate notifications with complete data (including expense lines)
+            // For template compatibility
+            this.notes = this.allNotes;
+            
+            // Apply initial filtering
+            this.applyFilters();
+            
+            // Generate notifications with complete data
             this.generateNotifications();
             
             this.loading = false;
           },
           error: (err) => {
             console.error('Error loading expense lines:', err);
-            // Fallback: calculate without expense lines
-            this.totalPages = Math.ceil(this.notes.length / this.itemsPerPage);
-            this.pagesArray = Array.from({ length: this.totalPages }, (_, i) => i + 1);
-            
-            // Generate notifications without expense lines
+            this.allNotes.sort((a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            this.notes = this.allNotes;
+            this.applyFilters();
             this.generateNotifications();
-            
             this.loading = false;
           }
         });
@@ -275,14 +295,182 @@ openDetails(noteId: number) {
     });
   }
 
-  get paginatedNotes() {
-    const start = (this.currentPage - 1) * this.itemsPerPage;
-    return this.notes.slice(start, start + this.itemsPerPage);
+  // Load projects
+  loadProjects(): Promise<void> {
+    return new Promise((resolve) => {
+      this.expenseService.getProjects().subscribe({
+        next: (data) => {
+          this.projects = data;
+          console.log('Projects loaded:', data.length);
+          resolve();
+        },
+        error: (err) => {
+          console.error('Erreur chargement projets:', err);
+          resolve();
+        }
+      });
+    });
   }
 
-  goToPage(page: number) {
-    if (page < 1 || page > this.totalPages) return;
-    this.currentPage = page;
+  // Load categories from backend
+  loadCategories(): Promise<void> {
+    console.log('Loading categories from backend...');
+    return new Promise((resolve) => {
+      this.expenseService.getCategories().subscribe({
+        next: (data) => {
+          console.log('Categories received from API:', data);
+          this.categories = data;
+          
+          // Remplissez aussi categoryMap pour la compatibilité
+          data.forEach(c => {
+            if (c.id !== undefined) {
+              this.categoryMap.set(c.id, c.name);
+            }
+          });
+          
+          console.log('Categories array after assignment:', this.categories);
+          console.log('Category map size:', this.categoryMap.size);
+          resolve();
+        },
+        error: (err) => {
+          console.error('Erreur détaillée chargement catégories:', err);
+          console.error('Error status:', err.status);
+          console.error('Error message:', err.message);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // Get project name by ID
+  getProjectName(projectId: number): string {
+    const project = this.projects.find(p => p.id === projectId);
+    return project?.name || `Projet #${projectId}`;
+  }
+
+  // ====================
+  // FILTRES - SAME LOGIC AS ADMIN
+  // ====================
+  applyFilters(): void {
+    let filtered = [...this.allNotes];
+    
+    // Filtre par statut
+    if (this.statusFilter !== 'ALL') {
+      filtered = filtered.filter(note => note.status === this.statusFilter);
+    }
+    
+    // Filtre par recherche
+    if (this.searchTerm) {
+      const term = this.searchTerm.toLowerCase();
+      filtered = filtered.filter(note => 
+        note.id?.toString().includes(term) ||
+        this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
+        note.noteDescription?.toLowerCase().includes(term) ||
+        this.getNoteTotal(note).toString().includes(term) ||
+        this.getStatusText(note.status).toLowerCase().includes(term)
+      );
+    }
+    
+    // Filtre par date
+    if (this.startDate) {
+      const start = new Date(this.startDate);
+      filtered = filtered.filter(note => {
+        const noteDate = new Date(note.createdAt || '');
+        return noteDate >= start;
+      });
+    }
+    
+    if (this.endDate) {
+      const end = new Date(this.endDate);
+      end.setHours(23, 59, 59, 999);
+      filtered = filtered.filter(note => {
+        const noteDate = new Date(note.createdAt || '');
+        return noteDate <= end;
+      });
+    }
+    
+    this.filteredNotes = filtered;
+    this.updatePagination();
+  }
+
+  onFilterChange(): void {
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  updatePagination(): void {
+    this.totalPages = Math.max(
+      Math.ceil(this.filteredNotes.length / this.itemsPerPage),
+      1
+    );
+
+    // If jumpToLastPage is true, go to last page
+    if (this.jumpToLastPage && this.totalPages > 0) {
+      this.currentPage = this.totalPages;
+      this.jumpToLastPage = false;
+    }
+    
+    // Update notes array for template compatibility
+    this.updatePaginatedNotes();
+  }
+
+  updatePaginatedNotes(): void {
+    const start = (this.currentPage - 1) * this.itemsPerPage;
+    this.notes = this.filteredNotes.slice(start, start + this.itemsPerPage);
+  }
+
+  get paginatedNotes() {
+    const start = (this.currentPage - 1) * this.itemsPerPage;
+    return this.filteredNotes.slice(start, start + this.itemsPerPage);
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+      this.updatePaginatedNotes();
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+      this.updatePaginatedNotes();
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+      this.updatePaginatedNotes();
+    }
+  }
+
+  get pages(): (number | string)[] {
+    const total = this.totalPages;
+    const current = this.currentPage;
+    const delta = 2; // combien de pages avant/après la page courante
+
+    const range: (number | string)[] = [];
+    const rangeWithDots: (number | string)[] = [];
+
+    for (let i = 1; i <= total; i++) {
+      if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
+        range.push(i);
+      }
+    }
+
+    let last: number | undefined;
+    for (const i of range) {
+      if (last !== undefined) {
+        if (typeof i === 'number' && i - last > 1) {
+          rangeWithDots.push('...');
+        }
+      }
+      rangeWithDots.push(i);
+      if (typeof i === 'number') last = i;
+    }
+
+    return rangeWithDots;
   }
 
   getStatusBadge(status: string) {
@@ -323,43 +511,13 @@ openDetails(noteId: number) {
   // Category methods
   categoryMap = new Map<number, string>();
 
-  loadCategories() {
-    this.expenseService.getCategories().subscribe(data => {
-      data.forEach(c => {
-        if (c.id !== undefined) {
-          this.categoryMap.set(c.id, c.name);
-        }
-      });
-    });
-  }
-
   getCategoryName(categoryId: number | null): string {
     return categoryId ? this.categoryMap.get(categoryId) || '—' : '—';
   }
 
-  // Pagination display methods
+  // Pagination display methods (for backward compatibility)
   getPagesForDisplay(): (number | string)[] {
-    const pages: (number | string)[] = [];
-    const total = this.totalPages;
-    const current = this.currentPage;
-    const maxVisible = 5;
-
-    if (total <= maxVisible + 2) {
-      for (let i = 1; i <= total; i++) pages.push(i);
-    } else {
-      pages.push(1);
-
-      let start = Math.max(2, current - 1);
-      let end = Math.min(total - 1, current + 1);
-
-      if (start > 2) pages.push('...');
-      for (let i = start; i <= end; i++) pages.push(i);
-      if (end < total - 1) pages.push('...');
-
-      pages.push(total);
-    }
-
-    return pages;
+    return this.pages; // Use the new pages getter
   }
 
   pageIsNumber(page: number | string): page is number {
@@ -410,71 +568,28 @@ openDetails(noteId: number) {
     if (!note.expenseLines || note.expenseLines.length === 0) return 0;
     return note.expenseLines.reduce((sum: number, line: any) => sum + (line.amount || 0), 0);
   }
-  downloadJustificatif(filename: string): void {
-  if (!filename || !this.selectedNote) {
-    alert('❌ Aucun fichier disponible');
-    return;
+
+  clearFilters(): void {
+    this.statusFilter = 'ALL';
+    this.searchTerm = '';
+    this.startDate = '';
+    this.endDate = '';
+    this.onFilterChange();
+  }
+  
+  // Statistics (for displaying filtered stats)
+  getStats(): any {
+    const total = this.filteredNotes.length;
+    const pending = this.filteredNotes.filter(n => n.status === 'EN_ATTENTE').length;
+    const validated = this.filteredNotes.filter(n => n.status === 'VALIDEE').length;
+    const rejected = this.filteredNotes.filter(n => n.status === 'REFUSEE').length;
+    const totalAmount = this.filteredNotes.reduce((sum, note) => sum + this.getNoteTotal(note), 0);
+    
+    return { total, pending, validated, rejected, totalAmount };
   }
 
-  const employeeId = this.selectedNote.employeeId;
-
-  this.downloadingFile = filename;
-
-  this.expenseService.downloadFile(employeeId, filename).subscribe({
-    next: (blob) => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
-      this.downloadingFile = null;
-      alert(`✅ Fichier ${filename} téléchargé`);
-    },
-    error: () => {
-      this.downloadingFile = null;
-      alert('❌ Erreur lors du téléchargement');
-    }
-  });
-}
-
-previewFile(filename: string): void {
-  if (!filename) {
-    alert('❌ Aucun fichier disponible');
-    return;
+  // Check if value is number for template
+  isNumber(value: number | string): value is number {
+    return typeof value === 'number';
   }
-
-  if (!this.selectedNote) return;
-
-  // PDF or images open in a new tab
-  if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
-    const fileUrl = `http://localhost:8082/api/expenses/files/${this.selectedNote.employeeId}/${filename}`;
-    window.open(fileUrl, '_blank');
-  } else {
-    // Other types are downloaded
-    this.downloadJustificatif(filename);
-  }
-}
-
-getFileIcon(filename: string): string {
-  if (!filename) return 'bi bi-file-earmark';
-  if (filename.endsWith('.pdf')) return 'bi bi-filetype-pdf text-danger';
-  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'bi bi-filetype-jpg text-primary';
-  if (filename.endsWith('.png')) return 'bi bi-filetype-png text-success';
-  if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'bi bi-filetype-docx text-info';
-  return 'bi bi-file-earmark';
-}
-
-getFileType(filename: string): string {
-  if (!filename) return 'Fichier';
-  if (filename.endsWith('.pdf')) return 'PDF';
-  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'Image JPEG';
-  if (filename.endsWith('.png')) return 'Image PNG';
-  if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'Document Word';
-  return 'Fichier';
-}
-
 }

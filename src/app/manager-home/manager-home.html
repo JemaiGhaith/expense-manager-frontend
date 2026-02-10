@@ -122,7 +122,7 @@
         <p class="lead text-muted mb-4">Cliquez sur une note pour consulter les détails et prendre une décision</p>
         
         <!-- Stats Summary - Using computed properties -->
-        <div class="row mb-4">
+        <div class="row mb-4 stats-summary">
           <div class="col-md-3">
             <div class="card border-0 shadow-sm h-100">
               <div class="card-body">
@@ -174,7 +174,7 @@
               </div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-3 ">
             <div class="card border-0 shadow-sm h-100">
               <div class="card-body">
                 <div class="d-flex align-items-center">
@@ -185,7 +185,7 @@
                   </div>
                   <div class="flex-grow-1 ms-3">
                     <h6 class="text-muted mb-1">Montant total</h6>
-                    <h4 class="fw-bold mb-0">{{ getTotalAmount(expenseNotes) | currency:'EUR' }}</h4>
+                    <h4 class="fw-bold mb-0">{{ getTotalAmount(expenseNotes) | currency:'TND' }}</h4>
                   </div>
                 </div>
               </div>
@@ -244,7 +244,7 @@
                     <td class="text-end fw-bold">{{ getPendingCount(expenseNotes) }}</td>
                     <td class="text-end">{{ getStatusPercentage(getPendingCount(expenseNotes)) }}</td>
                     <td class="text-end fw-bold">
-                      {{ getTotalAmountByStatus(ExpenseStatus.EN_ATTENTE) | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ getTotalAmountByStatus(ExpenseStatus.EN_ATTENTE) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                   </tr>
                   <tr>
@@ -257,7 +257,7 @@
                     <td class="text-end fw-bold">{{ getValidatedCount(expenseNotes) }}</td>
                     <td class="text-end">{{ getStatusPercentage(getValidatedCount(expenseNotes)) }}</td>
                     <td class="text-end fw-bold">
-                      {{ getTotalAmountByStatus(ExpenseStatus.VALIDEE) | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ getTotalAmountByStatus(ExpenseStatus.VALIDEE) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                   </tr>
                   <tr>
@@ -270,7 +270,7 @@
                     <td class="text-end fw-bold">{{ getRejectedCount(expenseNotes) }}</td>
                     <td class="text-end">{{ getStatusPercentage(getRejectedCount(expenseNotes)) }}</td>
                     <td class="text-end fw-bold">
-                      {{ getTotalAmountByStatus(ExpenseStatus.REFUSEE) | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ getTotalAmountByStatus(ExpenseStatus.REFUSEE) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                   </tr>
                   <tr>
@@ -283,7 +283,7 @@
                     <td class="text-end fw-bold">{{ getReimbursedCount() }}</td>
                     <td class="text-end">{{ getStatusPercentage(getReimbursedCount()) }}</td>
                     <td class="text-end fw-bold">
-                      {{ getTotalAmountByStatus(ExpenseStatus.REMBOURSEE) | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ getTotalAmountByStatus(ExpenseStatus.REMBOURSEE) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                   </tr>
                 </tbody>
@@ -292,7 +292,7 @@
                     <td class="fw-bold" style="font-size: 0.85rem;">TOTAL</td>
                     <td class="text-end fw-bold">{{ getStatusStats().total }}</td>
                     <td class="text-end fw-bold">100%</td>
-                    <td class="text-end fw-bold">{{ getTotalAmount(expenseNotes) | currency:'EUR':'symbol':'1.0-0' }}</td>
+                    <td class="text-end fw-bold">{{ getTotalAmount(expenseNotes) | currency:'TND':'symbol':'1.0-0' }}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -360,7 +360,7 @@
           <!-- Bar Chart (réduit) -->
           <div class="col-lg-7">
             <div class="chart-container" style="position: relative; height: 250px;">
-              <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Montant par catégorie (€)</h6>
+              <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Montant par catégorie (TND)</h6>
               <canvas baseChart
                       [data]="barChartData"
                       [options]="barChartOptions"
@@ -393,9 +393,9 @@
                       </span>
                     </td>
                     <td class="text-end">{{ category.count }}</td>
-                    <td class="text-end fw-bold">{{ category.totalAmount | currency:'EUR':'symbol':'1.0-0' }}</td>
+                    <td class="text-end fw-bold">{{ category.totalAmount | currency:'TND':'symbol':'1.0-0' }}</td>
                     <td class="text-end">
-                      {{ category.average | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ category.average | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                     <td class="text-end">
                       {{ getCategoryPercentage(category.id) }}
@@ -406,9 +406,9 @@
                   <tr>
                     <td class="fw-bold" style="font-size: 0.85rem;">TOTAL</td>
                     <td class="text-end fw-bold">{{ getTotalExpensesCount() }}</td>
-                    <td class="text-end fw-bold">{{ getTotalExpensesAmount() | currency:'EUR':'symbol':'1.0-0' }}</td>
+                    <td class="text-end fw-bold">{{ getTotalExpensesAmount() | currency:'TND':'symbol':'1.0-0' }}</td>
                     <td class="text-end fw-bold">
-                      {{ (getTotalExpensesAmount() / getTotalExpensesCount()) | currency:'EUR':'symbol':'1.0-0' }}
+                      {{ (getTotalExpensesAmount() / getTotalExpensesCount()) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                     <td class="text-end fw-bold">100%</td>
                   </tr>
@@ -445,20 +445,21 @@
             <div>Erreur lors du chargement des notes de frais. Veuillez réessayer.</div>
             <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
           </div>
- <!-- Titre avec compteur -->
-  <div class="col-12 mb-3">
-    <div class="d-flex justify-content-between align-items-center">
-      <h6 class="mb-0 fw-semibold">
-        <i class="feather icon-clock me-2 text-primary"></i>
-        6 Notes de frais les plus récentes
-        <span class="badge bg-primary ms-2">{{ getRecentNotes().length }}</span>
-      </h6>
-      <div *ngIf="hasMoreNotes()" class="text-muted small">
-        <i class="feather icon-info me-1"></i>
-        Total : {{ getTotalNotesCount() }} notes
-      </div>
-    </div>
-  </div>
+          
+          <!-- Titre avec compteur -->
+          <div class="col-12 mb-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-semibold">
+                <i class="feather icon-clock me-2 text-primary"></i>
+                6 Notes de frais les plus récentes
+              </h6>
+              <div *ngIf="hasMoreNotes()" class="text-muted small">
+                <i class="feather icon-info me-1"></i>
+                Total : {{ getTotalNotesCount() }} notes
+              </div>
+            </div>
+          </div>
+          
           <!-- LIST -->
           <div *ngIf="!loading && expenseNotes.length > 0" class="row g-3">
             <div class="col-md-6 col-lg-4" *ngFor="let note of getRecentNotes()">
@@ -467,7 +468,7 @@
                    [class.border-warning]="note.status === 'EN_ATTENTE'"
                    [class.border-success]="note.status === 'VALIDEE'"
                    [class.border-danger]="note.status === 'REFUSEE'"
-                   (click)="selectNote(note)">
+                   (click)="selectNote(note)" style="cursor: pointer;">
                 <div class="card-body">
                   <div class="d-flex justify-content-between align-items-start mb-3">
                     <div>
@@ -480,7 +481,7 @@
                         {{ note.status }}
                       </span>
                     </div>
-                    <span class="text-primary fw-bold">{{ note.totalAmount | currency:'EUR' }}</span>
+                    <span class="text-primary fw-bold">{{ note.totalAmount | currency:'TND' }}</span>
                   </div>
                   
                   <div class="mb-3">
@@ -568,80 +569,88 @@
   </div>
 </div>
 
-<!-- ===== DETAILS PANEL ===== -->
-<div class="offcanvas offcanvas-end shadow-lg" tabindex="-1" id="noteDetails" [class.show]="selectedNote" 
-     style="width: 500px; z-index: 1050;" data-bs-backdrop="static">
-  <div class="offcanvas-header border-bottom">
-    <div>
-      <h5 class="offcanvas-title fw-semibold">Détails de la note</h5>
-      <p class="text-muted small mb-0">#{{ selectedNote?.id }}</p>
-    </div>
-    <button type="button" class="btn-close" (click)="closeDetails()"></button>
-  </div>
-  <div class="offcanvas-body p-0">
-    <ng-scrollbar *ngIf="selectedNote" style="height: calc(100vh - 120px);">
-      <div class="p-4">
-        <!-- Header -->
-        <div class="d-flex justify-content-between align-items-start mb-4">
-          <div>
-            <span class="badge fs-6 fw-normal px-3 py-2 mb-2" [ngClass]="{
-              'bg-warning': selectedNote.status === 'EN_ATTENTE',
-              'bg-success': selectedNote.status === 'VALIDEE',
-              'bg-danger': selectedNote.status === 'REFUSEE'
-            }">
-              {{ selectedNote.status }}
-            </span>
-            <h3 class="fw-bold mb-0" style="color: #de511a;">{{ selectedNote.totalAmount | currency:'EUR' }}</h3>
+<!-- ===== DETAILS POPUP COMPONENT ===== -->
+<app-details-popup 
+  *ngIf="selectedNote"
+  [note]="selectedNote"
+  [show]="showDetailsPopup"
+  [categories]="categories"
+  [projects]="projects"
+  [users]="users"
+  [expenseApi]="expenseService"
+  [isManager]="true"
+  (close)="onDetailsPopupClose()"
+  (validate)="onValidateNote($event)"
+  (reject)="onRejectNote($event)"
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>
+
+<!-- ===== REJECT MODAL ===== -->
+<div class="modal fade" [class.show]="showRejectModal" [style.display]="showRejectModal ? 'block' : 'none'">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-semibold">
+          <i class="feather icon-x-circle text-danger me-2"></i>
+          Refuser la note #{{ selectedNote?.id }}
+        </h5>
+        <button type="button" class="btn-close" (click)="closeRejectModal()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning mb-3">
+          <i class="feather icon-alert-triangle me-2"></i>
+          Vous êtes sur le point de refuser cette note de frais.
+        </div>
+        
+        <div class="mb-4">
+          <h6 class="fw-semibold mb-2">Détails de la note</h6>
+          <div class="card bg-light border-0">
+            <div class="card-body p-3">
+              <div class="row">
+                <div class="col-6">
+                  <small class="text-muted">Employé</small>
+                  <p class="fw-medium mb-0">{{ getSelectedEmployeeName() }}</p>
+                </div>
+                <div class="col-6">
+                  <small class="text-muted">Montant</small>
+                  <p class="fw-medium mb-0">{{ selectedNote?.totalAmount | currency:'TND' }}</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <!-- Details -->
-        <div class="section-header mb-4">
-          <h6 class="fw-semibold mb-3">Informations générales</h6>
-          <div class="row g-3">
-            <div class="col-6">
-              <label class="form-label small text-muted mb-1">Employé</label>
-              <p class="fw-medium mb-0">{{ selectedNote.employeeId }}</p>
-            </div>
-            <div class="col-6">
-              <label class="form-label small text-muted mb-1">Employé</label>
-              <p class="fw-medium mb-0">{{ selectedNote.employeeName }}</p>
-            </div>
-            <div class="col-6">
-              <label class="form-label small text-muted mb-1">Projet</label>
-              <p class="fw-medium mb-0">{{ selectedNote.projectId }}</p>
-            </div>
-            <div class="col-6">
-              <label class="form-label small text-muted mb-1">Date de création</label>
-              <p class="fw-medium mb-0">{{ selectedNote.createdAt | date:'dd/MM/yyyy' }}</p>
-            </div>
-            <!-- Removed submittedAt since property doesn't exist -->
-          </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="mt-5 pt-4 border-top">
-          <div class="d-grid gap-2">
-            <button class="btn btn-success btn-lg py-3" 
-                    (click)="validate(selectedNote)" 
-                    [disabled]="selectedNote.status !== 'EN_ATTENTE'">
-              <i class="feather icon-check-circle me-2"></i>
-              Valider la note
-            </button>
-            <button class="btn btn-outline-danger btn-lg py-3" 
-                    (click)="reject(selectedNote)" 
-                    [disabled]="selectedNote.status !== 'EN_ATTENTE'">
-              <i class="feather icon-x-circle me-2"></i>
-              Refuser la note
-            </button>
-            <button class="btn btn-outline-secondary mt-2" (click)="closeDetails()">
-              Fermer
-            </button>
+        
+        <div class="mb-3">
+          <label for="rejectComment" class="form-label fw-semibold">
+            Commentaire <span class="text-danger">*</span>
+          </label>
+          <textarea 
+            id="rejectComment" 
+            class="form-control" 
+            rows="4"
+            [(ngModel)]="rejectComment"
+            placeholder="Veuillez indiquer la raison du refus..."
+            required></textarea>
+          <div class="form-text text-muted">
+            Ce commentaire sera visible par l'employé concerné.
           </div>
         </div>
       </div>
-    </ng-scrollbar>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-outline-secondary" (click)="closeRejectModal()">
+          <i class="feather icon-x me-2"></i>Annuler
+        </button>
+        <button 
+          type="button" 
+          class="btn btn-danger"
+          [disabled]="!rejectComment.trim()"
+          (click)="reject(selectedNote!)">
+          <i class="feather icon-x-circle me-2"></i>Confirmer le refus
+        </button>
+      </div>
+    </div>
   </div>
+  <div class="modal-backdrop fade show" *ngIf="showRejectModal" (click)="closeRejectModal()"></div>
 </div>
 
 <!-- ===== LOGOUT MODAL ===== -->

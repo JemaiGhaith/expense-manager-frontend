@@ -9,14 +9,23 @@ import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from 'chart.js';
 import { RouterModule } from '@angular/router';
 import { map, catchError, of, forkJoin, switchMap } from 'rxjs';
-import { NotificationService } from '../../services/notification.service'; // Import the notification service
+import { NotificationService } from '../../services/notification.service';
+import { DetailsPopup } from '../details-popup/details-popup'; // Import DetailsPopup
+import { Project } from '../add-note/add-note'; // Import Project for the popup
 
 Chart.register(...registerables);
 
 @Component({
   selector: 'app-employee-home',
   standalone: true,
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, FormsModule, BaseChartDirective],
+  imports: [
+    CommonModule, 
+    RouterModule, 
+    ReactiveFormsModule, 
+    FormsModule, 
+    BaseChartDirective,
+    DetailsPopup // Add DetailsPopup to imports
+  ],
   templateUrl: './employee-home.html',
   styleUrls: ['./employee-home.scss'],
 })
@@ -24,13 +33,14 @@ export class EmployeeHome implements OnInit {
   
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
-  private notificationService = inject(NotificationService); // Inject notification service
+  private notificationService = inject(NotificationService);
 
   employeeId!: string;
   employeeName: string = '';
   expenseNotes: ExpenseNote[] = [];
   expenseLines: ExpenseLine[] = [];
   categories: Category[] = [];
+  projects: Project[] = []; // Add projects array for the popup
   
   ExpenseStatus = ExpenseStatus;
   ui = { showLogoutConfirm: false };
@@ -43,6 +53,11 @@ export class EmployeeHome implements OnInit {
   // Loading states
   loading = true;
   error = false;
+
+  // Details popup properties
+  selectedNoteForPopup: ExpenseNote | null = null;
+  showDetailsPopup = false;
+  downloadingFile: string | null = null;
 
   // Graphiques
   @ViewChild(BaseChartDirective) chart: BaseChartDirective | undefined;
@@ -151,7 +166,7 @@ export class EmployeeHome implements OnInit {
     '#6A4C93', '#FF595E', '#FF9AA2', '#A8E6CF'
   ];
 
-  constructor(private expenseService: ExpenseApiService) {}
+  constructor(public expenseService: ExpenseApiService) {} // Changed to public
 
   ngOnInit(): void {
     this.initializeUserData();
@@ -166,10 +181,18 @@ export class EmployeeHome implements OnInit {
   loadAllData(): void {
     this.loading = true;
     
+    // First load categories and projects
     this.expenseService.getCategories().pipe(
       switchMap(categories => {
         this.categories = categories;
         
+        // Load projects too
+        return this.expenseService.getProjects();
+      }),
+      switchMap(projects => {
+        this.projects = projects;
+        
+        // Then load notes
         return this.expenseService.getNotesByEmployee(this.employeeId);
       }),
       switchMap(notes => {
@@ -207,6 +230,73 @@ export class EmployeeHome implements OnInit {
         this.error = true;
         this.loading = false;
         this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ===== NOTE DETAILS METHODS =====
+  openNoteDetails(noteId: number) {
+    const note = this.expenseNotes.find(n => n.id === noteId);
+    if (!note) {
+      console.error('Note introuvable pour l\'ID:', noteId);
+      return;
+    }
+
+    // Ensure the note has all required properties
+    const noteForPopup: ExpenseNote = {
+      ...note,
+      type: (note as any).type || 'expense', // Add type property if missing
+      noteDescription: note.noteDescription || '',
+      managerComment: note.managerComment || '',
+      employeeId: note.employeeId || this.employeeId,
+      projectId: note.projectId || 0,
+      totalAmount: note.totalAmount || 0,
+      status: note.status,
+      createdAt: note.createdAt || new Date().toISOString()
+    };
+    
+    this.selectedNoteForPopup = noteForPopup;
+    this.showDetailsPopup = true;
+    this.cdr.detectChanges();
+  }
+
+  onPopupClose() {
+    this.showDetailsPopup = false;
+    this.selectedNoteForPopup = null;
+    this.cdr.detectChanges();
+  }
+
+  onPreviewFile(filename: string) {
+    if (!filename || !this.selectedNoteForPopup) {
+      alert('❌ Aucun fichier disponible');
+      return;
+    }
+
+    const employeeId = this.selectedNoteForPopup.employeeId;
+
+    this.downloadingFile = filename;
+
+    this.expenseService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
+          const url = window.URL.createObjectURL(blob);
+          window.open(url, '_blank');
+        } else {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+          alert(`✅ Fichier ${filename} téléchargé`);
+        }
+        this.downloadingFile = null;
+      },
+      error: () => {
+        this.downloadingFile = null;
+        alert('❌ Erreur lors du téléchargement');
       }
     });
   }
@@ -456,15 +546,14 @@ export class EmployeeHome implements OnInit {
     return Math.round((difference / previousMonthCount) * 100);
   }
 
-// Update hasMissingDocuments() to use service
-hasMissingDocuments(): boolean {
-  return this.notificationService.hasMissingDocuments(this.expenseNotes);
-}
+  hasMissingDocuments(): boolean {
+    return this.notificationService.hasMissingDocuments(this.expenseNotes);
+  }
 
-// Get missing documents count from service
-getMissingDocumentsCount(): number {
-  return this.notificationService.getMissingDocumentsCount(this.expenseNotes);
-}
+  getMissingDocumentsCount(): number {
+    return this.notificationService.getMissingDocumentsCount(this.expenseNotes);
+  }
+
   getStatusStats(): { 
     pending: number, 
     validated: number, 

@@ -488,7 +488,7 @@
                 <div *ngFor="let category of getSortedCategories().slice(0, 3)" class="mb-2">
                   <div class="d-flex justify-content-between align-items-center">
                     <span class="fw-medium">{{ category.name }}</span>
-                    <span class="fw-bold">{{ category.totalAmount | currency:'EUR':'symbol':'1.0-0' }}</span>
+                    <span class="fw-bold">{{ category.totalAmount | currency:'TND' }}</span>
                   </div>
                 </div>
               </div>
@@ -519,7 +519,7 @@
             <div class="quick-actions mb-4">
               <div class="row g-2">
                 <div class="col-6">
-                  <a [routerLink]="['/Myexpense-notes/new']" class="btn btn-primary w-100 d-flex align-items-center justify-content-center py-3">
+                  <a [routerLink]="['/add-note']" class="btn btn-primary w-100 d-flex align-items-center justify-content-center py-3">
                     <i class="feather icon-plus-circle me-2"></i>
                     Nouvelle note
                   </a>
@@ -549,13 +549,14 @@
                       {{ note.status }}
                     </span>
                   </div>
-                  <span class="fw-bold">{{ note.totalAmount | currency:'EUR' }}</span>
+                  <span class="fw-bold">{{ note.totalAmount | currency:'TND' }}</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center">
                   <small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small>
-                  <a [routerLink]="['/Myexpense-notes', note.id]" class="btn btn-sm btn-outline-primary">
-                    <i class="feather icon-eye me-1"></i> Voir
-                  </a>
+<button (click)="openNoteDetails(note.id!)" class="btn btn-sm btn-outline-primary">
+  <i class="feather icon-eye me-1"></i> Voir
+</button>
+                  <!-- Add this after the logout popup -->
                 </div>
               </div>
               <div *ngIf="expenseNotes.length === 0" class="text-center py-4">
@@ -580,3 +581,13 @@
     </div>
   </div>
 </div>
+                  <app-details-popup 
+                    [note]="selectedNoteForPopup"
+                    [show]="showDetailsPopup"
+                    [categories]="categories"
+                    [projects]="projects"
+                    [expenseApi]="expenseService"
+                    [isManager]="false"
+                    (close)="onPopupClose()"
+                    (previewFile)="onPreviewFile($event)">
+                  </app-details-popup>

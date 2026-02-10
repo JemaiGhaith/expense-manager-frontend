@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, output } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
@@ -15,6 +15,7 @@ import { SharedModule } from '../Dashboard/theme/shared/shared.module';
 import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseLine, Category, Project } from '../add-note/add-note';
 import { UserApiService } from '../../services/user-api.service';
+import { DetailsPopup } from '../details-popup/details-popup';
 
 @Component({
   selector: 'app-expense-notes',
@@ -28,9 +29,9 @@ import { UserApiService } from '../../services/user-api.service';
     NavGroupComponent,
     CardComponent,
     SharedModule,
-     NavLeftComponent,
-     NavRightComponent, 
-    
+    NavLeftComponent,
+    NavRightComponent,
+    DetailsPopup
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
@@ -38,18 +39,18 @@ import { UserApiService } from '../../services/user-api.service';
 export class ExpenseNotes implements OnInit {
 
   private authService = inject(AuthService);
-  private expenseApi = inject(ExpenseApiService);
+  public expenseApi = inject(ExpenseApiService);
   public ui = inject(UiStateService);
   
   expenseNotes: ExpenseNote[] = [];
+  allNotes: ExpenseNote[] = []; // Store ALL notes for filtering
+  filteredNotes: ExpenseNote[] = []; // Store filtered notes
   selectedNote: ExpenseNote | null = null;
-  selectedNoteLines: ExpenseLine[] = [];
   categories: Category[] = [];
   projects: Project[] = [];
   users: Record<string, string> = {}; // key = employeeId, value = "Name"
 
   loading = true;
-  loadingDetails = false;
   error = false;
   
   // Filtres
@@ -57,9 +58,8 @@ export class ExpenseNotes implements OnInit {
   searchTerm: string = '';
   startDate: string = '';
   endDate: string = '';
-  // ====================
-  // PAGINATION (AJOUT)
-  // ====================
+  
+  // Pagination
   currentPage = 1;
   pageSize = 5;
   totalPages = 0;
@@ -71,154 +71,111 @@ export class ExpenseNotes implements OnInit {
   
   // Pour le téléchargement
   downloadingFile: string | null = null;
+
+  // Details popup control
+  showDetailsPopup = false;
   
   constructor(
     private keycloak: KeycloakService,
-    private userService: UserApiService, // <-- inject
-  
+    private userService: UserApiService,
   ) {}
   
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    // Chargez d'abord les catégories et projets
+    await this.loadCategories();
+    await this.loadProjects();
+    
+    // Ensuite chargez les notes
     this.loadNotes();
-    this.loadCategories();
-    this.loadProjects();
   }
+
   getEmployeeName(id: string): void {
-  if (!id) return;
+    if (!id) return;
 
-  // Already fetched
-  if (this.users[id]) return;
+    // Already fetched
+    if (this.users[id]) return;
 
-  this.userService.getUserById(id).subscribe({
-    next: (user) => {
-      this.users[id] = `${user.firstName} ${user.lastName}`; // customize with your UserDto structure
-    },
-    error: (err) => {
-      console.error('Erreur fetching user:', err);
-      this.users[id] = `#${id}`; // fallback
-    }
-  });
-}
-getSelectedEmployeeName(): string {
-  if (!this.selectedNote?.employeeId) {
-    return 'Chargement…';
+    this.userService.getUserById(id).subscribe({
+      next: (user) => {
+        this.users[id] = `${user.firstName} ${user.lastName}`;
+      },
+      error: (err) => {
+        console.error('Erreur fetching user:', err);
+        this.users[id] = `#${id}`;
+      }
+    });
   }
 
-  return this.users[this.selectedNote.employeeId] || 'Chargement…';
-}
+  getSelectedEmployeeName(): string {
+    if (!this.selectedNote?.employeeId) {
+      return 'Chargement…';
+    }
+    return this.users[this.selectedNote.employeeId] || 'Chargement…';
+  }
 
-loadNotes(): void {
-  this.loading = true;
-  this.expenseApi.getAllExpenseNotes().subscribe({
-    next: (data) => {
-      this.expenseNotes = data;
+  loadNotes(): void {
+    this.loading = true;
+    this.expenseApi.getAllExpenseNotes().subscribe({
+      next: (data) => {
+        // Tri par date de création descendante (la plus récente en premier)
+        this.allNotes = data.sort((a, b) => 
+          new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime()
+        );
+        this.expenseNotes = [...this.allNotes]; // Pour compatibilité
 
-      // For each note, fetch the employee name
-      this.expenseNotes.forEach(note => {
-        this.getEmployeeName(note.employeeId);
+        // For each note, fetch the employee name
+        this.allNotes.forEach(note => {
+          this.getEmployeeName(note.employeeId);
+        });
+        
+        this.applyFilters(); // Applique les filtres initiaux
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('Erreur chargement notes:', err);
+        this.error = true;
+        this.loading = false;
+      }
+    });
+  }
+
+  loadCategories(): Promise<void> {
+    return new Promise((resolve) => {
+      this.expenseApi.getCategories().subscribe({
+        next: (data) => {
+          this.categories = data;
+          console.log('Categories loaded for admin:', data.length);
+          resolve();
+        },
+        error: (err) => {
+          console.error('Erreur chargement catégories admin:', err);
+          resolve();
+        }
       });
-        this.applyPagination();
-
-      this.loading = false;
-    },
-    error: (err) => {
-      console.error('Erreur chargement notes:', err);
-      this.error = true;
-      this.loading = false;
-    }
-  });
-}
-applyPagination(): void {
-  const filtered = this.filteredNotes;
-
-  this.totalPages = Math.max(
-    Math.ceil(filtered.length / this.pageSize),
-    1
-  );
-
-  const start = (this.currentPage - 1) * this.pageSize;
-  this.paginatedNotes = filtered.slice(start, start + this.pageSize);
-}
-
-
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-      this.applyPagination();
-    }
-  }
-
-  nextPage(): void {
-    if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-      this.applyPagination();
-    }
-  }
-
-  previousPage(): void {
-    if (this.currentPage > 1) {
-      this.currentPage--;
-      this.applyPagination();
-    }
-  }
-
-get pages(): (number | string)[] {
-  const total = this.totalPages;
-  const current = this.currentPage;
-  const delta = 2; // combien de pages avant/après la page courante
-
-  const range: (number | string)[] = [];
-  const rangeWithDots: (number | string)[] = [];
-
-  for (let i = 1; i <= total; i++) {
-    if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
-      range.push(i);
-    }
-  }
-
-  let last: number | undefined;
-for (const i of range) {
-  if (last !== undefined) {
-    if (typeof i === 'number' && i - last > 1) {
-      rangeWithDots.push('...');
-    }
-  }
-  rangeWithDots.push(i);
-  if (typeof i === 'number') last = i;
-}
-
-  return rangeWithDots;
-}
-
-
-  
-  loadCategories(): void {
-    this.expenseApi.getCategories().subscribe({
-      next: (data) => {
-        this.categories = data;
-      },
-      error: (err) => {
-        console.error('Erreur chargement catégories:', err);
-      }
     });
   }
   
-  loadProjects(): void {
-    this.expenseApi.getProjects().subscribe({
-      next: (data) => {
-        this.projects = data;
-      },
-      error: (err) => {
-        console.error('Erreur chargement projets:', err);
-      }
+  loadProjects(): Promise<void> {
+    return new Promise((resolve) => {
+      this.expenseApi.getProjects().subscribe({
+        next: (data) => {
+          this.projects = data;
+          console.log('Projects loaded for admin:', data.length);
+          resolve();
+        },
+        error: (err) => {
+          console.error('Erreur chargement projets admin:', err);
+          resolve();
+        }
+      });
     });
   }
-  
+
   // ====================
   // FILTRES
   // ====================
-  get filteredNotes(): ExpenseNote[] {
-    let filtered = this.expenseNotes;
+  get filteredNotesGetter(): ExpenseNote[] {
+    let filtered = [...this.allNotes];
     
     // Filtre par statut
     if (this.statusFilter !== 'ALL') {
@@ -232,7 +189,8 @@ for (const i of range) {
         note.id?.toString().includes(term) ||
         note.employeeId?.toString().toLowerCase().includes(term) ||
         this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
-        note.noteDescription?.toLowerCase().includes(term)
+        note.noteDescription?.toLowerCase().includes(term) ||
+        (note.totalAmount?.toString() || '').includes(term)
       );
     }
     
@@ -256,7 +214,27 @@ for (const i of range) {
     
     return filtered;
   }
-  
+
+  applyFilters(): void {
+    this.filteredNotes = this.filteredNotesGetter;
+    this.applyPagination();
+  }
+
+  applyPagination(): void {
+    this.totalPages = Math.max(
+      Math.ceil(this.filteredNotes.length / this.pageSize),
+      1
+    );
+
+    const start = (this.currentPage - 1) * this.pageSize;
+    this.paginatedNotes = this.filteredNotes.slice(start, start + this.pageSize);
+  }
+
+  onFilterChange(): void {
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
   getProjectName(projectId: number): string {
     const project = this.projects.find(p => p.id === projectId);
     return project?.name || `Projet #${projectId}`;
@@ -266,34 +244,89 @@ for (const i of range) {
     const category = this.categories.find(c => c.id === categoryId);
     return category?.name || `Catégorie #${categoryId}`;
   }
-  
+
   // ====================
   // GESTION DES NOTES
   // ====================
   selectNote(note: ExpenseNote): void {
     this.selectedNote = note;
-    this.loadNoteDetails(note.id!);
-  }
-  
-  loadNoteDetails(noteId: number): void {
-    this.loadingDetails = true;
-    this.expenseApi.getExpenseNoteLines(noteId).subscribe({
-      next: (lines) => {
-        this.selectedNoteLines = lines;
-        this.loadingDetails = false;
-      },
-      error: (err) => {
-        console.error('Erreur chargement lignes:', err);
-        this.loadingDetails = false;
-      }
-    });
+    this.showDetailsPopup = true;
   }
   
   closeDetails(): void {
+    this.showDetailsPopup = false;
     this.selectedNote = null;
-    this.selectedNoteLines = [];
   }
-  
+
+  onDetailsPopupClose(): void {
+    this.showDetailsPopup = false;
+    this.selectedNote = null;
+  }
+
+  onValidateNote(note: ExpenseNote): void {
+    this.validateNote();
+  }
+
+  onRejectNote(note: ExpenseNote): void {
+    this.openRejectModal();
+  }
+
+  onPreviewFile(filename: string): void {
+    this.previewFile(filename);
+  }
+
+  // ====================
+  // Pagination methods
+  // ====================
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+      this.applyPagination();
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+      this.applyPagination();
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+      this.applyPagination();
+    }
+  }
+
+  get pages(): (number | string)[] {
+    const total = this.totalPages;
+    const current = this.currentPage;
+    const delta = 2;
+
+    const range: (number | string)[] = [];
+    const rangeWithDots: (number | string)[] = [];
+
+    for (let i = 1; i <= total; i++) {
+      if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
+        range.push(i);
+      }
+    }
+
+    let last: number | undefined;
+    for (const i of range) {
+      if (last !== undefined) {
+        if (typeof i === 'number' && i - last > 1) {
+          rangeWithDots.push('...');
+        }
+      }
+      rangeWithDots.push(i);
+      if (typeof i === 'number') last = i;
+    }
+
+    return rangeWithDots;
+  }
+
   // ====================
   // VALIDATION/REFUS
   // ====================
@@ -303,8 +336,9 @@ for (const i of range) {
     this.expenseApi.validateExpenseNote(this.selectedNote.id!).subscribe({
       next: (updatedNote) => {
         // Mettre à jour la note dans la liste
-        const index = this.expenseNotes.findIndex(n => n.id === updatedNote.id);
+        const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
+          this.allNotes[index] = updatedNote;
           this.expenseNotes[index] = updatedNote;
         }
         
@@ -312,6 +346,7 @@ for (const i of range) {
         this.selectedNote = updatedNote;
         
         this.showSuccess('Note validée avec succès !');
+        this.applyFilters(); // Re-apply filters after update
       },
       error: (err) => {
         console.error('Erreur validation:', err);
@@ -337,8 +372,9 @@ for (const i of range) {
     this.expenseApi.refuseExpenseNote(this.selectedNote.id!, this.rejectComment).subscribe({
       next: (updatedNote) => {
         // Mettre à jour la note dans la liste
-        const index = this.expenseNotes.findIndex(n => n.id === updatedNote.id);
+        const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
+          this.allNotes[index] = updatedNote;
           this.expenseNotes[index] = updatedNote;
         }
         
@@ -347,6 +383,7 @@ for (const i of range) {
         
         this.showSuccess('Note refusée avec succès');
         this.closeRejectModal();
+        this.applyFilters(); // Re-apply filters after update
       },
       error: (err) => {
         console.error('Erreur refus:', err);
@@ -358,38 +395,37 @@ for (const i of range) {
   // ====================
   // TÉLÉCHARGEMENT FICHIERS
   // ====================
-downloadJustificatif(filename: string): void {
-  if (!filename || !this.selectedNote) {
-    this.showError('Aucun fichier disponible');
-    return;
+  downloadJustificatif(filename: string): void {
+    if (!filename || !this.selectedNote) {
+      this.showError('Aucun fichier disponible');
+      return;
+    }
+
+    const employeeId = this.selectedNote.employeeId;
+
+    this.downloadingFile = filename;
+
+    this.expenseApi.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+
+        this.downloadingFile = null;
+        this.showSuccess(`Fichier ${filename} téléchargé`);
+      },
+      error: () => {
+        this.downloadingFile = null;
+        this.showError('Erreur lors du téléchargement');
+      }
+    });
   }
 
-  const employeeId = this.selectedNote.employeeId;
-
-  this.downloadingFile = filename;
-
-  this.expenseApi.downloadFile(employeeId, filename).subscribe({
-    next: (blob) => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
-      this.downloadingFile = null;
-      this.showSuccess(`Fichier ${filename} téléchargé`);
-    },
-    error: () => {
-      this.downloadingFile = null;
-      this.showError('Erreur lors du téléchargement');
-    }
-  });
-}
-
-  
   previewFile(filename: string): void {
     if (!filename) {
       this.showError('Aucun fichier disponible');
@@ -438,11 +474,11 @@ downloadJustificatif(filename: string): void {
   // STATISTIQUES
   // ====================
   getStats() {
-    const total = this.expenseNotes.length;
-    const pending = this.expenseNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length;
-    const validated = this.expenseNotes.filter(n => n.status === ExpenseStatus.VALIDEE).length;
-    const rejected = this.expenseNotes.filter(n => n.status === ExpenseStatus.REFUSEE).length;
-    const totalAmount = this.expenseNotes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
+    const total = this.filteredNotes.length;
+    const pending = this.filteredNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length;
+    const validated = this.filteredNotes.filter(n => n.status === ExpenseStatus.VALIDEE).length;
+    const rejected = this.filteredNotes.filter(n => n.status === ExpenseStatus.REFUSEE).length;
+    const totalAmount = this.filteredNotes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
     
     return { total, pending, validated, rejected, totalAmount };
   }
@@ -483,7 +519,9 @@ downloadJustificatif(filename: string): void {
     this.searchTerm = '';
     this.startDate = '';
     this.endDate = '';
+    this.onFilterChange();
   }
+
   // ====================
   // DÉCONNEXION
   // ====================
@@ -500,42 +538,25 @@ downloadJustificatif(filename: string): void {
     await this.authService.logout();
   }
 
-
-
-  onFilterChange(): void {
-  this.currentPage = 1;
-  this.applyPagination();
-}
-isNumber(value: number | string): value is number {
-  return typeof value === 'number';
-}
-getPagesForDisplay(): (number | string)[] {
-  const pages: (number | string)[] = [];
-  const total = this.totalPages;
-  const current = this.currentPage;
-  const maxVisible = 5; // nombre de pages à afficher autour de la page courante
-
-  if (total <= maxVisible + 2) {
-    // On peut afficher toutes les pages
-    for (let i = 1; i <= total; i++) pages.push(i);
-  } else {
-    // Toujours afficher première et dernière page
-    pages.push(1);
-
-    let start = Math.max(2, current - 1);
-    let end = Math.min(total - 1, current + 1);
-
-    if (start > 2) pages.push('...');
-    for (let i = start; i <= end; i++) pages.push(i);
-    if (end < total - 1) pages.push('...');
-
-    pages.push(total);
+  // ====================
+  // TEMPLATE HELPERS
+  // ====================
+  isNumber(value: number | string): value is number {
+    return typeof value === 'number';
   }
 
-  return pages;
-}
-pageIsNumber(page: number | string): page is number {
-  return typeof page === 'number';
-}
+  getPagesForDisplay(): (number | string)[] {
+    return this.pages;
+  }
 
+  pageIsNumber(page: number | string): page is number {
+    return typeof page === 'number';
+  }
+
+  // Check if current user is manager
+  get isManager(): boolean {
+    // You can implement your own logic here based on user roles
+    // For now, return true for demonstration
+    return true;
+  }
 }
