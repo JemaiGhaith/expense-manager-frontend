@@ -424,3 +424,47 @@
   from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.category-details {
+  animation: fadeSlide 0.35s ease;
+}
+
+.category-box {
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 1.25rem;
+  border-left: 4px solid;
+  margin-top: 1rem;
+}
+
+.category-box-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.category-box-header i {
+  font-size: 1.2rem;
+}
+
+/* Couleurs par catégorie */
+.category-box.transport { border-left-color: #0d6efd; }
+.category-box.lodging   { border-left-color: #6610f2; }
+.category-box.meal      { border-left-color: #fd7e14; }
+.category-box.fuel      { border-left-color: #198754; }
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.category-box.other {
+  border-left-color: #6c757d;
+}
