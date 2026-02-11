@@ -29,12 +29,34 @@ export interface Category {
 export interface ExpenseLine {
   id?: number;
   expenseNoteId?: number;
-  categoryId: number;
+  categoryId: number;      // Transport, Hébergement, etc.
   amount: number;
   expenseDate: string;
   description: string;
   justificatifPath?: string;
+
+  // Champs spécifiques à chaque catégorie
+  // Transport
+  depart?: string | null;
+  destination?: string | null;
+  transportType?: string | null;
+
+  // Hébergement
+  nombreNuits?: number | null;
+  hotelName?: string | null;
+
+  // Restauration
+  nombrePersonnes?: number | null;
+  repasType?: string | null;
+
+  // Carburant
+  kilometrage?: number | null;
+  vehicule?: string | null;
+
+  // Divers
+  detail?: string | null;
 }
+
 
 export enum ExpenseStatus {
   EN_ATTENTE = 'EN_ATTENTE',
@@ -352,7 +374,23 @@ private markAllAsTouched(): void {
       today,
       [Validators.required, this.expenseDateValidator]
     ],
-    description: ['', [Validators.required]]
+    description: ['', [Validators.required]],
+
+     // Tous les champs possibles
+    depart: [null],
+    destination: [null],
+    transportType: [null],
+
+    nombreNuits: [null],
+    hotelName: [null],
+
+    nombrePersonnes: [null],
+    repasType: [null],
+
+    kilometrage: [null],
+    vehicule: [null],
+
+    detail: [null]
   });
 }
 
@@ -653,33 +691,68 @@ private markAllAsTouched(): void {
     return allOk;
   }
 
-  private prepareFormDataForBackend(): FormData {
-    const formData = new FormData();
 
-    const note: ExpenseNote = {
-      employeeId: this.currentEmployeeId,
-      projectId: +this.expenseNoteForm.get('projectId')?.value,
-      status: ExpenseStatus.EN_ATTENTE,
-      totalAmount: this.calculateTotalAmount(),
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
-    };
+  isCategory(line: AbstractControl, categoryName: string): boolean {
+  const categoryId = line.get('categoryId')?.value;
+  if (!categoryId) return false;
 
-    const lines = this.expenseLines.controls.map((l, index) => ({
-      categoryId: +l.get('categoryId')?.value,
-      amount: +l.get('amount')?.value,
-      expenseDate: l.get('expenseDate')?.value,
-      description: l.get('description')?.value
-    }));
+  const category = this.categories.find(c => c.id === +categoryId);
+  return category ? category.name.toLowerCase() === categoryName.toLowerCase() : false;
+}
 
-    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
-    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
 
-    this.lineFiles.forEach(file => {
-      formData.append('files', file);
-    });
+ private prepareFormDataForBackend(): FormData {
+  const formData = new FormData();
 
-    return formData;
-  }
+  const note: ExpenseNote = {
+    employeeId: this.currentEmployeeId,
+    projectId: +this.expenseNoteForm.get('projectId')?.value,
+    status: ExpenseStatus.EN_ATTENTE,
+    totalAmount: this.calculateTotalAmount(),
+    noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
+  };
+
+  const lines = this.expenseLines.controls.map((l: AbstractControl) => ({
+    categoryId: +l.get('categoryId')?.value,
+    amount: +l.get('amount')?.value,
+    expenseDate: l.get('expenseDate')?.value,
+    description: l.get('description')?.value || '',
+
+    // Champs Transport
+    depart: l.get('depart')?.value || null,
+    destination: l.get('destination')?.value || null,
+    transportType: l.get('transportType')?.value || null,
+
+    // Champs Hébergement
+    nombreNuits: l.get('nombreNuits')?.value || null,
+    hotelName: l.get('hotelName')?.value || null,
+
+    // Champs Restauration
+    nombrePersonnes: l.get('nombrePersonnes')?.value || null,
+    repasType: l.get('repasType')?.value || null,
+
+    // Champs Carburant
+    kilometrage: l.get('kilometrage')?.value || null,
+    vehicule: l.get('vehicule')?.value || null,
+
+    // Champs Divers
+    detail: l.get('detail')?.value || null
+  }));
+
+  formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+  formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
+
+  this.lineFiles.forEach(file => {
+    formData.append('files', file);
+  });
+
+  return formData;
+}
+
+
+
+
+
     private getEmployeeId(): string {
     const id = localStorage.getItem('employeeId');
     console.log('ID depuis localStorage:', id);
