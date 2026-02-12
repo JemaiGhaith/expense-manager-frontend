@@ -11,6 +11,12 @@ import { NavigationComponent } from '../../../../theme/layout/admin/navigation/n
 import { BreadcrumbComponent } from '../../../ui-element/breadcrumb/breadcrumb.component';
 import { LayoutStateService } from '../../../../theme/shared/service/layout-state.service';
 
+// ==================== INTERFACE DATE RANGE ====================
+interface DateRange {
+  start: string | null;
+  end: string | null;
+}
+
 @Component({
   selector: 'app-category-list',
   standalone: true,
@@ -19,27 +25,55 @@ import { LayoutStateService } from '../../../../theme/shared/service/layout-stat
     RouterModule, 
     FormsModule,
     CategoryFormPopupComponent,
-    NavBarComponent, NavigationComponent, BreadcrumbComponent, Footer
+    NavBarComponent, 
+    NavigationComponent, 
+    BreadcrumbComponent, 
+    Footer
   ],
   templateUrl: './category-list.html',
   styleUrls: ['./category-list.scss']
 })
 export class CategoryListComponent implements OnInit {
   private layoutState = inject(LayoutStateService);
-  categories: Category[] = [];
-  filteredCategories: Category[] = [];
-  loading = false;
-  error = '';
   
-  // Filtres
-  searchTerm = '';
-  showInactive = false;
-  // public props
+  // ==================== NAVBAR PROPS ====================
   navCollapsed!: boolean;
   navCollapsedMob: boolean;
   windowWidth: number;
 
-  // Modal
+  // ==================== DATA ====================
+  categories: Category[] = [];
+  filteredCategories: Category[] = [];
+  paginatedCategories: Category[] = [];
+  
+  // ==================== STATISTIQUES ====================
+  totalCategories: number = 0;
+  activeCategories: number = 0;
+  inactiveCategories: number = 0;
+  
+  // ==================== FILTERS ====================
+  searchTerm: string = '';
+  showActive: boolean = false;
+  showInactive: boolean = false;
+  plafondMin: number | null = null;
+  plafondMax: number | null = null;
+  
+  dateRange: DateRange = {
+    start: null,
+    end: null
+  };
+  
+  // ==================== PAGINATION ====================
+  currentPage: number = 1;
+  itemsPerPage: number = 6;
+  totalPages: number = 0;
+  pageSizeOptions: number[] = [6, 12, 18, 24];
+  
+  // ==================== UI STATES ====================
+  loading: boolean = false;
+  error: string = '';
+  
+  // ==================== MODAL ====================
   @ViewChild('deleteModal') deleteModal!: TemplateRef<any>;
   private modalRef: NgbModalRef | null = null;
   
@@ -48,22 +82,52 @@ export class CategoryListComponent implements OnInit {
   categoryToDelete: Category | null = null;
   
   // Popup form
-  showFormPopup = false;
-  editMode = false;
+  showFormPopup: boolean = false;
+  editMode: boolean = false;
   
   constructor(
     private categoryService: CategoryService,
     private modalService: NgbModal
-  ) {    this.windowWidth = window.innerWidth;
-    this.navCollapsedMob = false;}
+  ) {
+    this.windowWidth = window.innerWidth;
+    this.navCollapsedMob = false;
+  }
 
   ngOnInit(): void {
     this.loadCategories();
   }
 
-  // ====================
-  // CHARGEMENT DES DONNÉES
-  // ====================
+  // ==================== NAVBAR METHODS ====================
+  
+  navMobClick(): void {
+    this.layoutState.toggleNavCollapsedMob();
+  }
+
+  @HostListener('window:resize', ['$event'])
+  onResize(event: any): void {
+    this.windowWidth = event.target.innerWidth;
+    if (this.windowWidth < 992) {
+      document.querySelector('.pcoded-navbar')?.classList.add('menupos-static');
+      if (document.querySelector('app-navigation.pcoded-navbar')?.classList.contains('navbar-collapsed')) {
+        document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('navbar-collapsed');
+      }
+    }
+  }
+
+  handleKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.closeMenu();
+    }
+  }
+
+  closeMenu(): void {
+    if (document.querySelector('app-navigation.pcoded-navbar')?.classList.contains('mob-open')) {
+      document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('mob-open');
+    }
+  }
+
+  // ==================== LOAD DATA ====================
+  
   loadCategories(): void {
     this.loading = true;
     this.error = '';
@@ -71,6 +135,7 @@ export class CategoryListComponent implements OnInit {
     this.categoryService.getAllCategories().subscribe({
       next: (data) => {
         this.categories = data;
+        this.calculateStats();
         this.applyFilters();
         this.loading = false;
         console.log('✅ Catégories chargées:', this.categories.length);
@@ -83,43 +148,134 @@ export class CategoryListComponent implements OnInit {
     });
   }
 
-  // ====================
-  // FILTRES
-  // ====================
+  // ==================== STATISTIQUES ====================
+  
+  calculateStats(): void {
+    this.totalCategories = this.categories.length;
+    this.activeCategories = this.categories.filter(c => c.active === true).length;
+    this.inactiveCategories = this.categories.filter(c => c.active === false).length;
+  }
+
+  // ==================== FILTERS ====================
+  
+  onFilterChange(): void {
+    this.applyFilters();
+  }
+  
   applyFilters(): void {
     let filtered = [...this.categories];
     
-    // Filtre par recherche
-    if (this.searchTerm) {
-      const term = this.searchTerm.toLowerCase();
+    // 1️⃣ Filtre recherche
+    if (this.searchTerm && this.searchTerm.trim() !== '') {
+      const term = this.searchTerm.toLowerCase().trim();
       filtered = filtered.filter(cat => 
         cat.name.toLowerCase().includes(term) ||
-        cat.description?.toLowerCase().includes(term) ||
+        (cat.description && cat.description.toLowerCase().includes(term)) ||
         cat.id?.toString().includes(term)
       );
     }
     
-    // Filtre par statut (actif/inactif)
-    if (!this.showInactive) {
-      filtered = filtered.filter(cat => cat.active);
+    // 2️⃣ Filtre statut - Checkboxes Actifs/Inactifs
+    const hasStatusFilter = this.showActive || this.showInactive;
+    
+    if (hasStatusFilter) {
+      filtered = filtered.filter(cat => {
+        const isActive = cat.active === true;
+        const isInactive = cat.active === false;
+        
+        if (this.showActive && this.showInactive) {
+          return isActive || isInactive;
+        } else if (this.showActive) {
+          return isActive;
+        } else if (this.showInactive) {
+          return isInactive;
+        }
+        return true;
+      });
     }
     
+    // 3️⃣ Filtre par plafond
+    if (this.plafondMin !== null) {
+      filtered = filtered.filter(cat => 
+        cat.plafond !== null && cat.plafond !== undefined && cat.plafond >= this.plafondMin!
+      );
+    }
+    
+    if (this.plafondMax !== null) {
+      filtered = filtered.filter(cat => 
+        cat.plafond !== null && cat.plafond !== undefined && cat.plafond <= this.plafondMax!
+      );
+    }
+    
+    // 4️⃣ Trier du plus récent au plus ancien (par ID décroissant)
+    filtered.sort((a, b) => {
+      const idA = a.id || 0;
+      const idB = b.id || 0;
+      return idB - idA;
+    });
+    
     this.filteredCategories = filtered;
+    this.totalPages = Math.ceil(this.filteredCategories.length / this.itemsPerPage);
+    this.currentPage = 1;
+    this.updatePaginatedCategories();
   }
-
-  onFilterChange(): void {
-    this.applyFilters();
-  }
-
+  
   clearFilters(): void {
     this.searchTerm = '';
+    this.showActive = false;
     this.showInactive = false;
+    this.plafondMin = null;
+    this.plafondMax = null;
+    this.dateRange = {
+      start: null,
+      end: null
+    };
     this.applyFilters();
   }
 
-  // ====================
-  // CRUD - OUVERTURE DES POPUPS
-  // ====================
+  getActiveFiltersCount(): number {
+    let count = 0;
+    if (this.searchTerm) count++;
+    if (this.showActive) count++;
+    if (this.showInactive) count++;
+    if (this.plafondMin !== null) count++;
+    if (this.plafondMax !== null) count++;
+    if (this.dateRange.start) count++;
+    if (this.dateRange.end) count++;
+    return count;
+  }
+
+  // ==================== PAGINATION ====================
+  
+  updatePaginatedCategories(): void {
+    const startIndex = (this.currentPage - 1) * this.itemsPerPage;
+    const endIndex = startIndex + this.itemsPerPage;
+    this.paginatedCategories = this.filteredCategories.slice(startIndex, endIndex);
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage = page;
+    this.updatePaginatedCategories();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  onItemsPerPageChange(): void {
+    this.currentPage = 1;
+    this.totalPages = Math.ceil(this.filteredCategories.length / this.itemsPerPage);
+    this.updatePaginatedCategories();
+  }
+
+  getStartIndex(): number {
+    return (this.currentPage - 1) * this.itemsPerPage + 1;
+  }
+
+  getEndIndex(): number {
+    const end = this.currentPage * this.itemsPerPage;
+    return end > this.filteredCategories.length ? this.filteredCategories.length : end;
+  }
+
+  // ==================== CRUD - OUVERTURE DES POPUPS ====================
+  
   openAddCategory(): void {
     this.editMode = false;
     this.selectedCategory = null;
@@ -132,9 +288,8 @@ export class CategoryListComponent implements OnInit {
     this.showFormPopup = true;
   }
 
-  // ====================
-  // GESTION DU POPUP FORMULAIRE
-  // ====================
+  // ==================== GESTION DU POPUP FORMULAIRE ====================
+  
   onFormPopupClose(): void {
     this.showFormPopup = false;
     this.selectedCategory = null;
@@ -143,14 +298,13 @@ export class CategoryListComponent implements OnInit {
 
   onCategorySaved(category: Category): void {
     this.showFormPopup = false;
-    this.loadCategories(); // Recharger la liste
+    this.loadCategories();
     this.selectedCategory = null;
     this.editMode = false;
   }
 
-  // ====================
-  // SUPPRESSION
-  // ====================
+  // ==================== SUPPRESSION ====================
+  
   confirmDelete(category: Category): void {
     this.categoryToDelete = category;
     this.modalRef = this.modalService.open(this.deleteModal, {
@@ -183,9 +337,8 @@ export class CategoryListComponent implements OnInit {
     this.categoryToDelete = null;
   }
 
-  // ====================
-  // CHANGEMENT DE STATUT (ACTIVER/DÉSACTIVER)
-  // ====================
+  // ==================== CHANGEMENT DE STATUT ====================
+  
   toggleCategoryStatus(category: Category): void {
     if (!category.id) return;
     
@@ -193,7 +346,7 @@ export class CategoryListComponent implements OnInit {
       name: category.name,
       plafond: category.plafond,
       description: category.description,
-      active: !category.active, // Inverser le statut
+      active: !category.active,
       fields: category.fields || []
     };
     
@@ -209,9 +362,8 @@ export class CategoryListComponent implements OnInit {
     });
   }
 
-  // ====================
-  // UTILITAIRES
-  // ====================
+  // ==================== UTILITAIRES ====================
+  
   getTotalFieldsCount(category: Category): number {
     return category.fields?.length || 0;
   }
@@ -230,50 +382,20 @@ export class CategoryListComponent implements OnInit {
     return 'bg-secondary';
   }
 
+  formatDate(date: string | null | undefined): string {
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString('fr-TN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
   private showSuccess(message: string): void {
-    // Vous pouvez utiliser votre propre système de notification
     alert(`✅ ${message}`);
   }
 
   private showError(message: string): void {
     alert(`❌ ${message}`);
-  }
- @HostListener('window:resize', ['$event'])
-  // eslint-disable-next-line
-  onResize(event: any): void {
-    this.windowWidth = event.target.innerWidth;
-    if (this.windowWidth < 992) {
-      document.querySelector('.pcoded-navbar')?.classList.add('menupos-static');
-      if (document.querySelector('app-navigation.pcoded-navbar')?.classList.contains('navbar-collapsed')) {
-        document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('navbar-collapsed');
-      }
-    }
-  }
-
-  // public method
-  navMobClick() {
-    // if (this.windowWidth < 992) {
-    //   if (this.navCollapsedMob && !document.querySelector('app-navigation.pcoded-navbar')?.classList.contains('mob-open')) {
-    //     this.navCollapsedMob = !this.navCollapsedMob;
-    //     setTimeout(() => {
-    //       this.navCollapsedMob = !this.navCollapsedMob;
-    //     }, 100);
-    //   } else {
-    //     this.navCollapsedMob = !this.navCollapsedMob;
-    //   }
-    // }
-    this.layoutState.toggleNavCollapsedMob();
-  }
-
-  handleKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.closeMenu();
-    }
-  }
-
-  closeMenu() {
-    if (document.querySelector('app-navigation.pcoded-navbar')?.classList.contains('mob-open')) {
-      document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('mob-open');
-    }
   }
 }

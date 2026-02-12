@@ -122,6 +122,40 @@ export const NavigationItems: NavigationItem[] = [
   ]
 },
 
+{
+  id: 'projects',
+  title: 'Projects',
+  type: 'group',
+  icon: 'icon-group',
+  children: [
+    {
+      id: 'list-projects',
+      title: 'Gestion des projets',
+      type: 'item',
+      url: '/dashboard/projects',
+      icon: 'feather icon-tag',
+      classes: 'nav-item',
+      breadcrumbs: true
+    }
+  ]
+},
+{
+  id: 'departments',
+  title: 'Departments',
+  type: 'group',
+  icon: 'icon-group',
+  children: [
+    {
+      id: 'list-departments',
+      title: 'Gestion des départements',
+      type: 'item',
+      url: '/dashboard/departments',
+      icon: 'feather icon-tag',
+      classes: 'nav-item',
+      breadcrumbs: true
+    }
+  ]
+},
   {
     id: 'chart',
     title: 'Chart',

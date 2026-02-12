@@ -78,6 +78,20 @@ const routes: Routes = [
     import('./demo/pages/categories/category-list/category-list')
       .then(c => c.CategoryListComponent)
 },
+ {
+  path: 'projects',
+  loadComponent: () =>
+    import('./demo/pages/projects/project-list/project-list')
+      .then(c => c.ProjectListComponent)
+},
+
+{
+  path: 'departments',
+  loadComponent: () =>
+    import('./demo/pages/departments/department-list/department-list')
+      .then(c => c.DepartmentListComponent)
+},
+
 
   { path: '**', redirectTo: '' }
 ];

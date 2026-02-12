@@ -235,13 +235,22 @@ export class AddNote implements OnInit {
   // ====================
   // DATA LOAD
   // ====================
-  loadProjects(): void {
-    this.expenseApi.getProjects().subscribe({
-      next: (data) => this.projects = data,
-      error: (err) => console.error(err)
-    });
-  }
-
+ loadProjects(): void {
+  this.expenseApi.getProjects().subscribe({
+    next: (data: any[]) => { // 🔴 UTILISER any[] temporairement
+      // ✅ FILTRE avec vérification de l'existence de status
+      this.projects = data
+        .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
+        .map(({ id, name, code }) => ({ id, name, code }));
+      
+      console.log('✅ Projets actifs chargés:', this.projects.length);
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement projets:', err);
+      this.projects = [];
+    }
+  });
+}
   // ✅ NOUVELLE VERSION - Utilise CategoryService
   loadCategories(): void {
     console.log('📥 Chargement des catégories pour employés...');

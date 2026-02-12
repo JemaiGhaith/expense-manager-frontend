@@ -1,0 +1,214 @@
+<div class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      
+      <!-- Header -->
+      <div class="modal-header border-bottom">
+        <div>
+          <h5 class="modal-title fw-semibold" style="color: #de511a;">
+           <i class="feather {{ editMode ? 'icon-edit-2' : 'icon-plus-circle' }}"></i>
+            {{ editMode ? 'Modifier' : 'Ajouter' }} un projet
+          </h5>
+          <p class="text-muted small mb-0">
+            {{ editMode ? 'Modifier les informations du projet' : 'Créer un nouveau projet' }}
+          </p>
+        </div>
+        <button type="button" class="btn-close" (click)="onCancel()"></button>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body p-4">
+        
+        <!-- Error Alert -->
+        <div *ngIf="error" class="alert alert-danger alert-dismissible fade show mb-4">
+          <i class="feather icon-alert-triangle me-2"></i>
+          {{ error }}
+          <button type="button" class="btn-close" (click)="error = ''"></button>
+        </div>
+
+        <!-- Formulaire -->
+        <form [formGroup]="projectForm" (ngSubmit)="onSubmit()">
+          
+          <!-- Informations générales -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-info me-2" style="color: #de511a;"></i>
+                Informations générales
+              </h6>
+              
+              <div class="row g-3">
+                <!-- Nom du projet -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Nom du projet <span class="text-danger">*</span>
+                  </label>
+                  <input type="text" 
+                         class="form-control" 
+                         [class.is-invalid]="hasError('name')"
+                         formControlName="name"
+                         placeholder="Ex: Développement CRM">
+                  <div *ngIf="hasError('name')" class="invalid-feedback">
+                    {{ getErrorMessage('name') }}
+                  </div>
+                </div>
+                
+                <!-- Code projet -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Code projet <span class="text-danger">*</span>
+                  </label>
+                  <input type="text" 
+                         class="form-control" 
+                         [class.is-invalid]="hasError('code')"
+                         formControlName="code"
+                         placeholder="Ex: CRM-2024">
+                  <div *ngIf="hasError('code')" class="invalid-feedback">
+                    {{ getErrorMessage('code') }}
+                  </div>
+                </div>
+                
+                <!-- Département -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Département <span class="text-danger">*</span>
+                  </label>
+                  <select class="form-select"
+                          [class.is-invalid]="hasError('departmentId')"
+                          formControlName="departmentId">
+                    <option value="" disabled selected>-- Sélectionner un département --</option>
+                    <option *ngFor="let dept of departments" [value]="dept.id">
+                      {{ dept.code }} - {{ dept.name }}
+                    </option>
+                  </select>
+                  <div *ngIf="hasError('departmentId')" class="invalid-feedback">
+                    {{ getErrorMessage('departmentId') }}
+                  </div>
+                </div>
+                
+                <!-- Statut -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Statut <span class="text-danger">*</span>
+                  </label>
+                  <select class="form-select"
+                          [class.is-invalid]="hasError('status')"
+                          formControlName="status">
+                    <option *ngFor="let status of projectStatuses" [value]="status.value">
+                      {{ status.label }}
+                    </option>
+                  </select>
+                  <div *ngIf="hasError('status')" class="invalid-feedback">
+                    {{ getErrorMessage('status') }}
+                  </div>
+                </div>
+                
+                <!-- Description -->
+                <div class="col-12">
+                  <label class="form-label fw-semibold">Description</label>
+                  <textarea class="form-control" 
+                            formControlName="description"
+                            rows="3"
+                            placeholder="Description détaillée du projet..."></textarea>
+                  <div *ngIf="hasError('description')" class="invalid-feedback">
+                    {{ getErrorMessage('description') }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Budget et Dates -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-dollar-sign me-2" style="color: #de511a;"></i>
+                Budget et période
+              </h6>
+              
+              <div class="row g-3">
+                <!-- Budget -->
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">
+                    Budget alloué
+                  </label>
+                  <div class="input-group">
+                    <span class="input-group-text">TND</span>
+                    <input type="number" 
+                           class="form-control" 
+                           [class.is-invalid]="hasError('budget')"
+                           formControlName="budget"
+                           step="0.01" 
+                           min="0"
+                           placeholder="0.00">
+                  </div>
+                  <div *ngIf="hasError('budget')" class="invalid-feedback d-block">
+                    {{ getErrorMessage('budget') }}
+                  </div>
+                  <small class="text-muted">Laissez vide pour aucun budget défini</small>
+                </div>
+                
+                <!-- Date début -->
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">
+                    Date de début
+                  </label>
+                  <input type="date" 
+                         class="form-control"
+                         [class.is-invalid]="hasError('startDate')"
+                         formControlName="startDate">
+                  <div *ngIf="hasError('startDate')" class="invalid-feedback">
+                    {{ getErrorMessage('startDate') }}
+                  </div>
+                </div>
+                
+                <!-- Date fin -->
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">
+                    Date de fin prévisionnelle
+                  </label>
+                  <input type="date" 
+                         class="form-control"
+                         [class.is-invalid]="hasError('endDate')"
+                         formControlName="endDate">
+                  <div *ngIf="hasError('endDate')" class="invalid-feedback">
+                    {{ getErrorMessage('endDate') }}
+                  </div>
+                </div>
+                
+                <!-- Message d'erreur des dates -->
+                <div *ngIf="hasDateRangeError()" class="col-12">
+                  <div class="alert alert-warning py-2 mb-0">
+                    <i class="feather icon-alert-circle me-1"></i>
+                    {{ getDateRangeErrorMessage() }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boutons d'action -->
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" (click)="onCancel()">
+              <i class="feather icon-x me-2"></i>Annuler
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="submitting">
+              <span *ngIf="submitting">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Enregistrement...
+              </span>
+              <span *ngIf="!submitting">
+                <i class="feather icon-save me-2"></i>
+                {{ editMode ? 'Mettre à jour' : 'Créer' }}
+              </span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Backdrop -->
+<div class="modal-backdrop fade show"></div>

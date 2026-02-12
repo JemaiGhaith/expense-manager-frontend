@@ -10,6 +10,8 @@ import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this im
 import { ManagerHome } from './manager-home/manager-home';
 import { EmployeeHome } from './employee-home/employee-home';
 import { CategoryListComponent } from './Dashboard/demo/pages/categories/category-list/category-list';
+import { ProjectListComponent } from './Dashboard/demo/pages/projects/project-list/project-list';
+import { DepartmentListComponent } from './Dashboard/demo/pages/departments/department-list/department-list';
 
 export const routes: Routes = [
   {
@@ -54,6 +56,15 @@ export const routes: Routes = [
     {
     path: 'category-list',
     component: CategoryListComponent,
+  },
+  {
+    path: 'project-list',
+    component: ProjectListComponent,
+  },
+
+   {
+    path: 'department-list',
+    component: DepartmentListComponent,
   },
   {
     path: 'dashboard',
