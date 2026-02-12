@@ -2,8 +2,9 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
-import { ExpenseLine, Category, Project } from '../add-note/add-note';
+import { ExpenseLine, Project } from '../add-note/add-note';
 import { ExpenseApiService } from '../../services/expense-api.service';
+import { CategoryService, Category, CategoryField } from '../../services/category.service';
 
 @Component({
   selector: 'app-details-popup',
@@ -15,63 +16,98 @@ import { ExpenseApiService } from '../../services/expense-api.service';
 export class DetailsPopup implements OnInit, OnChanges {
   @Input() note: ExpenseNote | null = null;
   @Input() show: boolean = false;
-  @Input() categories: Category[] = [];
   @Input() projects: Project[] = [];
   @Input() users: Record<string, string> = {};
   @Input() expenseApi!: ExpenseApiService;
   @Input() isManager: boolean = false;
+
+  // ✅ PLUS BESOIN DE @Input() categories - on les charge nous-mêmes !
+  categories: Category[] = [];
 
   @Output() close = new EventEmitter<void>();
   @Output() validate = new EventEmitter<ExpenseNote>();
   @Output() reject = new EventEmitter<ExpenseNote>();
   @Output() previewFile = new EventEmitter<string>();
 
-  allLines: ExpenseLine[] = []; // Store ALL lines for the selected note
-  filteredLines: ExpenseLine[] = []; // Store filtered lines
+  allLines: ExpenseLine[] = [];
+  filteredLines: ExpenseLine[] = [];
   loading: boolean = false;
+  loadingCategories: boolean = false;
   downloadingFile: string | null = null;
 
-  // Filtres pour les détails
+  // Filtres
   categoryFilter: string = 'ALL';
   searchTerm: string = '';
   minAmount: number | null = null;
   maxAmount: number | null = null;
-  hasJustificatif: string = 'ALL'; // ALL, YES, NO
+  hasJustificatif: string = 'ALL';
 
-  constructor() {}
+  // Map pour stocker les champs par catégorie (cache)
+  private fieldsCache: Map<number, CategoryField[]> = new Map();
+
+  constructor(
+    public categoryService: CategoryService,
+    private expenseApiService: ExpenseApiService // ✅ Renommé pour éviter conflit
+  ) {}
 
   ngOnInit(): void {
     this.resetFilters();
+    this.loadCategories(); // ✅ CRITIQUE - Charger les catégories !
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['show'] && this.show) {
+      // ✅ Recharger les catégories à chaque ouverture
+      this.loadCategories();
+    }
     if (changes['note'] && this.note && this.show) {
       this.loadNoteDetails();
     }
   }
 
   // ====================
-  // GESTION DES NOTES
+  // CHARGEMENT DES DONNÉES
   // ====================
+
+  // ✅ NOUVEAU - Charger les catégories comme dans AddNote
+  loadCategories(): void {
+    if (this.loadingCategories) return;
+    
+    this.loadingCategories = true;
+    console.log('📥 DetailsPopup - Chargement des catégories...');
+    
+    this.categoryService.getActiveCategoriesForEmployees().subscribe({
+      next: (data) => {
+        this.categories = data;
+        this.loadingCategories = false;
+        console.log('✅ DetailsPopup - Catégories chargées:', this.categories.length);
+        this.buildFieldsCache(); // ✅ Reconstruire le cache
+      },
+      error: (err) => {
+        this.loadingCategories = false;
+        console.error('❌ DetailsPopup - Erreur chargement catégories:', err);
+      }
+    });
+  }
+
   loadNoteDetails(): void {
     if (!this.note?.id) return;
     
     this.loading = true;
     this.resetFilters();
     
-    if (this.expenseApi) {
-      this.expenseApi.getExpenseNoteLines(this.note.id).subscribe({
-        next: (lines) => {
-          this.allLines = lines;
-          this.applyFilters(); // Apply initial filtering
-          this.loading = false;
-        },
-        error: (err) => {
-          console.error('Erreur chargement lignes:', err);
-          this.loading = false;
-        }
-      });
-    }
+    this.expenseApiService.getExpenseNoteLines(this.note.id).subscribe({
+      next: (lines) => {
+        this.allLines = lines;
+        this.applyFilters();
+        this.loading = false;
+        console.log('✅ DetailsPopup - Lignes chargées:', lines.length);
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement lignes:', err);
+        this.loading = false;
+      }
+    });
   }
 
   onClose(): void {
@@ -82,7 +118,94 @@ export class DetailsPopup implements OnInit, OnChanges {
   }
 
   // ====================
-  // FILTRES DÉTAILS
+  // GESTION DES CATÉGORIES ET CHAMPS
+  // ====================
+
+  private buildFieldsCache(): void {
+    this.fieldsCache.clear();
+    this.categories.forEach(category => {
+      if (category.id && category.fields) {
+        this.fieldsCache.set(category.id, [...category.fields].sort((a, b) => a.displayOrder - b.displayOrder));
+      }
+    });
+    console.log('📦 DetailsPopup - Cache reconstruit:', this.fieldsCache.size, 'catégories');
+  }
+
+  getCategoryFields(categoryId: number): CategoryField[] {
+    if (!categoryId) return [];
+    const fields = this.fieldsCache.get(categoryId);
+    if (!fields) {
+      console.warn(`⚠️ Aucun champ trouvé pour la catégorie ${categoryId}`);
+      return [];
+    }
+    return fields;
+  }
+
+  getCategoryName(categoryId: number): string {
+    const category = this.categories.find(c => c.id === categoryId);
+    return category?.name || `Catégorie #${categoryId}`;
+  }
+
+  getCategoryPlafond(categoryId: number): number {
+    const category = this.categories.find(c => c.id === categoryId);
+    return category?.plafond || 0;
+  }
+
+  isCategory(line: ExpenseLine, categoryName: string): boolean {
+    const category = this.categories.find(c => c.id === line.categoryId);
+    return category ? category.name.toLowerCase() === categoryName.toLowerCase() : false;
+  }
+
+  getFieldValue(line: ExpenseLine, fieldName: string): any {
+    return (line as any)[fieldName];
+  }
+
+  showCategoryDetails(line: ExpenseLine): boolean {
+    if (!line.categoryId) return false;
+    
+    const fields = this.getCategoryFields(line.categoryId);
+    if (fields.length === 0) return false;
+    
+    return fields.some(field => {
+      const value = this.getFieldValue(line, field.fieldName);
+      return value !== null && value !== undefined && value !== '';
+    });
+  }
+
+  formatFieldValue(field: CategoryField, line: ExpenseLine): string {
+    const value = this.getFieldValue(line, field.fieldName);
+    
+    if (value === null || value === undefined || value === '') {
+      return 'Non spécifié';
+    }
+    
+    switch (field.fieldType) {
+      case 'NUMBER':
+        return typeof value === 'number' ? value.toFixed(2) : value.toString();
+      case 'DATE':
+        return new Date(value).toLocaleDateString('fr-TN');
+      default:
+        return value.toString();
+    }
+  }
+
+  getPricePerNight(amount: number, nombreNuits: number | null | undefined): number {
+    if (!nombreNuits || nombreNuits === 0) return amount;
+    return amount / nombreNuits;
+  }
+
+  getPricePerPerson(amount: number, nombrePersonnes: number | null | undefined): number {
+    if (!nombrePersonnes || nombrePersonnes === 0) return amount;
+    return amount / nombrePersonnes;
+  }
+
+  getCostPerKm(amount: number, kilometrage: number | null | undefined): number {
+    if (!kilometrage || kilometrage === 0) return amount;
+    return amount / kilometrage;
+  }
+
+  // ====================
+  // FILTRES
   // ====================
   resetFilters(): void {
     this.categoryFilter = 'ALL';
@@ -95,23 +218,19 @@ export class DetailsPopup implements OnInit, OnChanges {
   applyFilters(): void {
     let filtered = [...this.allLines];
     
-    // Filtre par catégorie
     if (this.categoryFilter !== 'ALL') {
       const categoryId = parseInt(this.categoryFilter, 10);
       filtered = filtered.filter(line => line.categoryId === categoryId);
     }
     
-    // Filtre par recherche
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       filtered = filtered.filter(line => 
         line.description?.toLowerCase().includes(term) ||
-        this.getCategoryName(line.categoryId)?.toLowerCase().includes(term) ||
-        line.amount?.toString().includes(term)
+        this.getCategoryName(line.categoryId)?.toLowerCase().includes(term)
       );
     }
     
-    // Filtre par montant
     if (this.minAmount !== null && this.minAmount !== undefined) {
       filtered = filtered.filter(line => line.amount >= this.minAmount!);
     }
@@ -120,7 +239,6 @@ export class DetailsPopup implements OnInit, OnChanges {
       filtered = filtered.filter(line => line.amount <= this.maxAmount!);
     }
     
-    // Filtre par justificatif
     if (this.hasJustificatif !== 'ALL') {
       if (this.hasJustificatif === 'YES') {
         filtered = filtered.filter(line => line.justificatifPath && line.justificatifPath.trim() !== '');
@@ -141,49 +259,23 @@ export class DetailsPopup implements OnInit, OnChanges {
     this.applyFilters();
   }
 
-  // Get unique categories from selected lines for filter dropdown
   getUniqueCategories(): Category[] {
-    if (!this.categories || this.categories.length === 0) {
-      return [];
-    }
+    if (!this.categories || !this.allLines) return [];
     
-    if (!this.allLines || this.allLines.length === 0) {
-      return [];
-    }
-    
-    const categoryIds = new Set<number>();
-    const uniqueCategories: Category[] = [];
-    
-    this.allLines.forEach(line => {
-      if (line.categoryId && !categoryIds.has(line.categoryId)) {
-        categoryIds.add(line.categoryId);
-        const category = this.categories.find(c => c.id === line.categoryId);
-        if (category) {
-          uniqueCategories.push(category);
-        } else {
-          uniqueCategories.push({
-            id: line.categoryId,
-            name: `Catégorie ${line.categoryId}`,
-            plafond: 0,
-            description: ''
-          });
-        }
-      }
-    });
-    
-    return uniqueCategories.sort((a, b) => a.name.localeCompare(b.name));
+    const categoryIds = new Set(this.allLines.map(line => line.categoryId));
+    return this.categories
+      .filter(cat => cat.id && categoryIds.has(cat.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  // Get statistics for details
   getStats(): any {
     const total = this.filteredLines.length;
     const totalAmount = this.filteredLines.reduce((sum, line) => sum + (line.amount || 0), 0);
     const withJustificatif = this.filteredLines.filter(line => 
       line.justificatifPath && line.justificatifPath.trim() !== ''
     ).length;
-    const withoutJustificatif = total - withJustificatif;
     
-    return { total, totalAmount, withJustificatif, withoutJustificatif };
+    return { total, totalAmount, withJustificatif };
   }
 
   // ====================
@@ -192,11 +284,6 @@ export class DetailsPopup implements OnInit, OnChanges {
   getProjectName(projectId: number): string {
     const project = this.projects.find(p => p.id === projectId);
     return project?.name || `Projet #${projectId}`;
-  }
-  
-  getCategoryName(categoryId: number): string {
-    const category = this.categories.find(c => c.id === categoryId);
-    return category?.name || `Catégorie #${categoryId}`;
   }
 
   onPreviewFile(filename: string): void {
@@ -210,22 +297,19 @@ export class DetailsPopup implements OnInit, OnChanges {
     }
 
     const employeeId = this.note.employeeId;
-
     this.downloadingFile = filename;
 
-    this.expenseApi.downloadFile(employeeId, filename).subscribe({
+    this.expenseApiService.downloadFile(employeeId, filename).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = filename;
+        a.download = this.getFileName(filename);
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-
         this.downloadingFile = null;
-        alert(`✅ Fichier ${filename} téléchargé`);
       },
       error: () => {
         this.downloadingFile = null;
@@ -234,29 +318,34 @@ export class DetailsPopup implements OnInit, OnChanges {
     });
   }
 
-  
+  getFileName(filePath: string): string {
+    if (!filePath) return '';
+    const parts = filePath.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
 
   getFileIcon(filename: string): string {
     if (!filename) return 'bi bi-file-earmark';
-    
-    if (filename.endsWith('.pdf')) return 'bi bi-filetype-pdf text-danger';
-    if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'bi bi-filetype-jpg text-primary';
-    if (filename.endsWith('.png')) return 'bi bi-filetype-png text-success';
-    if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'bi bi-filetype-docx text-info';
-    
-    return 'bi bi-file-earmark';
+    const ext = filename.toLowerCase().split('.').pop();
+    switch (ext) {
+      case 'pdf': return 'bi bi-file-earmark-pdf text-danger';
+      case 'jpg': case 'jpeg': return 'bi bi-file-earmark-image text-primary';
+      case 'png': return 'bi bi-file-earmark-image text-success';
+      case 'doc': case 'docx': return 'bi bi-file-earmark-word text-info';
+      default: return 'bi bi-file-earmark';
+    }
   }
   
   getFileType(filename: string): string {
     if (!filename) return 'Fichier';
-    
-    if (filename.endsWith('.pdf')) return 'PDF';
-    if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'Image JPEG';
-    if (filename.endsWith('.png')) return 'Image PNG';
-    if (filename.endsWith('.doc')) return 'Document Word';
-    if (filename.endsWith('.docx')) return 'Document Word';
-    
-    return 'Fichier';
+    const ext = filename.toLowerCase().split('.').pop();
+    switch (ext) {
+      case 'pdf': return 'PDF';
+      case 'jpg': case 'jpeg': return 'JPEG';
+      case 'png': return 'PNG';
+      case 'doc': case 'docx': return 'Word';
+      default: return 'Fichier';
+    }
   }
 
   getStatusClass(status?: ExpenseStatus): string {
@@ -283,4 +372,29 @@ export class DetailsPopup implements OnInit, OnChanges {
     if (!this.note?.employeeId) return '';
     return this.users[this.note.employeeId] || `Employé ${this.note.employeeId}`;
   }
+  // ====================
+// COULEURS DYNAMIQUES POUR LES CATÉGORIES
+// ====================
+getCategoryColorClass(categoryId: number): string {
+  const category = this.categories.find(c => c.id === categoryId);
+  if (!category) return 'bg-secondary';
+  
+  const name = category.name.toLowerCase();
+  
+  if (name.includes('transport')) return 'bg-info';
+  if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
+  if (name.includes('restauration')) return 'bg-warning text-dark';
+  if (name.includes('carburant')) return 'bg-secondary';
+  if (name.includes('divers')) return 'bg-primary';
+  
+  return 'bg-secondary';
+}
+
+// ====================
+// VÉRIFIER SI UN CHAMP EXISTE DANS LA CATÉGORIE
+// ====================
+hasField(categoryId: number, fieldName: string): boolean {
+  const fields = this.getCategoryFields(categoryId);
+  return fields.some(field => field.fieldName === fieldName);
+}
 }

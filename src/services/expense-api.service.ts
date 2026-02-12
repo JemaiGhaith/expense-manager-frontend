@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Category, ExpenseLine, Project } from '../app/add-note/add-note';
-import { ExpenseNote } from '../app/model/expense-note.model';
+import {  ExpenseLine, Project } from '../app/add-note/add-note';
+import { Category, ExpenseNote } from '../app/model/expense-note.model';
 
 @Injectable({
   providedIn: 'root'

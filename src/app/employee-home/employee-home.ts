@@ -3,15 +3,16 @@ import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { ExpenseNote, ExpenseStatus, ExpenseLine, Category } from '../model/expense-note.model';
+import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model'; // ⚠️ Enlever Category d'ici !
 import { AuthService } from '../../services/auth.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from 'chart.js';
 import { RouterModule } from '@angular/router';
 import { map, catchError, of, forkJoin, switchMap } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
-import { DetailsPopup } from '../details-popup/details-popup'; // Import DetailsPopup
-import { Project } from '../add-note/add-note'; // Import Project for the popup
+import { DetailsPopup } from '../details-popup/details-popup';
+import { Project } from '../add-note/add-note';
+import { CategoryService, Category } from '../../services/category.service'; // ✅ SEULE SOURCE DE VÉRITÉ !
 
 Chart.register(...registerables);
 
@@ -24,7 +25,7 @@ Chart.register(...registerables);
     ReactiveFormsModule, 
     FormsModule, 
     BaseChartDirective,
-    DetailsPopup // Add DetailsPopup to imports
+    DetailsPopup
   ],
   templateUrl: './employee-home.html',
   styleUrls: ['./employee-home.scss'],
@@ -34,13 +35,16 @@ export class EmployeeHome implements OnInit {
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
+  private categoryService = inject(CategoryService); // ✅ AJOUTÉ
 
   employeeId!: string;
   employeeName: string = '';
   expenseNotes: ExpenseNote[] = [];
   expenseLines: ExpenseLine[] = [];
+  
+  // ✅ Utilise Category DU SERVICE (avec fields)
   categories: Category[] = [];
-  projects: Project[] = []; // Add projects array for the popup
+  projects: Project[] = [];
   
   ExpenseStatus = ExpenseStatus;
   ui = { showLogoutConfirm: false };
@@ -76,9 +80,7 @@ export class EmployeeHome implements OnInit {
       legend: {
         position: 'right',
         labels: {
-          font: {
-            size: 11
-          },
+          font: { size: 11 },
           padding: 15
         }
       },
@@ -123,14 +125,10 @@ export class EmployeeHome implements OnInit {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: {
-        display: false
-      },
+      legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (context: any) => {
-            return `Montant: ${context.raw.toLocaleString('fr-FR')} €`;
-          }
+          label: (context: any) => `Montant: ${context.raw.toLocaleString('fr-FR')} €`
         }
       }
     },
@@ -138,9 +136,7 @@ export class EmployeeHome implements OnInit {
       y: {
         beginAtZero: true,
         ticks: {
-          callback: (value: any) => {
-            return value.toLocaleString('fr-FR') + ' €';
-          }
+          callback: (value: any) => value.toLocaleString('fr-FR') + ' TND'
         }
       }
     }
@@ -166,7 +162,7 @@ export class EmployeeHome implements OnInit {
     '#6A4C93', '#FF595E', '#FF9AA2', '#A8E6CF'
   ];
 
-  constructor(public expenseService: ExpenseApiService) {} // Changed to public
+  constructor(public expenseService: ExpenseApiService) {}
 
   ngOnInit(): void {
     this.initializeUserData();
@@ -178,21 +174,23 @@ export class EmployeeHome implements OnInit {
     this.employeeName = this.authService.getFullName() || 'Utilisateur';
   }
 
+  // ✅ NOUVELLE VERSION - Comme AddNote
   loadAllData(): void {
     this.loading = true;
     
-    // First load categories and projects
-    this.expenseService.getCategories().pipe(
+    // 1. Charger les catégories avec CategoryService
+    this.categoryService.getActiveCategoriesForEmployees().pipe(
       switchMap(categories => {
         this.categories = categories;
+        console.log('✅ EmployeeHome - Catégories chargées:', this.categories.length);
         
-        // Load projects too
+        // 2. Charger les projets
         return this.expenseService.getProjects();
       }),
       switchMap(projects => {
         this.projects = projects;
         
-        // Then load notes
+        // 3. Charger les notes
         return this.expenseService.getNotesByEmployee(this.employeeId);
       }),
       switchMap(notes => {
@@ -218,15 +216,59 @@ export class EmployeeHome implements OnInit {
         });
         
         this.loading = false;
-        
-        // Use notification service to generate notifications
         this.generateNotifications();
-        
         this.analyzeExpensesByCategory();
         this.cdr.detectChanges();
       },
       error: (err) => {
-        console.error('Error loading all data:', err);
+        console.error('❌ EmployeeHome - Erreur chargement données:', err);
+        this.loadAllDataFallback();
+      }
+    });
+  }
+
+  // ✅ Fallback si la nouvelle méthode échoue
+  private loadAllDataFallback(): void {
+    console.log('⚠️ EmployeeHome - Utilisation du fallback...');
+    
+    this.expenseService.getCategories().pipe(
+      switchMap(categories => {
+        // ⚠️ Convertir les anciennes catégories vers le nouveau format si nécessaire
+        this.categories = categories.map(c => ({
+          ...c,
+          active: true,
+          fields: [] // Pas de champs dynamiques en fallback
+        }));
+        return this.expenseService.getProjects();
+      }),
+      switchMap(projects => {
+        this.projects = projects;
+        return this.expenseService.getNotesByEmployee(this.employeeId);
+      }),
+      switchMap(notes => {
+        this.expenseNotes = notes;
+        
+        const lineObservables = notes.map(note =>
+          this.expenseService.getExpenseLines(note.id!).pipe(
+            catchError(() => of([]))
+          )
+        );
+
+        return forkJoin(lineObservables);
+      })
+    ).subscribe({
+      next: (linesArrays) => {
+        this.expenseLines = linesArrays.flat();
+        this.expenseNotes.forEach((note, index) => {
+          (note as any).expenseLines = linesArrays[index];
+        });
+        this.loading = false;
+        this.generateNotifications();
+        this.analyzeExpensesByCategory();
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('❌ EmployeeHome - Fallback échoué:', err);
         this.error = true;
         this.loading = false;
         this.cdr.detectChanges();
@@ -242,10 +284,9 @@ export class EmployeeHome implements OnInit {
       return;
     }
 
-    // Ensure the note has all required properties
     const noteForPopup: ExpenseNote = {
       ...note,
-      type: (note as any).type || 'expense', // Add type property if missing
+      type: (note as any).type || 'expense',
       noteDescription: note.noteDescription || '',
       managerComment: note.managerComment || '',
       employeeId: note.employeeId || this.employeeId,
@@ -273,7 +314,6 @@ export class EmployeeHome implements OnInit {
     }
 
     const employeeId = this.selectedNoteForPopup.employeeId;
-
     this.downloadingFile = filename;
 
     this.expenseService.downloadFile(employeeId, filename).subscribe({
@@ -301,60 +341,52 @@ export class EmployeeHome implements OnInit {
     });
   }
 
-  // ===== NOTIFICATIONS USING SERVICE =====
+  // ===== NOTIFICATIONS =====
   private generateNotifications(): void {
-    // Call the service to generate notifications based on expense notes
     this.notifications = this.notificationService.generateExpenseNotifications(
       this.expenseNotes,
       this.employeeId
     );
-    
-    // Get the unread count from the service
     this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
   }
 
-  // Mark a single notification as read
   markNotificationAsRead(index: number): void {
     if (index >= 0 && index < this.notifications.length) {
       const notification = this.notifications[index];
       this.notificationService.markAsRead(notification.id);
-      
-      // Update local notifications from service
       this.updateLocalNotifications();
     }
   }
 
-  // Mark all notifications as read
   markAllNotificationsAsRead(): void {
     this.notificationService.markAllAsRead(this.employeeId);
     this.updateLocalNotifications();
   }
 
-  // Clear all notifications
   clearAllNotifications(): void {
     this.notificationService.clearForEmployee(this.employeeId);
     this.updateLocalNotifications();
   }
 
-  // Helper method to update local notifications from service
   private updateLocalNotifications(): void {
     this.notifications = this.notificationService.getNotificationsByEmployee(this.employeeId);
     this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.employeeId);
     this.cdr.detectChanges();
   }
 
-  // ===== Rest of the methods remain the same =====
-  
+  // ===== ANALYSE DES DÉPENSES =====
   analyzeExpensesByCategory(): void {
     this.expenseCategoryData = {};
     
     this.categories.forEach(category => {
-      this.expenseCategoryData[category.id!.toString()] = {
-        name: category.name,
-        count: 0,
-        totalAmount: 0,
-        average: 0
-      };
+      if (category.id) {
+        this.expenseCategoryData[category.id.toString()] = {
+          name: category.name,
+          count: 0,
+          totalAmount: 0,
+          average: 0
+        };
+      }
     });
     
     this.expenseCategoryData['0'] = {
@@ -473,6 +505,7 @@ export class EmployeeHome implements OnInit {
     ];
   }
 
+  // ===== MÉTHODES UTILITAIRES =====
   getCategoryName(categoryId?: number): string {
     if (!categoryId) return 'Non catégorisé';
     const category = this.categories.find(c => c.id === categoryId);
@@ -532,7 +565,6 @@ export class EmployeeHome implements OnInit {
   getTrendDirection(): 'up' | 'down' | 'same' {
     const currentMonthCount = this.getThisMonthSubmissions();
     const previousMonthCount = Math.max(0, currentMonthCount - 2);
-    
     if (currentMonthCount > previousMonthCount) return 'up';
     if (currentMonthCount < previousMonthCount) return 'down';
     return 'same';
@@ -541,7 +573,6 @@ export class EmployeeHome implements OnInit {
   getTrendPercentage(): number {
     const currentMonthCount = this.getThisMonthSubmissions();
     const previousMonthCount = Math.max(1, currentMonthCount - 2);
-    
     const difference = currentMonthCount - previousMonthCount;
     return Math.round((difference / previousMonthCount) * 100);
   }
@@ -566,7 +597,6 @@ export class EmployeeHome implements OnInit {
     const rejected = this.getRejectedCount();
     const reimbursed = this.getReimbursedCount();
     const total = pending + validated + rejected + reimbursed;
-    
     return { pending, validated, rejected, reimbursed, total };
   }
 
@@ -666,6 +696,19 @@ export class EmployeeHome implements OnInit {
       case ExpenseStatus.REFUSEE: return '#dc3545';
       case ExpenseStatus.REMBOURSEE: return '#0dcaf0';
       default: return '#6c757d';
+    }
+  }
+
+  // ✅ CORRIGÉ - Accepte undefined
+  getStatusText(status: ExpenseStatus | undefined): string {
+    if (!status) return 'Inconnu';
+    
+    switch (status) {
+      case ExpenseStatus.EN_ATTENTE: return 'En attente';
+      case ExpenseStatus.VALIDEE: return 'Validée';
+      case ExpenseStatus.REFUSEE: return 'Refusée';
+      case ExpenseStatus.REMBOURSEE: return 'Remboursée';
+      default: return 'Inconnu';
     }
   }
 

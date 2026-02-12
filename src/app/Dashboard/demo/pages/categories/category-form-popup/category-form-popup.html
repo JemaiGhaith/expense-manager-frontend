@@ -1,0 +1,279 @@
+<div class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      
+      <!-- Header -->
+      <div class="modal-header border-bottom">
+        <div>
+          <h5 class="modal-title fw-semibold" style="color: #de511a;">
+            <i class="feather" [ngClass]="editMode ? 'icon-edit-2' : 'icon-plus-circle'"></i>
+            {{ editMode ? 'Modifier' : 'Ajouter' }} une catégorie
+          </h5>
+          <p class="text-muted small mb-0">
+            {{ editMode ? 'Modifier les informations de la catégorie' : 'Créer une nouvelle catégorie de frais' }}
+          </p>
+        </div>
+        <button type="button" class="btn-close" (click)="onCancel()"></button>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body p-4">
+        
+        <!-- Error Alert -->
+        <div *ngIf="error" class="alert alert-danger alert-dismissible fade show mb-4">
+          <i class="feather icon-alert-triangle me-2"></i>
+          {{ error }}
+          <button type="button" class="btn-close" (click)="error = ''"></button>
+        </div>
+
+        <!-- Formulaire -->
+        <form (ngSubmit)="onSubmit()" #categoryForm="ngForm">
+          
+          <!-- Informations générales -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-info me-2" style="color: #de511a;"></i>
+                Informations générales
+              </h6>
+              
+              <div class="row g-3">
+                <!-- Nom -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Nom de la catégorie <span class="text-danger">*</span>
+                  </label>
+                  <input type="text" 
+                         class="form-control" 
+                         [class.is-invalid]="fieldErrors['name']"
+                         [(ngModel)]="formData.name" 
+                         name="name"
+                         (ngModelChange)="onCategoryNameChange()"
+                         placeholder="Ex: Transport, Hébergement..."
+                         required>
+                  <div *ngIf="fieldErrors['name']" class="invalid-feedback">
+                    {{ fieldErrors['name'] }}
+                  </div>
+                </div>
+                
+                <!-- Plafond -->
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">
+                    Plafond de remboursement
+                  </label>
+                  <div class="input-group">
+                    <span class="input-group-text">TND</span>
+                    <input type="number" 
+                           class="form-control" 
+                           [class.is-invalid]="fieldErrors['plafond']"
+                           [(ngModel)]="formData.plafond" 
+                           name="plafond"
+                           step="0.01" 
+                           min="0"
+                           placeholder="0.00">
+                  </div>
+                  <div *ngIf="fieldErrors['plafond']" class="invalid-feedback d-block">
+                    {{ fieldErrors['plafond'] }}
+                  </div>
+                  <small class="text-muted">Laissez vide pour aucun plafond</small>
+                </div>
+                
+                <!-- Description -->
+                <div class="col-12">
+                  <label class="form-label fw-semibold">Description</label>
+                  <textarea class="form-control" 
+                            [(ngModel)]="formData.description" 
+                            name="description"
+                            rows="2"
+                            placeholder="Description optionnelle de la catégorie..."></textarea>
+                </div>
+                
+                <!-- Statut actif -->
+                <div class="col-12">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" 
+                           type="checkbox" 
+                           id="activeStatus"
+                           [(ngModel)]="formData.active" 
+                           name="active">
+                    <label class="form-check-label" for="activeStatus">
+                      Catégorie active
+                    </label>
+                  </div>
+                  <small class="text-muted">
+                    Les catégories inactives ne sont pas visibles par les employés
+                  </small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gestion des champs -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-semibold mb-0">
+                  <i class="feather icon-list me-2" style="color: #de511a;"></i>
+                  Champs spécifiques
+                </h6>
+                <button type="button" class="btn btn-sm btn-primary" (click)="addField()">
+                  <i class="feather icon-plus-circle me-1"></i>
+                  Ajouter un champ
+                </button>
+              </div>
+              
+              <p class="small text-muted mb-3">
+                Définissez les champs supplémentaires qui seront affichés pour cette catégorie.
+                Les noms des champs doivent correspondre aux colonnes de la base de données.
+              </p>
+
+              <!-- Liste des champs -->
+              <div *ngIf="fields.length === 0" class="text-center py-4 bg-white rounded-3">
+                <i class="feather icon-inbox display-4 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucun champ défini</p>
+                <small class="text-muted">Cliquez sur "Ajouter un champ" pour commencer</small>
+              </div>
+
+              <div *ngFor="let field of fields; let i = index" class="field-item bg-white rounded-3 p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                  <div class="d-flex align-items-center">
+                    <span class="badge bg-primary me-2">{{ i + 1 }}</span>
+                    <span class="fw-semibold">Champ #{{ i + 1 }}</span>
+                  </div>
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" 
+                            (click)="moveFieldUp(i)" [disabled]="i === 0">
+                      <i class="feather icon-arrow-up"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" 
+                            (click)="moveFieldDown(i)" [disabled]="i === fields.length - 1">
+                      <i class="feather icon-arrow-down"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" 
+                            (click)="removeField(i)">
+                      <i class="feather icon-trash-2"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="row g-3">
+                  <!-- Nom du champ avec suggestions -->
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">
+                      Nom du champ <span class="text-danger">*</span>
+                    </label>
+                    
+                    <!-- Sélecteur de champs prédéfinis -->
+                    <div *ngIf="predefinedFields.length > 0" class="mb-2">
+                      <select class="form-select form-select-sm" 
+                              (change)="onPredefinedFieldSelect(field, $event)">
+                        <option value="">-- Sélectionner un champ prédéfini --</option>
+                        <option *ngFor="let pf of predefinedFields" [value]="pf.value">
+                          {{ pf.label }}
+                        </option>
+                      </select>
+                      <small class="text-muted">Ou saisissez manuellement</small>
+                    </div>
+
+                    <input type="text" 
+                           class="form-control mt-2"
+                           [class.is-invalid]="fieldErrors['field_' + i + '_name']"
+                           [(ngModel)]="field.fieldName" 
+                           [name]="'field_' + i + '_name'"
+                           placeholder="Ex: depart, destination..."
+                           required>
+                    <div *ngIf="fieldErrors['field_' + i + '_name']" class="invalid-feedback">
+                      {{ fieldErrors['field_' + i + '_name'] }}
+                    </div>
+                    <small class="text-muted">Nom technique de la colonne</small>
+                  </div>
+
+                  <!-- Type de champ -->
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">
+                      Type de champ <span class="text-danger">*</span>
+                    </label>
+                    <select class="form-select"
+                            [(ngModel)]="field.fieldType" 
+                            [name]="'field_' + i + '_type'"
+                            (ngModelChange)="onFieldTypeChange(field)">
+                      <option *ngFor="let type of fieldTypes" [value]="type.value">
+                        {{ type.label }}
+                      </option>
+                    </select>
+                  </div>
+
+                  <!-- Options pour SELECT -->
+                  <div class="col-md-5" *ngIf="isSelectField(field.fieldType)">
+                    <label class="form-label small fw-semibold">
+                      Options <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" 
+                           class="form-control"
+                           [class.is-invalid]="fieldErrors['field_' + i + '_options']"
+                           [value]="parseFieldOptions(field.fieldOptions)"
+                           (input)="updateFieldOptions(field, $any($event.target).value)"
+                           placeholder="Option1, Option2, Option3...">
+                    <div *ngIf="fieldErrors['field_' + i + '_options']" class="invalid-feedback">
+                      {{ fieldErrors['field_' + i + '_options'] }}
+                    </div>
+                    <small class="text-muted">Séparez les options par des virgules</small>
+                  </div>
+
+                  <!-- Ordre d'affichage -->
+                  <div class="col-md-2">
+                    <label class="form-label small fw-semibold">
+                      Ordre
+                    </label>
+                    <input type="number" 
+                           class="form-control"
+                           [(ngModel)]="field.displayOrder" 
+                           [name]="'field_' + i + '_order'"
+                           min="1"
+                           readonly>
+                  </div>
+
+                  <!-- Champ requis -->
+                  <div class="col-md-2">
+                    <label class="form-label small fw-semibold">&nbsp;</label>
+                    <div class="form-check">
+                      <input class="form-check-input" 
+                             type="checkbox" 
+                             [id]="'required_' + i"
+                             [(ngModel)]="field.required" 
+                             [name]="'field_' + i + '_required'">
+                      <label class="form-check-label" [for]="'required_' + i">
+                        Requis
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boutons d'action -->
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" (click)="onCancel()">
+              <i class="feather icon-x me-2"></i>Annuler
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="submitting">
+              <span *ngIf="submitting">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Enregistrement...
+              </span>
+              <span *ngIf="!submitting">
+                <i class="feather icon-save me-2"></i>
+                {{ editMode ? 'Mettre à jour' : 'Créer' }}
+              </span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Backdrop -->
+<div class="modal-backdrop fade show"></div>

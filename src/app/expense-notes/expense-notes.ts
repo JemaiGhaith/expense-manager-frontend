@@ -4,7 +4,7 @@ import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
+import { Category, ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
 import { CardComponent } from '../Dashboard/theme/shared/components/card/card.component';
@@ -13,9 +13,10 @@ import { NavLeftComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-le
 import { NavRightComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-right/nav-right.component';
 import { SharedModule } from '../Dashboard/theme/shared/shared.module';
 import { UiStateService } from '../../services/ui-state.service';
-import { ExpenseLine, Category, Project } from '../add-note/add-note';
+import { ExpenseLine, Project } from '../add-note/add-note';
 import { UserApiService } from '../../services/user-api.service';
 import { DetailsPopup } from '../details-popup/details-popup';
+import { CategoryService } from '../../services/category.service'; // ✅ AJOUTER
 
 @Component({
   selector: 'app-expense-notes',
@@ -42,13 +43,16 @@ export class ExpenseNotes implements OnInit {
   public expenseApi = inject(ExpenseApiService);
   public ui = inject(UiStateService);
   
+  // ✅ AJOUTER CategoryService
+  public categoryService = inject(CategoryService);
+  
   expenseNotes: ExpenseNote[] = [];
-  allNotes: ExpenseNote[] = []; // Store ALL notes for filtering
-  filteredNotes: ExpenseNote[] = []; // Store filtered notes
+  allNotes: ExpenseNote[] = [];
+  filteredNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
   categories: Category[] = [];
   projects: Project[] = [];
-  users: Record<string, string> = {}; // key = employeeId, value = "Name"
+  users: Record<string, string> = {};
 
   loading = true;
   error = false;
@@ -81,18 +85,50 @@ export class ExpenseNotes implements OnInit {
   ) {}
   
   async ngOnInit(): Promise<void> {
-    // Chargez d'abord les catégories et projets
+    // ✅ CHARGER LES CATÉGORIES AVEC CategoryService (comme dans AddNote)
     await this.loadCategories();
     await this.loadProjects();
-    
-    // Ensuite chargez les notes
     this.loadNotes();
   }
 
+  // ✅ NOUVELLE VERSION - Utilise CategoryService (comme dans AddNote)
+ // ✅ NOUVELLE VERSION - Sans utiliser 'fields'
+loadCategories(): Promise<void> {
+  return new Promise((resolve) => {
+    console.log('📥 ExpenseNotes - Chargement des catégories...');
+    this.categoryService.getActiveCategoriesForEmployees().subscribe({
+      next: (data) => {
+        this.categories = data;
+        console.log('✅ ExpenseNotes - Catégories chargées:', this.categories.length);
+        
+        // 🔥 DEBUG - Sans utiliser 'fields' (qui n'existe pas dans l'ancien modèle)
+        this.categories.forEach(cat => {
+          console.log(`📌 ${cat.name} (${cat.id})`);
+        });
+        
+        resolve();
+      },
+      error: (err) => {
+        console.error('❌ ExpenseNotes - Erreur chargement catégories:', err);
+        // Fallback: utiliser l'ancienne méthode
+        this.expenseApi.getCategories().subscribe({
+          next: (data) => {
+            this.categories = data;
+            console.log('⚠️ ExpenseNotes - Catégories chargées (fallback):', this.categories.length);
+            resolve();
+          },
+          error: (err2) => {
+            console.error('❌ ExpenseNotes - Erreur chargement catégories (fallback):', err2);
+            resolve();
+          }
+        });
+      }
+    });
+  });
+}
+
   getEmployeeName(id: string): void {
     if (!id) return;
-
-    // Already fetched
     if (this.users[id]) return;
 
     this.userService.getUserById(id).subscribe({
@@ -117,18 +153,16 @@ export class ExpenseNotes implements OnInit {
     this.loading = true;
     this.expenseApi.getAllExpenseNotes().subscribe({
       next: (data) => {
-        // Tri par date de création descendante (la plus récente en premier)
         this.allNotes = data.sort((a, b) => 
           new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime()
         );
-        this.expenseNotes = [...this.allNotes]; // Pour compatibilité
+        this.expenseNotes = [...this.allNotes];
 
-        // For each note, fetch the employee name
         this.allNotes.forEach(note => {
           this.getEmployeeName(note.employeeId);
         });
         
-        this.applyFilters(); // Applique les filtres initiaux
+        this.applyFilters();
         this.loading = false;
       },
       error: (err) => {
@@ -136,22 +170,6 @@ export class ExpenseNotes implements OnInit {
         this.error = true;
         this.loading = false;
       }
-    });
-  }
-
-  loadCategories(): Promise<void> {
-    return new Promise((resolve) => {
-      this.expenseApi.getCategories().subscribe({
-        next: (data) => {
-          this.categories = data;
-          console.log('Categories loaded for admin:', data.length);
-          resolve();
-        },
-        error: (err) => {
-          console.error('Erreur chargement catégories admin:', err);
-          resolve();
-        }
-      });
     });
   }
   
@@ -177,12 +195,10 @@ export class ExpenseNotes implements OnInit {
   get filteredNotesGetter(): ExpenseNote[] {
     let filtered = [...this.allNotes];
     
-    // Filtre par statut
     if (this.statusFilter !== 'ALL') {
       filtered = filtered.filter(note => note.status === this.statusFilter);
     }
     
-    // Filtre par recherche
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       filtered = filtered.filter(note => 
@@ -194,7 +210,6 @@ export class ExpenseNotes implements OnInit {
       );
     }
     
-    // Filtre par date
     if (this.startDate) {
       const start = new Date(this.startDate);
       filtered = filtered.filter(note => {
@@ -243,6 +258,22 @@ export class ExpenseNotes implements OnInit {
   getCategoryName(categoryId: number): string {
     const category = this.categories.find(c => c.id === categoryId);
     return category?.name || `Catégorie #${categoryId}`;
+  }
+
+  // ✅ NOUVEAU - Récupérer la couleur de la catégorie (comme dans DetailsPopup)
+  getCategoryColorClass(categoryId: number): string {
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category) return 'bg-secondary';
+    
+    const name = category.name.toLowerCase();
+    
+    if (name.includes('transport')) return 'bg-info';
+    if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
+    if (name.includes('restauration')) return 'bg-warning text-dark';
+    if (name.includes('carburant')) return 'bg-secondary';
+    if (name.includes('divers')) return 'bg-primary';
+    
+    return 'bg-secondary';
   }
 
   // ====================
@@ -335,18 +366,14 @@ export class ExpenseNotes implements OnInit {
     
     this.expenseApi.validateExpenseNote(this.selectedNote.id!).subscribe({
       next: (updatedNote) => {
-        // Mettre à jour la note dans la liste
         const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
           this.allNotes[index] = updatedNote;
           this.expenseNotes[index] = updatedNote;
         }
-        
-        // Mettre à jour la note sélectionnée
         this.selectedNote = updatedNote;
-        
         this.showSuccess('Note validée avec succès !');
-        this.applyFilters(); // Re-apply filters after update
+        this.applyFilters();
       },
       error: (err) => {
         console.error('Erreur validation:', err);
@@ -371,19 +398,15 @@ export class ExpenseNotes implements OnInit {
     
     this.expenseApi.refuseExpenseNote(this.selectedNote.id!, this.rejectComment).subscribe({
       next: (updatedNote) => {
-        // Mettre à jour la note dans la liste
         const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
           this.allNotes[index] = updatedNote;
           this.expenseNotes[index] = updatedNote;
         }
-        
-        // Mettre à jour la note sélectionnée
         this.selectedNote = updatedNote;
-        
         this.showSuccess('Note refusée avec succès');
         this.closeRejectModal();
-        this.applyFilters(); // Re-apply filters after update
+        this.applyFilters();
       },
       error: (err) => {
         console.error('Erreur refus:', err);
@@ -402,7 +425,6 @@ export class ExpenseNotes implements OnInit {
     }
 
     const employeeId = this.selectedNote.employeeId;
-
     this.downloadingFile = filename;
 
     this.expenseApi.downloadFile(employeeId, filename).subscribe({
@@ -415,7 +437,6 @@ export class ExpenseNotes implements OnInit {
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-
         this.downloadingFile = null;
         this.showSuccess(`Fichier ${filename} téléchargé`);
       },
@@ -432,7 +453,6 @@ export class ExpenseNotes implements OnInit {
       return;
     }
     
-    // Pour les PDF et images, on peut ouvrir dans un nouvel onglet
     if (filename.endsWith('.pdf') || 
         filename.endsWith('.jpg') || 
         filename.endsWith('.jpeg') || 
@@ -442,7 +462,6 @@ export class ExpenseNotes implements OnInit {
       const fileUrl = `http://localhost:8082/api/expenses/files/${employeeId}/${filename}`;
       window.open(fileUrl, '_blank');      
     } else {
-      // Pour les autres types, on télécharge
       this.downloadJustificatif(filename);
     }
   }
@@ -553,10 +572,7 @@ export class ExpenseNotes implements OnInit {
     return typeof page === 'number';
   }
 
-  // Check if current user is manager
   get isManager(): boolean {
-    // You can implement your own logic here based on user roles
-    // For now, return true for demonstration
     return true;
   }
 }

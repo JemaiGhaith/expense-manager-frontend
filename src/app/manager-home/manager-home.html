@@ -7,7 +7,6 @@
       
       <!-- Left: Logo -->
       <div class="d-flex align-items-center">
-        <!-- Logo (mobile & desktop) -->
         <a routerLink="/" class="text-decoration-none">
           <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
             Coral-io
@@ -17,7 +16,6 @@
 
       <!-- Right: User Menu -->
       <div class="d-flex align-items-center">
-        <!-- User Info -->
         <div class="dropdown me-3">
           <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
                   data-bs-toggle="dropdown" aria-expanded="false">
@@ -34,8 +32,6 @@
             <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
           </ul>
         </div>
-
-        <!-- Logout Button (mobile) -->
         <button class="btn btn-outline-light btn-sm d-lg-none" (click)="logout()">
           <i class="feather icon-log-out"></i>
         </button>
@@ -43,7 +39,6 @@
     </div>
   </div>
 </header>
-
 
 <div class="manager-layout container-fluid p-0" style="margin-top: 0 !important;">
 
@@ -53,7 +48,6 @@
       <div class="navbar-content p-4">
         <!-- Navigation -->
         <ul class="nav flex-column mb-5">
-          <!-- Group: Dashboard -->
           <li class="nav-item mb-2">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
             <div class="nav-group ps-3">
@@ -67,8 +61,6 @@
               </a>
             </div>
           </li>
-
-          <!-- Group: Documentation -->
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
             <div class="nav-group ps-3">
@@ -82,8 +74,6 @@
               </a>
             </div>
           </li>
-
-          <!-- Direct Link: Support -->
           <li class="nav-item mb-5">
             <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
               <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
@@ -92,8 +82,6 @@
             </a>
           </li>
         </ul>
-
-        <!-- Support Card -->
         <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
           <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
           <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
@@ -102,8 +90,6 @@
             Contacter le support
           </a>
         </div>
-
-        <!-- Version - Removed version display since property doesn't exist -->
         <div class="version text-center">
           <span class="badge bg-light text-muted fw-normal px-3 py-2">
             Gestion des notes de frais
@@ -121,7 +107,7 @@
         <h1 class="display-6 fw-semibold mb-2" style="color: #de511a;">Notes de frais à traiter</h1>
         <p class="lead text-muted mb-4">Cliquez sur une note pour consulter les détails et prendre une décision</p>
         
-        <!-- Stats Summary - Using computed properties -->
+        <!-- Stats Summary -->
         <div class="row mb-4 stats-summary">
           <div class="col-md-3">
             <div class="card border-0 shadow-sm h-100">
@@ -194,7 +180,6 @@
         </div>
       </div>
 
-
 <!-- ===== SECTION : RÉPARTITION DES STATUTS ===== -->
 <div class="row mb-4">
   <div class="col-12">
@@ -208,7 +193,6 @@
       </div>
       <div class="card-body">
         <div class="row">
-          <!-- Doughnut Chart (réduit) -->
           <div class="col-lg-5 mb-4 mb-lg-0">
             <div class="chart-container" style="position: relative; height: 250px;">
               <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Distribution des statuts</h6>
@@ -220,7 +204,6 @@
             </div>
           </div>
           
-          <!-- Tableau des statistiques détaillées (agrandi) -->
           <div class="col-lg-7">
             <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Détails par statut</h6>
             <div class="table-responsive">
@@ -298,7 +281,6 @@
               </table>
             </div>
             
-            <!-- Indicateurs de performance (plus compacts) -->
             <div class="mt-3">
               <h6 class="mb-2 fw-semibold" style="font-size: 0.9rem;">Indicateurs</h6>
               <div class="row g-2">
@@ -343,9 +325,7 @@
         <p class="text-muted small mb-0 mt-1">Analyse des dépenses par catégorie</p>
       </div>
       <div class="card-body">
-        <!-- Affichage conditionnel si des données existent -->
         <div *ngIf="!loading && hasExpenseData()" class="row">
-          <!-- Pie Chart (réduit) -->
           <div class="col-lg-5 mb-4 mb-lg-0">
             <div class="chart-container" style="position: relative; height: 250px;">
               <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Nombre par catégorie</h6>
@@ -357,7 +337,6 @@
             </div>
           </div>
           
-          <!-- Bar Chart (réduit) -->
           <div class="col-lg-7">
             <div class="chart-container" style="position: relative; height: 250px;">
               <h6 class="text-center mb-3 fw-semibold" style="font-size: 0.9rem;">Montant par catégorie (TND)</h6>
@@ -369,7 +348,6 @@
             </div>
           </div>
           
-          <!-- Tableau récapitulatif (plus compact) -->
           <div class="col-12 mt-3">
             <div class="table-responsive">
               <table class="table table-hover table-sm">
@@ -394,12 +372,8 @@
                     </td>
                     <td class="text-end">{{ category.count }}</td>
                     <td class="text-end fw-bold">{{ category.totalAmount | currency:'TND':'symbol':'1.0-0' }}</td>
-                    <td class="text-end">
-                      {{ category.average | currency:'TND':'symbol':'1.0-0' }}
-                    </td>
-                    <td class="text-end">
-                      {{ getCategoryPercentage(category.id) }}
-                    </td>
+                    <td class="text-end">{{ category.average | currency:'TND':'symbol':'1.0-0' }}</td>
+                    <td class="text-end">{{ getCategoryPercentage(category.id) }}</td>
                   </tr>
                 </tbody>
                 <tfoot class="table-light">
@@ -408,7 +382,7 @@
                     <td class="text-end fw-bold">{{ getTotalExpensesCount() }}</td>
                     <td class="text-end fw-bold">{{ getTotalExpensesAmount() | currency:'TND':'symbol':'1.0-0' }}</td>
                     <td class="text-end fw-bold">
-                      {{ (getTotalExpensesAmount() / getTotalExpensesCount()) | currency:'TND':'symbol':'1.0-0' }}
+                      {{ (getTotalExpensesAmount() / (getTotalExpensesCount() || 1)) | currency:'TND':'symbol':'1.0-0' }}
                     </td>
                     <td class="text-end fw-bold">100%</td>
                   </tr>
@@ -417,7 +391,6 @@
             </div>
           </div>
         </div>
-        <!-- Message si pas de données -->
         <div *ngIf="!loading && !hasExpenseData()" class="text-center py-4">
           <i class="feather icon-bar-chart-2 display-1 text-muted opacity-25 mb-3"></i>
           <h6 class="fw-semibold mb-2">Aucune donnée de dépense disponible</h6>
@@ -431,7 +404,6 @@
       <!-- Content -->
       <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
-          <!-- LOADING -->
           <div *ngIf="loading" class="text-center py-5">
             <div class="spinner-grow text-primary" style="width: 3rem; height: 3rem;" role="status">
               <span class="visually-hidden">Chargement...</span>
@@ -439,14 +411,12 @@
             <p class="text-muted mt-3">Chargement des notes de frais...</p>
           </div>
 
-          <!-- ERROR -->
           <div *ngIf="error" class="alert alert-danger alert-dismissible fade show d-flex align-items-center" role="alert">
             <i class="feather icon-alert-triangle me-2"></i>
             <div>Erreur lors du chargement des notes de frais. Veuillez réessayer.</div>
             <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
           </div>
           
-          <!-- Titre avec compteur -->
           <div class="col-12 mb-3">
             <div class="d-flex justify-content-between align-items-center">
               <h6 class="mb-0 fw-semibold">
@@ -460,7 +430,6 @@
             </div>
           </div>
           
-          <!-- LIST -->
           <div *ngIf="!loading && expenseNotes.length > 0" class="row g-3">
             <div class="col-md-6 col-lg-4" *ngFor="let note of getRecentNotes()">
               <div class="expense-card card border-0 shadow-sm h-100" [class.border-start]="true" 
@@ -478,7 +447,7 @@
                         'bg-success': note.status === 'VALIDEE',
                         'bg-danger': note.status === 'REFUSEE'
                       }">
-                        {{ note.status }}
+                        {{ getStatusText(note.status) }} <!-- ✅ CORRIGÉ -->
                       </span>
                     </div>
                     <span class="text-primary fw-bold">{{ note.totalAmount | currency:'TND' }}</span>
@@ -499,7 +468,7 @@
                     </div>
                     <div class="d-flex align-items-center">
                       <i class="feather icon-briefcase me-2 text-muted"></i>
-                      <small class="text-muted">{{ note.projectId }}</small>
+                      <small class="text-muted">{{ getProjectName(note.projectId) }}</small> <!-- ✅ CORRIGÉ -->
                     </div>
                   </div>
                   
@@ -514,7 +483,6 @@
             </div>
           </div>
 
-          <!-- EMPTY -->
           <div *ngIf="!loading && expenseNotes.length === 0" class="text-center py-5">
             <div class="mb-4">
               <i class="feather icon-file-text display-1 text-muted opacity-25"></i>
@@ -570,11 +538,11 @@
 </div>
 
 <!-- ===== DETAILS POPUP COMPONENT ===== -->
+<!-- ✅ SANS [categories] - DetailsPopup les charge lui-même -->
 <app-details-popup 
   *ngIf="selectedNote"
   [note]="selectedNote"
   [show]="showDetailsPopup"
-  [categories]="categories"
   [projects]="projects"
   [users]="users"
   [expenseApi]="expenseService"

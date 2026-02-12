@@ -72,7 +72,12 @@ const routes: Routes = [
     import('./demo/pages/users/list-users/list-users.component')
       .then(c => c.ListUsersComponent)
 },
-
+    {
+  path: 'categories',
+  loadComponent: () =>
+    import('./demo/pages/categories/category-list/category-list')
+      .then(c => c.CategoryListComponent)
+},
 
   { path: '**', redirectTo: '' }
 ];

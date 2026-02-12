@@ -315,141 +315,111 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
 </div>
 
 
-<!-- CHAMPS SPÉCIFIQUES PAR CATÉGORIE -->
-    <!-- ===================== -->
-<!-- CHAMPS SPÉCIFIQUES -->
-<!-- ===================== -->
-
+<!-- =================================================== -->
+<!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS     -->
+<!-- =================================================== -->
 <div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
-
-  <!-- 🚗 TRANSPORT -->
-  <div *ngIf="isCategory(line, 'Transport')" class="category-box transport">
-    <div class="category-box-header">
-      <i class="bi bi-truck-front"></i>
-      <span>Détails du transport</span>
-    </div>
-
-    <div class="row g-3 mt-2">
-      <div class="col-md-4">
-        <div class="form-floating">
-          <input type="text" class="form-control" formControlName="depart" placeholder="Départ">
-          <label>Ville de départ</label>
+  
+  <!-- ✅ Récupérer les champs de la catégorie sélectionnée -->
+  <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
+    
+    <!-- 🔥 BOUCLE SUR LES CHAMPS DYNAMIQUES -->
+    <div *ngFor="let field of fields" class="row g-3 mb-3">
+      <div class="col-12">
+        
+        <!-- 📝 TEXTE -->
+        <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
+          <input type="text"
+                 class="form-control"
+                 [id]="field.fieldName + '_' + i"
+                 [formControlName]="field.fieldName"
+                 [placeholder]="field.fieldName"
+                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+          <label [for]="field.fieldName + '_' + i">
+            <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
+            <span class="text-danger" *ngIf="field.required">*</span>
+          </label>
         </div>
-      </div>
-
-      <div class="col-md-4">
-        <div class="form-floating">
-          <input type="text" class="form-control" formControlName="destination" placeholder="Destination">
-          <label>Destination</label>
+        
+        <!-- 🔢 NOMBRE -->
+        <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
+          <input type="number"
+                 class="form-control"
+                 [id]="field.fieldName + '_' + i"
+                 [formControlName]="field.fieldName"
+                 [placeholder]="field.fieldName"
+                 step="0.01"
+                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+          <label [for]="field.fieldName + '_' + i">
+            <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
+            <span class="text-danger" *ngIf="field.required">*</span>
+          </label>
         </div>
-      </div>
-
-      <div class="col-md-4">
-        <div class="form-floating">
-          <select class="form-select" formControlName="transportType">
-            <option value="" disabled selected>Choisir</option>
-            <option value="Train">Train</option>
-            <option value="Avion">Avion</option>
-            <option value="Taxi">Taxi</option>
-            <option value="Voiture">Voiture</option>
+        
+        <!-- 📅 DATE -->
+        <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
+          <input type="date"
+                 class="form-control"
+                 [id]="field.fieldName + '_' + i"
+                 [formControlName]="field.fieldName"
+                 [placeholder]="field.fieldName"
+                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+          <label [for]="field.fieldName + '_' + i">
+            <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
+            <span class="text-danger" *ngIf="field.required">*</span>
+          </label>
+        </div>
+        
+        <!-- 📋 LISTE DÉROULANTE -->
+        <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
+          <select class="form-select"
+                  [id]="field.fieldName + '_' + i"
+                  [formControlName]="field.fieldName"
+                  [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+            <option value="" disabled selected>-- Sélectionnez --</option>
+            <option *ngFor="let option of categoryService.parseFieldOptions(field.fieldOptions)" 
+                    [value]="option">
+              {{ option }}
+            </option>
           </select>
-          <label>Type de transport</label>
+          <label [for]="field.fieldName + '_' + i">
+            <i class="bi bi-menu-down me-1"></i>{{ field.fieldName }}
+            <span class="text-danger" *ngIf="field.required">*</span>
+          </label>
         </div>
+        
+        <!-- 📄 ZONE DE TEXTE -->
+        <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
+          <textarea class="form-control"
+                    [id]="field.fieldName + '_' + i"
+                    [formControlName]="field.fieldName"
+                    [placeholder]="field.fieldName"
+                    rows="3"
+                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+          </textarea>
+          <label [for]="field.fieldName + '_' + i">
+            <i class="bi bi-text-paragraph me-1"></i>{{ field.fieldName }}
+            <span class="text-danger" *ngIf="field.required">*</span>
+          </label>
+        </div>
+        
+        <!-- ⚠️ Message d'erreur -->
+        <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
+             class="invalid-feedback d-block">
+          Le champ {{ field.fieldName }} est requis
+        </div>
+        
       </div>
     </div>
-  </div>
-
-  <!-- 🏨 HÉBERGEMENT -->
-  <div *ngIf="isCategory(line, 'Hébergement')" class="category-box lodging">
-    <div class="category-box-header">
-      <i class="bi bi-building"></i>
-      <span>Détails de l’hébergement</span>
+    
+    <!-- ℹ️ Aucun champ -->
+    <div *ngIf="fields.length === 0" class="alert alert-info">
+      <i class="bi bi-info-circle me-2"></i>
+      Aucun champ spécifique défini pour cette catégorie.
     </div>
-
-    <div class="row g-3 mt-2">
-      <div class="col-md-4">
-        <div class="form-floating">
-          <input type="number" class="form-control" formControlName="nombreNuits" placeholder="Nuits">
-          <label>Nombre de nuits</label>
-        </div>
-      </div>
-
-      <div class="col-md-8">
-        <div class="form-floating">
-          <input type="text" class="form-control" formControlName="hotelName" placeholder="Hôtel">
-          <label>Nom de l’hôtel</label>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 🍽 RESTAURATION -->
-  <div *ngIf="isCategory(line, 'Restauration')" class="category-box meal">
-    <div class="category-box-header">
-      <i class="bi bi-cup-hot"></i>
-      <span>Détails du repas</span>
-    </div>
-
-    <div class="row g-3 mt-2">
-      <div class="col-md-6">
-        <div class="form-floating">
-          <select class="form-select" formControlName="repasType">
-            <option value="" disabled selected>Choisir</option>
-            <option value="Petit Déjeuner">Petit déjeuner</option>
-            <option value="Déjeuner">Déjeuner</option>
-            <option value="Dîner">Dîner</option>
-          </select>
-          <label>Type de repas</label>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ⛽ CARBURANT -->
-  <div *ngIf="isCategory(line, 'Carburant')" class="category-box fuel">
-    <div class="category-box-header">
-      <i class="bi bi-fuel-pump"></i>
-      <span>Détails carburant</span>
-    </div>
-
-    <div class="row g-3 mt-2">
-      <div class="col-md-4">
-        <div class="form-floating">
-          <input type="number" class="form-control" formControlName="kilometrage" placeholder="Km">
-          <label>Kilométrage</label>
-        </div>
-      </div>
-
-      <div class="col-md-4">
-        <div class="form-floating">
-          <input type="text" class="form-control" formControlName="vehicule" placeholder="Véhicule">
-          <label>Véhicule</label>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 📦 DIVERS -->
-  <div *ngIf="isCategory(line, 'Divers')" class="category-box other">
-    <div class="category-box-header">
-      <i class="bi bi-three-dots"></i>
-      <span>Frais professionnels divers</span>
-    </div>
-
-    <div class="row g-3 mt-2">
-      <div class="col-md-12">
-        <div class="form-floating">
-          <input 
-            type="text" 
-            class="form-control" 
-            formControlName="detail" 
-            placeholder="Détail supplémentaire">
-          <label>Détail supplémentaire</label>
-        </div>
-      </div>
-    </div>
-  </div>
-
+    
+  </ng-container>
+  
 </div>
 
 

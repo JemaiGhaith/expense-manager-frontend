@@ -4,7 +4,6 @@
     
     <!-- Logo -->
     <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
-
       <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
     </a>
 
@@ -117,39 +116,33 @@
           <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-user me-2"></i>
-              Mon profil
+              <i class="feather icon-user me-2"></i> Mon profil
             </a>
           </li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-settings me-2"></i>
-              Paramètres
+              <i class="feather icon-settings me-2"></i> Paramètres
             </a>
           </li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#rules">
-              <i class="feather icon-info me-2"></i>
-              Règles de remboursement
+              <i class="feather icon-info me-2"></i> Règles de remboursement
             </a>
           </li>
           <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
-              <i class="feather icon-log-out me-2"></i>
-              Déconnexion
+              <i class="feather icon-log-out me-2"></i> Déconnexion
             </a>
           </li>
         </ul>
       </div>
-
     </div>
-
   </div>
 </header>
 
 <!-- ===== MAIN CONTENT ===== -->
-<main class="main-content" >
+<main class="main-content">
   <div class="container-lg py-5 mt-5">
 
     <!-- USER WELCOME SECTION -->
@@ -374,7 +367,6 @@
                   </div>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
@@ -403,7 +395,6 @@
                           [type]="doughnutChartType">
                   </canvas>
                 </div>
-                
               </div>
               <div class="col-md-7">
                 <div class="status-legend">
@@ -546,17 +537,16 @@
                             'bg-danger': note.status === ExpenseStatus.REFUSEE,
                             'bg-info': note.status === ExpenseStatus.REMBOURSEE
                           }">
-                      {{ note.status }}
+                      {{ getStatusText(note.status) }} <!-- ✅ CORRIGÉ -->
                     </span>
                   </div>
                   <span class="fw-bold">{{ note.totalAmount | currency:'TND' }}</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center">
                   <small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small>
-<button (click)="openNoteDetails(note.id!)" class="btn btn-sm btn-outline-primary">
-  <i class="feather icon-eye me-1"></i> Voir
-</button>
-                  <!-- Add this after the logout popup -->
+                  <button (click)="openNoteDetails(note.id!)" class="btn btn-sm btn-outline-primary">
+                    <i class="feather icon-eye me-1"></i> Voir
+                  </button>
                 </div>
               </div>
               <div *ngIf="expenseNotes.length === 0" class="text-center py-4">
@@ -568,10 +558,10 @@
         </div>
       </div>
     </div>
-
   </div>
 </main>
- <!-- GLOBAL LOGOUT POPUP -->
+
+<!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
   <div class="logout-popup">
     <p>Voulez-vous vraiment vous déconnecter ?</p>
@@ -581,13 +571,15 @@
     </div>
   </div>
 </div>
-                  <app-details-popup 
-                    [note]="selectedNoteForPopup"
-                    [show]="showDetailsPopup"
-                    [categories]="categories"
-                    [projects]="projects"
-                    [expenseApi]="expenseService"
-                    [isManager]="false"
-                    (close)="onPopupClose()"
-                    (previewFile)="onPreviewFile($event)">
-                  </app-details-popup>
+
+<!-- ===== DETAILS POPUP ===== -->
+<!-- ✅ SANS [categories] - DetailsPopup les charge lui-même -->
+<app-details-popup 
+  [note]="selectedNoteForPopup"
+  [show]="showDetailsPopup"
+  [projects]="projects"
+  [expenseApi]="expenseService"
+  [isManager]="false"
+  (close)="onPopupClose()"
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>

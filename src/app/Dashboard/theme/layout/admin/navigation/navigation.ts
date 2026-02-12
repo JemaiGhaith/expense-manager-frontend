@@ -104,6 +104,24 @@ export const NavigationItems: NavigationItem[] = [
     }
   ]
 },
+{
+  id: 'categories',
+  title: 'Categories',
+  type: 'group',
+  icon: 'icon-group',
+  children: [
+    {
+      id: 'list-categories',
+      title: 'List Categories',
+      type: 'item',
+      url: '/dashboard/categories',
+      icon: 'feather icon-tag',
+      classes: 'nav-item',
+      breadcrumbs: true
+    }
+  ]
+},
+
   {
     id: 'chart',
     title: 'Chart',

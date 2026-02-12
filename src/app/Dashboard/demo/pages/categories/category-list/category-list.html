@@ -1,0 +1,254 @@
+<app-navigation
+  class="pcoded-navbar menupos-fixed menu-light"
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed,
+    'mob-open': navCollapsedMob
+  }"
+  (NavCollapsedMob)="navMobClick()"
+></app-navigation>
+
+<app-nav-bar
+  class="navbar pcoded-header navbar-expand-lg navbar-light header-blue headerPos-fixed"
+  (NavCollapse)="navCollapsed = !navCollapsed"
+  (NavCollapsedMob)="navMobClick()"
+></app-nav-bar>
+
+<div class="pcoded-main-container">
+  <div class="pcoded-wrapper">
+    <div class="pcoded-content">
+      <div class="pcoded-inner-content">
+        <div class="main-body">
+          <div class="page-wrapper">
+
+            <!-- ===== GESTION DES CATÉGORIES ===== -->
+            <div class="container-fluid py-4">
+
+              <!-- Header -->
+              <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                  <h1 class="h3 mb-0 fw-semibold" style="color: #de511a;">
+                    <i class="feather icon-tags me-2"></i>
+                    Gestion des catégories
+                  </h1>
+                  <p class="text-muted small mb-0">
+                    Gérez les catégories de frais et leurs champs spécifiques
+                  </p>
+                </div>
+                <button class="btn btn-primary" (click)="openAddCategory()">
+                  <i class="feather icon-plus-circle me-2"></i>
+                  Nouvelle catégorie
+                </button>
+              </div>
+
+              <!-- Filtres -->
+              <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-3">
+                  <div class="row g-3">
+                    <div class="col-md-5">
+                      <label class="form-label small fw-semibold">Recherche</label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0">
+                          <i class="feather icon-search text-muted"></i>
+                        </span>
+                        <input
+                          type="text"
+                          class="form-control border-start-0 ps-0"
+                          placeholder="Nom, description, ID..."
+                          [(ngModel)]="searchTerm"
+                          (ngModelChange)="onFilterChange()"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="col-md-3">
+                      <label class="form-label small fw-semibold">Statut</label>
+                      <div class="form-check form-switch mt-2">
+                        <input
+                          class="form-check-input"
+                          type="checkbox"
+                          id="showInactive"
+                          [(ngModel)]="showInactive"
+                          (ngModelChange)="onFilterChange()"
+                        />
+                        <label class="form-check-label" for="showInactive">
+                          Afficher les catégories inactives
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="col-md-4 d-flex align-items-end justify-content-end">
+                      <button class="btn btn-outline-secondary btn-sm" (click)="clearFilters()">
+                        <i class="feather icon-x me-1"></i>Réinitialiser
+                      </button>
+                      <button class="btn btn-outline-primary btn-sm ms-2" (click)="loadCategories()">
+                        <i class="feather icon-refresh-cw me-1"></i>Actualiser
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Loading -->
+              <div *ngIf="loading" class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="text-muted mt-3">Chargement des catégories...</p>
+              </div>
+
+              <!-- Error -->
+              <div *ngIf="error" class="alert alert-danger">
+                <i class="feather icon-alert-triangle me-2"></i>
+                {{ error }}
+              </div>
+
+              <!-- Liste -->
+              <div *ngIf="!loading && !error">
+
+                <div *ngIf="filteredCategories.length === 0" class="text-center py-5">
+                  <div class="mb-4">
+                    <i class="feather icon-tags display-1 text-muted opacity-25"></i>
+                  </div>
+                  <h5 class="fw-semibold mb-2">Aucune catégorie trouvée</h5>
+                  <p class="text-muted mb-4">
+                    {{
+                      searchTerm
+                        ? 'Aucune catégorie ne correspond à votre recherche.'
+                        : 'Commencez par créer votre première catégorie.'
+                    }}
+                  </p>
+                  <button *ngIf="!searchTerm" class="btn btn-primary" (click)="openAddCategory()">
+                    <i class="feather icon-plus-circle me-2"></i>Créer une catégorie
+                  </button>
+                  <button *ngIf="searchTerm" class="btn btn-outline-secondary" (click)="clearFilters()">
+                    <i class="feather icon-x me-2"></i>Effacer les filtres
+                  </button>
+                </div>
+
+                <div *ngIf="filteredCategories.length > 0" class="row g-4">
+                  <div *ngFor="let category of filteredCategories" class="col-md-6 col-xl-4">
+                    <div class="card h-100 border-0 shadow-sm">
+
+                      <div
+                        class="card-header border-0 text-white py-3"
+                        [ngClass]="getCategoryColorClass(category)"
+                      >
+                        <div class="d-flex justify-content-between align-items-center">
+                          <h5 class="mb-0 fw-semibold">
+                            <i class="feather icon-tag me-2"></i>
+                            {{ category.name }}
+                          </h5>
+                          <span class="badge bg-white text-dark">
+                            ID #{{ category.id }}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="card-body">
+
+                        <p class="text-muted small mb-2">
+                          {{ category.description || 'Aucune description' }}
+                        </p>
+
+                        <div class="d-flex align-items-center mb-3">
+                          <i class="feather icon-dollar-sign text-primary me-1 small"></i>
+                          <span class="fw-bold" style="color: #de511a;">
+                            {{
+                              category.plafond
+                                ? (category.plafond | currency: 'TND')
+                                : 'Aucun plafond'
+                            }}
+                          </span>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                          <div class="col-6 text-center bg-light rounded p-2">
+                            <small class="text-muted d-block">Champs</small>
+                            <span class="fw-bold">
+                              {{ getTotalFieldsCount(category) }}
+                            </span>
+                          </div>
+                          <div class="col-6 text-center bg-light rounded p-2">
+                            <small class="text-muted d-block">Requis</small>
+                            <span class="fw-bold">
+                              {{ getRequiredFieldsCount(category) }}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div *ngIf="category.fields?.length" class="mb-3">
+                          <small class="text-muted d-block mb-2">Champs :</small>
+                          <div class="d-flex flex-wrap gap-1">
+                            <span
+                              *ngFor="let field of category.fields.slice(0,3)"
+                              class="badge bg-light text-dark border"
+                            >
+                              {{ field.fieldName }}
+                              <span *ngIf="field.required" class="text-danger ms-1">*</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <span
+                          class="badge"
+                          [ngClass]="category.active ? 'bg-success' : 'bg-secondary'"
+                        >
+                          {{ category.active ? 'Actif' : 'Inactif' }}
+                        </span>
+
+                      </div>
+
+                      <div class="card-footer bg-white border-0 pt-0 pb-3">
+                        <div class="d-flex gap-2">
+                          <button class="btn btn-outline-primary btn-sm flex-fill"
+                                  (click)="openEditCategory(category)">
+                            Modifier
+                          </button>
+                          <button class="btn btn-outline-warning btn-sm flex-fill"
+                                  (click)="toggleCategoryStatus(category)">
+                            {{ category.active ? 'Désactiver' : 'Activer' }}
+                          </button>
+                          <button class="btn btn-outline-danger btn-sm flex-fill"
+                                  (click)="confirmDelete(category)">
+                            Supprimer
+                          </button>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+            <!-- ===== END GESTION DES CATÉGORIES ===== -->
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="pc-menu-overlay"
+    (click)="closeMenu()"
+    (keydown)="handleKeyDown($event)"
+    tabindex="0"
+  ></div>
+</div>
+<!-- CATEGORY FORM POPUP -->
+<!-- Popup formulaire catégorie -->
+<app-category-form-popup
+  *ngIf="showFormPopup"
+  [category]="selectedCategory"
+  [editMode]="editMode"
+  (close)="onFormPopupClose()"
+  (saved)="onCategorySaved($event)">
+</app-category-form-popup>
+
+
+
+<app-footer
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed
+  }"
+></app-footer>

@@ -72,7 +72,7 @@
           </div>
         </div>
 
-        <!-- FILTRES POUR LES LIGNES DE FRAIS -->
+        <!-- FILTRES -->
         <div *ngIf="allLines.length > 0" class="card border-0 shadow-sm mb-4">
           <div class="card-body p-3">
             <h6 class="fw-semibold mb-3">
@@ -113,15 +113,6 @@
                        (change)="onFilterChange()">
               </div>
               
-              <div class="col-md-2">
-                <label class="form-label small mb-1">Justificatif</label>
-                <select class="form-select form-select-sm" [(ngModel)]="hasJustificatif" (change)="onFilterChange()">
-                  <option value="ALL">Tous</option>
-                  <option value="YES">Avec justificatif</option>
-                  <option value="NO">Sans justificatif</option>
-                </select>
-              </div>
-              
               <div class="col-12 mt-2">
                 <div class="d-flex justify-content-between align-items-center">
                   <div class="small text-muted">
@@ -146,7 +137,7 @@
           <span class="badge bg-primary ms-2">{{ filteredLines.length }}/{{ allLines.length }}</span>
         </h6>
         
-        <!-- Loading lines -->
+        <!-- Loading -->
         <div *ngIf="loading" class="text-center py-3">
           <div class="spinner-border text-primary" role="status">
             <span class="visually-hidden">Chargement...</span>
@@ -154,12 +145,13 @@
           <p class="text-muted mt-2">Chargement des détails...</p>
         </div>
         
-        <!-- Lines table -->
+        <!-- Table -->
         <div *ngIf="!loading && filteredLines.length > 0">
           <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover align-middle">
               <thead>
                 <tr>
+                  <th>#</th>
                   <th>Catégorie</th>
                   <th>Description</th>
                   <th>Date</th>
@@ -169,50 +161,100 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let line of filteredLines">
-                  <td>
-                    <span class="badge bg-info">
-                      {{ getCategoryName(line.categoryId) }}
-                    </span>
-                  </td>
-                  <td>{{ line.description }}</td>
-                  <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
-                  <td class="fw-bold">{{ line.amount | currency:'TND' }}</td>
-                  <td>
-                    <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
-                      <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
-                      <small>{{ getFileType(line.justificatifPath) }}</small>
-                    </span>
-                    <span *ngIf="!line.justificatifPath" class="text-muted">
-                      <i class="bi bi-file-earmark-x"></i> Non fourni
-                    </span>
-                  </td>
-                  <td>
-                    <div *ngIf="line.justificatifPath" class="d-flex gap-1">
-                      <!-- Preview button -->
-                      <button class="btn btn-outline-success btn-sm"
-                              (click)="onPreviewFile(line.justificatifPath!)"
-                              [disabled]="downloadingFile === line.justificatifPath"
-                              title="Voir le fichier">
-                        <i class="feather icon-eye"></i>
-                      </button>
-
-                      <!-- Download button -->
-                      <button class="btn btn-outline-primary btn-sm"
-                              (click)="onDownloadFile(line.justificatifPath!)"
-                              [disabled]="downloadingFile === line.justificatifPath"
-                              title="Télécharger">
-                        <span *ngIf="downloadingFile === line.justificatifPath">
-                          <span class="spinner-border spinner-border-sm" style="width: 0.8rem; height: 0.8rem;"></span>
-                        </span>
-                        <span *ngIf="downloadingFile !== line.justificatifPath">
-                          <i class="feather icon-download"></i>
-                        </span>
-                      </button>
-                    </div>
-                    <span *ngIf="!line.justificatifPath" class="text-muted small">-</span>
-                  </td>
-                </tr>
+                <ng-container *ngFor="let line of filteredLines; let i = index">
+                  <!-- Ligne principale -->
+                  <tr>
+                    <td>
+                      <span class="badge bg-primary rounded-circle" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
+                        {{ i + 1 }}
+                      </span>
+                    </td>
+                    <td>
+                      <!-- ✅ COULEUR DYNAMIQUE -->
+                      <span class="badge" [ngClass]="getCategoryColorClass(line.categoryId)">
+                        {{ getCategoryName(line.categoryId) }}
+                      </span>
+                    </td>
+                    <td>{{ line.description }}</td>
+                    <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
+                    <td class="fw-bold" style="color: #de511a;">{{ line.amount | currency:'TND' }}</td>
+                    <td>
+                      <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
+                        <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
+                        <small>{{ getFileType(line.justificatifPath) }}</small>
+                      </span>
+                      <span *ngIf="!line.justificatifPath" class="text-muted">
+                        <i class="bi bi-file-earmark-x"></i> Non fourni
+                      </span>
+                    </td>
+                    <td>
+                      <div *ngIf="line.justificatifPath" class="d-flex gap-1">
+                        <button class="btn btn-outline-success btn-sm"
+                                (click)="onPreviewFile(line.justificatifPath!)"
+                                [disabled]="downloadingFile === line.justificatifPath"
+                                title="Voir le fichier">
+                          <i class="feather icon-eye"></i>
+                        </button>
+                        <button class="btn btn-outline-primary btn-sm"
+                                (click)="onDownloadFile(line.justificatifPath!)"
+                                [disabled]="downloadingFile === line.justificatifPath"
+                                title="Télécharger">
+                          <span *ngIf="downloadingFile === line.justificatifPath">
+                            <span class="spinner-border spinner-border-sm"></span>
+                          </span>
+                          <span *ngIf="downloadingFile !== line.justificatifPath">
+                            <i class="feather icon-download"></i>
+                          </span>
+                        </button>
+                      </div>
+                      <span *ngIf="!line.justificatifPath" class="text-muted small">-</span>
+                    </td>
+                  </tr>
+                  
+                  <!-- ✅ DÉTAILS DYNAMIQUES - AFFICHAGE HORIZONTAL -->
+                  <tr *ngIf="showCategoryDetails(line)">
+                    <td colspan="7" class="p-0 border-0">
+                      <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
+                        
+                        <!-- 🔥 BOUCLE DYNAMIQUE SUR LES CHAMPS - VERSION HORIZONTALE -->
+                        <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
+                          <div class="row g-3">
+                            <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">{{ field.fieldName }}</small>
+                              <span class="fw-medium">
+                                {{ formatFieldValue(field, line) }}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <!-- ✅ Calculs spéciaux - UNIQUEMENT si les champs existent -->
+                          <div class="row g-3 mt-2">
+                            <div *ngIf="hasField(line.categoryId, 'nombreNuits') && line.nombreNuits" class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Prix par nuit</small>
+                              <span class="fw-medium">{{ getPricePerNight(line.amount, line.nombreNuits) | currency:'TND' }}</span>
+                            </div>
+                            
+                            <div *ngIf="hasField(line.categoryId, 'nombrePersonnes') && line.nombrePersonnes" class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Prix par personne</small>
+                              <span class="fw-medium">{{ getPricePerPerson(line.amount, line.nombrePersonnes) | currency:'TND' }}</span>
+                            </div>
+                            
+                            <div *ngIf="hasField(line.categoryId, 'kilometrage') && line.kilometrage" class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Coût au km</small>
+                              <span class="fw-medium">{{ getCostPerKm(line.amount, line.kilometrage) | currency:'TND' }}/km</span>
+                            </div>
+                          </div>
+                        </ng-container>
+                        
+                        <!-- Fichier justificatif -->
+                        <div class="mt-2 small text-muted" *ngIf="line.justificatifPath">
+                          <i class="feather icon-paperclip me-1"></i>
+                          Fichier: {{ getFileName(line.justificatifPath) }}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </ng-container>
               </tbody>
             </table>
           </div>
@@ -221,10 +263,7 @@
         <!-- No lines -->
         <div *ngIf="!loading && filteredLines.length === 0" class="text-center py-4">
           <i class="feather icon-list display-4 text-muted opacity-25 mb-3"></i>
-          <p class="text-muted">Aucune ligne de frais trouvée avec les filtres sélectionnés.</p>
-          <button class="btn btn-sm btn-outline-secondary" (click)="clearFilters()">
-            <i class="feather icon-x me-1"></i>Effacer les filtres
-          </button>
+          <p class="text-muted">Aucune ligne de frais trouvée</p>
         </div>
         
         <!-- Commentaire manager -->
@@ -260,12 +299,7 @@
           </div>
           
           <div *ngIf="isManager && note?.status !== 'EN_ATTENTE'">
-            <span class="text-muted small">
-              Note déjà traitée
-            </span>
-          </div>
-          
-          <div *ngIf="!isManager" class="text-muted small">
+            <span class="text-muted small">Note déjà traitée</span>
           </div>
         </div>
       </div>

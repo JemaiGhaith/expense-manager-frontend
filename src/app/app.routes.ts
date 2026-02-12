@@ -9,6 +9,7 @@ import { ExpenseNotes } from './expense-notes/expense-notes';
 import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this import
 import { ManagerHome } from './manager-home/manager-home';
 import { EmployeeHome } from './employee-home/employee-home';
+import { CategoryListComponent } from './Dashboard/demo/pages/categories/category-list/category-list';
 
 export const routes: Routes = [
   {
@@ -49,6 +50,10 @@ export const routes: Routes = [
   {
     path: 'forbidden',
     component: ForbiddenComponent,
+  },
+    {
+    path: 'category-list',
+    component: CategoryListComponent,
   },
   {
     path: 'dashboard',

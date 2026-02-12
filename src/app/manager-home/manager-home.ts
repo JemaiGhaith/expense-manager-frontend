@@ -4,7 +4,7 @@ import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { ExpenseNote, ExpenseStatus, ExpenseLine, Category } from '../model/expense-note.model';
+import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model'; // ⚠️ Enlever Category d'ici !
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
 import { CardComponent } from '../Dashboard/theme/shared/components/card/card.component';
@@ -20,7 +20,10 @@ import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from '
 import { BaseChartDirective } from 'ng2-charts';
 
 // Import du composant de détails
-import { DetailsPopup } from '../details-popup/details-popup'; // Adjust path as needed
+import { DetailsPopup } from '../details-popup/details-popup';
+
+// ✅ IMPORTER CategoryService
+import { CategoryService, Category } from '../../services/category.service';
 
 // Enregistrer tous les composants de Chart.js
 Chart.register(...registerables);
@@ -40,7 +43,7 @@ Chart.register(...registerables);
     NavLeftComponent,
     NavRightComponent,
     BaseChartDirective,
-    DetailsPopup // Add the details popup component
+    DetailsPopup
   ],
   templateUrl: './manager-home.html',
   styleUrl: './manager-home.scss',
@@ -48,13 +51,16 @@ Chart.register(...registerables);
 export class ManagerHome implements OnInit {
 
   private authService = inject(AuthService);
+  private categoryService = inject(CategoryService); // ✅ AJOUTÉ
 
   expenseNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
-  categories: Category[] = []; // NOUVEAU : Liste des catégories
-  expenseLines: ExpenseLine[] = []; // NOUVEAU : Toutes les lignes de dépense
-  projects: any[] = []; // For projects data
-  users: Record<string, string> = {}; // key = employeeId, value = "Name"
+  
+  // ✅ Utiliser Category DU SERVICE (avec fields)
+  categories: Category[] = [];
+  expenseLines: ExpenseLine[] = [];
+  projects: any[] = [];
+  users: Record<string, string> = {};
 
   // ============ POPUP RELATED PROPERTIES ============
   showDetailsPopup = false;
@@ -106,9 +112,7 @@ export class ManagerHome implements OnInit {
       legend: {
         position: 'right',
         labels: {
-          font: {
-            size: 11
-          },
+          font: { size: 11 },
           padding: 15
         }
       },
@@ -152,13 +156,11 @@ export class ManagerHome implements OnInit {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: {
-        display: false
-      },
+      legend: { display: false },
       tooltip: {
         callbacks: {
           label: (context: any) => {
-            return `Montant: ${context.raw.toLocaleString('fr-FR', { style: 'currency', currency: ' TND' })}`;
+            return `Montant: ${context.raw.toLocaleString('fr-FR', { style: 'currency', currency: 'TND' })}`;
           }
         }
       }
@@ -180,7 +182,7 @@ export class ManagerHome implements OnInit {
     labels: [],
     datasets: [{
       data: [],
-      label: 'Montant total ( TND)',
+      label: 'Montant total (TND)',
       backgroundColor: 'rgba(222, 81, 26, 0.7)',
       borderColor: 'rgba(222, 81, 26, 1)',
       borderWidth: 1,
@@ -203,9 +205,7 @@ export class ManagerHome implements OnInit {
       legend: {
         position: 'right',
         labels: {
-          font: {
-            size: 11
-          },
+          font: { size: 11 },
           padding: 15
         }
       },
@@ -229,16 +229,16 @@ export class ManagerHome implements OnInit {
     datasets: [{
       data: [0, 0, 0, 0],
       backgroundColor: [
-        'rgba(255, 193, 7, 0.8)',   // En attente - orange/jaune
-        'rgba(25, 135, 84, 0.8)',   // Validées - vert
-        'rgba(220, 53, 69, 0.8)',   // Refusées - rouge
-        'rgba(13, 202, 240, 0.8)'   // Remboursées - bleu
+        'rgba(255, 193, 7, 0.8)',   // En attente
+        'rgba(25, 135, 84, 0.8)',   // Validées
+        'rgba(220, 53, 69, 0.8)',   // Refusées
+        'rgba(13, 202, 240, 0.8)'   // Remboursées
       ],
       hoverBackgroundColor: [
-        'rgb(255, 193, 7)',   // En attente
-        'rgb(25, 135, 84)',   // Validées
-        'rgb(220, 53, 69)',   // Refusées
-        'rgb(13, 202, 240)'   // Remboursées
+        'rgb(255, 193, 7)',
+        'rgb(25, 135, 84)',
+        'rgb(220, 53, 69)',
+        'rgb(13, 202, 240)'
       ],
       borderWidth: 2,
       borderColor: '#fff',
@@ -252,17 +252,17 @@ export class ManagerHome implements OnInit {
     this.loadAllData();
   }
 
-  // NOUVELLE MÉTHODE : Charger toutes les données nécessaires
+  // ✅ NOUVELLE VERSION - Utilise CategoryService (comme AddNote)
   loadAllData(): void {
     this.loading = true;
     
-    // Charger les catégories d'abord
-    this.expenseService.getCategories().pipe(
+    // 1. Charger les catégories avec CategoryService
+    this.categoryService.getActiveCategoriesForEmployees().pipe(
       switchMap(categories => {
         this.categories = categories;
-        console.log('Categories loaded:', categories);
+        console.log('✅ ManagerHome - Catégories chargées:', this.categories.length);
         
-        // Charger les projets
+        // 2. Charger les projets
         return this.expenseService.getProjects().pipe(
           catchError(err => {
             console.error('Failed to fetch projects:', err);
@@ -274,7 +274,7 @@ export class ManagerHome implements OnInit {
         this.projects = projects;
         console.log('Projects loaded:', projects);
         
-        // Charger toutes les notes de frais
+        // 3. Charger toutes les notes de frais
         return this.expenseService.getAllExpenseNotes();
       }),
       switchMap(notes => {
@@ -298,9 +298,7 @@ export class ManagerHome implements OnInit {
           }).pipe(
             map(({ user, lines }) => {
               note.employeeName = `${user.firstName} ${user.lastName}`;
-              // Stocker les lignes dans la note
               (note as any).expenseLines = lines;
-              // Store user name in users dictionary
               this.users[note.employeeId] = note.employeeName!;
               return note;
             })
@@ -327,33 +325,85 @@ export class ManagerHome implements OnInit {
         });
         
         this.loading = false;
-        
-        // Analyser les données pour les statistiques par catégorie
         this.analyzeExpensesByCategory();
       },
       error: (err) => {
-        console.error('Error loading all data:', err);
+        console.error('❌ ManagerHome - Erreur chargement données:', err);
+        this.loadAllDataFallback();
+      }
+    });
+  }
+
+  // ✅ Fallback si la nouvelle méthode échoue
+  private loadAllDataFallback(): void {
+    console.log('⚠️ ManagerHome - Utilisation du fallback...');
+    
+    this.expenseService.getCategories().pipe(
+      switchMap(categories => {
+        // Convertir les anciennes catégories vers le nouveau format
+        this.categories = categories.map(c => ({
+          ...c,
+          active: true,
+          fields: []
+        }));
+        return this.expenseService.getProjects();
+      }),
+      switchMap(projects => {
+        this.projects = projects;
+        return this.expenseService.getAllExpenseNotes();
+      }),
+      switchMap(notes => {
+        const noteObservables = notes.map(note =>
+          forkJoin({
+            user: this.userService.getUserById(note.employeeId).pipe(
+              catchError(() => of({ firstName: 'Unknown', lastName: 'User' }))
+            ),
+            lines: this.expenseService.getExpenseLines(note.id!).pipe(
+              catchError(() => of([]))
+            )
+          }).pipe(
+            map(({ user, lines }) => {
+              note.employeeName = `${user.firstName} ${user.lastName}`;
+              (note as any).expenseLines = lines;
+              this.users[note.employeeId] = note.employeeName!;
+              return note;
+            })
+          )
+        );
+        return forkJoin(noteObservables);
+      })
+    ).subscribe({
+      next: (updatedNotes) => {
+        this.expenseNotes = updatedNotes;
+        this.expenseLines = this.expenseNotes.flatMap(note => 
+          (note as any).expenseLines || []
+        );
+        this.loading = false;
+        this.analyzeExpensesByCategory();
+      },
+      error: (err) => {
+        console.error('❌ ManagerHome - Fallback échoué:', err);
         this.error = true;
         this.loading = false;
       }
     });
   }
 
-  // ============ MÉTHODE POUR ANALYSER LES DÉPENSES PAR CATÉGORIE ============
+  // ============ ANALYSE DES DÉPENSES PAR CATÉGORIE ============
   analyzeExpensesByCategory(): void {
     this.expenseCategoryData = {};
     
-    // Initialiser avec toutes les catégories
     this.categories.forEach(category => {
-      this.expenseCategoryData[category.id!.toString()] = {
-        name: category.name,
-        count: 0,
-        totalAmount: 0,
-        average: 0
-      };
+      if (category.id) {
+        this.expenseCategoryData[category.id.toString()] = {
+          name: category.name,
+          count: 0,
+          totalAmount: 0,
+          average: 0
+        };
+      }
     });
     
-    // Ajouter une catégorie pour les dépenses non catégorisées
     this.expenseCategoryData['0'] = {
       name: 'Non catégorisé',
       count: 0,
@@ -361,7 +411,6 @@ export class ManagerHome implements OnInit {
       average: 0
     };
     
-    // Parcourir toutes les lignes de dépense
     this.expenseLines.forEach(line => {
       const categoryId = line.categoryId?.toString() || '0';
       const categoryName = this.getCategoryName(line.categoryId) || 'Non catégorisé';
@@ -379,24 +428,21 @@ export class ManagerHome implements OnInit {
       this.expenseCategoryData[categoryId].totalAmount += line.amount || 0;
     });
     
-    // Calculer les moyennes
     Object.keys(this.expenseCategoryData).forEach(key => {
       const data = this.expenseCategoryData[key];
       data.average = data.count > 0 ? data.totalAmount / data.count : 0;
     });
     
-    // Filtrer les catégories sans données
     Object.keys(this.expenseCategoryData).forEach(key => {
       if (this.expenseCategoryData[key].count === 0 && key !== '0') {
         delete this.expenseCategoryData[key];
       }
     });
 
-    // Mettre à jour les graphiques
     this.updateCharts();
   }
 
-  // Méthode pour obtenir le nom d'une catégorie
+  // ============ MÉTHODES POUR LES GRAPHIQUES ============
   getCategoryName(categoryId?: number): string {
     if (!categoryId) return 'Non catégorisé';
     const category = this.categories.find(c => c.id === categoryId);
@@ -404,7 +450,6 @@ export class ManagerHome implements OnInit {
   }
 
   updateCharts(): void {
-    // Convertir en tableau et trier par montant total (décroissant)
     const categoryArray = Object.keys(this.expenseCategoryData)
       .map(key => ({
         id: key,
@@ -412,7 +457,6 @@ export class ManagerHome implements OnInit {
       }))
       .sort((a, b) => b.totalAmount - a.totalAmount);
 
-    // Mise à jour des labels et données
     this.pieChartLabels = categoryArray.map(cat => cat.name);
     this.pieChartData.labels = categoryArray.map(cat => cat.name);
     this.pieChartData.datasets[0].data = categoryArray.map(cat => cat.count);
@@ -421,7 +465,6 @@ export class ManagerHome implements OnInit {
     this.barChartData.labels = categoryArray.map(cat => cat.name);
     this.barChartData.datasets[0].data = categoryArray.map(cat => cat.totalAmount);
 
-    // Rafraîchir les graphiques s'ils sont déjà rendus
     if (this.chart) {
       this.chart.update();
     }
@@ -429,75 +472,75 @@ export class ManagerHome implements OnInit {
     this.updateStatusChart();
   }
 
+  updateStatusChart(): void {
+    const pendingCount = this.getPendingCount(this.expenseNotes);
+    const validatedCount = this.getValidatedCount(this.expenseNotes);
+    const rejectedCount = this.getRejectedCount(this.expenseNotes);
+    const reimbursedCount = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+    
+    this.doughnutChartData.datasets[0].data = [
+      pendingCount,
+      validatedCount,
+      rejectedCount,
+      reimbursedCount
+    ];
+    
+    if (this.chart) {
+      this.chart.update();
+    }
+  }
+
   // ============ POPUP AND NOTE MANAGEMENT METHODS ============
-  
-  // Modified selectNote to open popup
   selectNote(note: ExpenseNote): void {
     this.selectedNote = note;
     this.showDetailsPopup = true;
   }
 
-  // Modified closeDetails to close popup
   closeDetails(): void {
     this.showDetailsPopup = false;
     this.selectedNote = null;
   }
 
-  // For details popup close event
   onDetailsPopupClose(): void {
     this.showDetailsPopup = false;
     this.selectedNote = null;
   }
 
-  // For validate event from popup
   onValidateNote(note: ExpenseNote): void {
     this.validate(note);
   }
 
-  // For reject event from popup
   onRejectNote(note: ExpenseNote): void {
     this.openRejectModal();
   }
 
-  // For preview file from popup
   onPreviewFile(filename: string): void {
     this.previewFile(filename);
   }
 
-  // Open reject modal
   openRejectModal(): void {
     if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
     this.showRejectModal = true;
     this.rejectComment = '';
   }
 
-  // Close reject modal
   closeRejectModal(): void {
     this.showRejectModal = false;
     this.rejectComment = '';
   }
 
-  // Enhanced validate method
   validate(note: ExpenseNote): void {
     if (note.status !== ExpenseStatus.EN_ATTENTE) return;
     
     this.expenseService.validateExpenseNote(note.id!).subscribe({
       next: (updatedNote) => {
-        // Update note in the list
         const index = this.expenseNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
           this.expenseNotes[index] = updatedNote;
         }
-        
-        // Update selected note
         this.selectedNote = updatedNote;
-        
-        // Update stats
         this.analyzeExpensesByCategory();
-        
-        // Close popup
         this.closeDetails();
-        
         this.showSuccess('Note validée avec succès !');
       },
       error: (err) => {
@@ -507,24 +550,17 @@ export class ManagerHome implements OnInit {
     });
   }
 
-  // Enhanced reject method
   reject(note: ExpenseNote): void {
     if (!this.selectedNote || !this.rejectComment.trim()) return;
     
     this.expenseService.refuseExpenseNote(this.selectedNote.id!, this.rejectComment).subscribe({
       next: (updatedNote) => {
-        // Update note in the list
         const index = this.expenseNotes.findIndex(n => n.id === updatedNote.id);
         if (index !== -1) {
           this.expenseNotes[index] = updatedNote;
         }
-        
-        // Update selected note
         this.selectedNote = updatedNote;
-        
-        // Update stats
         this.analyzeExpensesByCategory();
-        
         this.showSuccess('Note refusée avec succès');
         this.closeRejectModal();
         this.closeDetails();
@@ -536,7 +572,185 @@ export class ManagerHome implements OnInit {
     });
   }
 
-  // File download methods
+  // ============ MÉTHODES UTILITAIRES ============
+  getStatusStats(): { 
+    pending: number, 
+    validated: number, 
+    rejected: number, 
+    reimbursed: number,
+    total: number 
+  } {
+    const pending = this.getPendingCount(this.expenseNotes);
+    const validated = this.getValidatedCount(this.expenseNotes);
+    const rejected = this.getRejectedCount(this.expenseNotes);
+    const reimbursed = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+    const total = pending + validated + rejected + reimbursed;
+    return { pending, validated, rejected, reimbursed, total };
+  }
+
+  getStatusPercentage(count: number): string {
+    const total = this.getStatusStats().total;
+    return total > 0 ? ((count / total) * 100).toFixed(1) + '%' : '0%';
+  }
+
+  getReimbursedCount(): number {
+    return this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
+  }
+
+  getTotalAmountByStatus(status: ExpenseStatus): number {
+    return this.expenseNotes
+      .filter(note => note.status === status)
+      .reduce((total, note) => total + (note.totalAmount || 0), 0);
+  }
+
+  getTauxValidation(): string {
+    const validated = this.getValidatedCount(this.expenseNotes);
+    const treated = validated + this.getRejectedCount(this.expenseNotes);
+    return treated > 0 ? ((validated / treated) * 100).toFixed(1) : '0.0';
+  }
+
+  getTauxTraitement(): string {
+    const total = this.expenseNotes.length;
+    const pending = this.getPendingCount(this.expenseNotes);
+    return total > 0 ? (((total - pending) / total) * 100).toFixed(1) : '0.0';
+  }
+
+  getStatusColor(status: ExpenseStatus): string {
+    switch (status) {
+      case ExpenseStatus.EN_ATTENTE: return '#ffc107';
+      case ExpenseStatus.VALIDEE: return '#198754';
+      case ExpenseStatus.REFUSEE: return '#dc3545';
+      case ExpenseStatus.REMBOURSEE: return '#0dcaf0';
+      default: return '#6c757d';
+    }
+  }
+
+  // ✅ CORRIGÉ - Accepte undefined
+  getStatusText(status?: ExpenseStatus): string {
+    if (!status) return 'Inconnu';
+    
+    switch (status) {
+      case ExpenseStatus.VALIDEE: return 'Validée';
+      case ExpenseStatus.REFUSEE: return 'Refusée';
+      case ExpenseStatus.EN_ATTENTE: return 'En attente';
+      case ExpenseStatus.REMBOURSEE: return 'Remboursée';
+      default: return 'Inconnu';
+    }
+  }
+
+  // ✅ CORRIGÉ - Accepte undefined
+  getStatusClass(status?: ExpenseStatus): string {
+    if (!status) return 'badge bg-secondary';
+    
+    switch (status) {
+      case ExpenseStatus.VALIDEE: return 'badge bg-success';
+      case ExpenseStatus.REFUSEE: return 'badge bg-danger';
+      case ExpenseStatus.EN_ATTENTE: return 'badge bg-warning text-dark';
+      case ExpenseStatus.REMBOURSEE: return 'badge bg-info';
+      default: return 'badge bg-secondary';
+    }
+  }
+
+  // ============ MÉTHODES POUR LES CATÉGORIES ============
+  getCategoryTotal(categoryId: string): number {
+    return this.expenseCategoryData[categoryId]?.totalAmount || 0;
+  }
+
+  getCategoryCount(categoryId: string): number {
+    return this.expenseCategoryData[categoryId]?.count || 0;
+  }
+
+  getCategoryAverage(categoryId: string): number {
+    return this.expenseCategoryData[categoryId]?.average || 0;
+  }
+
+  getCategoryNameById(categoryId: string): string {
+    return this.expenseCategoryData[categoryId]?.name || 'Non catégorisé';
+  }
+
+  getChartColor(index: number): string {
+    return this.chartColors[index % this.chartColors.length];
+  }
+
+  getTotalExpensesCount(): number {
+    return Object.values(this.expenseCategoryData)
+      .reduce((sum, cat) => sum + cat.count, 0);
+  }
+
+  getTotalExpensesAmount(): number {
+    return Object.values(this.expenseCategoryData)
+      .reduce((sum, cat) => sum + cat.totalAmount, 0);
+  }
+
+  hasExpenseData(): boolean {
+    return this.expenseCategoryData && Object.keys(this.expenseCategoryData).length > 0;
+  }
+
+  getCategoryPercentage(categoryId: string): string {
+    const total = this.getTotalExpensesAmount();
+    const categoryTotal = this.getCategoryTotal(categoryId);
+    return total > 0 ? ((categoryTotal / total) * 100).toFixed(1) + '%' : '0%';
+  }
+
+  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number}> {
+    return Object.keys(this.expenseCategoryData)
+      .map(key => ({
+        id: key,
+        name: this.expenseCategoryData[key].name,
+        count: this.expenseCategoryData[key].count,
+        totalAmount: this.expenseCategoryData[key].totalAmount,
+        average: this.expenseCategoryData[key].average
+      }))
+      .sort((a, b) => b.totalAmount - a.totalAmount);
+  }
+
+  // ============ MÉTHODES POUR LES NOTES ============
+  getPendingCount(notes: ExpenseNote[]): number {
+    return notes.filter(note => note.status === ExpenseStatus.EN_ATTENTE).length;
+  }
+
+  getValidatedCount(notes: ExpenseNote[]): number {
+    return notes.filter(note => note.status === ExpenseStatus.VALIDEE).length;
+  }
+
+  getRejectedCount(notes: ExpenseNote[]): number {
+    return notes.filter(note => note.status === ExpenseStatus.REFUSEE).length;
+  }
+
+  getTotalAmount(notes: ExpenseNote[]): number {
+    return notes.reduce((total, note) => total + (note.totalAmount || 0), 0);
+  }
+
+  getRecentNotes(): ExpenseNote[] {
+    const sortedNotes = [...this.expenseNotes].sort((a, b) => {
+      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return dateB - dateA;
+    });
+    return sortedNotes.slice(0, 6);
+  }
+
+  hasMoreNotes(): boolean {
+    return this.expenseNotes.length > 6;
+  }
+
+  getTotalNotesCount(): number {
+    return this.expenseNotes.length;
+  }
+
+  getProjectName(projectId: number): string {
+    const project = this.projects.find(p => p.id === projectId);
+    return project?.name || `Projet #${projectId}`;
+  }
+
+  getSelectedEmployeeName(): string {
+    if (!this.selectedNote?.employeeId) {
+      return 'Chargement…';
+    }
+    return this.users[this.selectedNote.employeeId] || 'Chargement…';
+  }
+
+  // ============ GESTION DES FICHIERS ============
   downloadJustificatif(filename: string): void {
     if (!filename || !this.selectedNote) {
       this.showError('Aucun fichier disponible');
@@ -544,7 +758,6 @@ export class ManagerHome implements OnInit {
     }
 
     const employeeId = this.selectedNote.employeeId;
-
     this.downloadingFile = filename;
 
     this.expenseService.downloadFile(employeeId, filename).subscribe({
@@ -557,7 +770,6 @@ export class ManagerHome implements OnInit {
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-
         this.downloadingFile = null;
         this.showSuccess(`Fichier ${filename} téléchargé`);
       },
@@ -574,7 +786,6 @@ export class ManagerHome implements OnInit {
       return;
     }
     
-    // For PDF and images, open in new tab
     if (filename.endsWith('.pdf') || 
         filename.endsWith('.jpg') || 
         filename.endsWith('.jpeg') || 
@@ -584,7 +795,6 @@ export class ManagerHome implements OnInit {
       const fileUrl = `http://localhost:8082/api/expenses/files/${employeeId}/${filename}`;
       window.open(fileUrl, '_blank');      
     } else {
-      // For other types, download
       this.downloadJustificatif(filename);
     }
   }
@@ -612,182 +822,13 @@ export class ManagerHome implements OnInit {
     return 'Fichier';
   }
 
-  // Utility methods for UI notifications
+  // ============ UTILITAIRES UI ============
   private showSuccess(message: string): void {
     alert(`✅ ${message}`);
   }
   
   private showError(message: string): void {
     alert(`❌ ${message}`);
-  }
-
-  // ============ EXISTING METHODS (KEPT AS IS) ============
-
-  getStatusStats(): { 
-    pending: number, 
-    validated: number, 
-    rejected: number, 
-    reimbursed: number,
-    total: number 
-  } {
-    const pending = this.getPendingCount(this.expenseNotes);
-    const validated = this.getValidatedCount(this.expenseNotes);
-    const rejected = this.getRejectedCount(this.expenseNotes);
-    const reimbursed = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
-    const total = pending + validated + rejected + reimbursed;
-    
-    return { pending, validated, rejected, reimbursed, total };
-  }
-
-  // Méthode pour obtenir le pourcentage d'un statut
-  getStatusPercentage(count: number): string {
-    const total = this.getStatusStats().total;
-    return total > 0 ? ((count / total) * 100).toFixed(1) + '%' : '0%';
-  }
-
-  // Méthode pour obtenir le nombre de notes remboursées
-  getReimbursedCount(): number {
-    return this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
-  }
-
-  // Méthode pour obtenir le montant total par statut
-  getTotalAmountByStatus(status: ExpenseStatus): number {
-    return this.expenseNotes
-      .filter(note => note.status === status)
-      .reduce((total, note) => total + (note.totalAmount || 0), 0);
-  }
-
-  // Méthode pour calculer le taux de validation
-  getTauxValidation(): string {
-    const validated = this.getValidatedCount(this.expenseNotes);
-    const treated = validated + this.getRejectedCount(this.expenseNotes);
-    return treated > 0 ? ((validated / treated) * 100).toFixed(1) : '0.0';
-  }
-
-  // Méthode pour calculer le taux de traitement
-  getTauxTraitement(): string {
-    const total = this.expenseNotes.length;
-    const pending = this.getPendingCount(this.expenseNotes);
-    return total > 0 ? (((total - pending) / total) * 100).toFixed(1) : '0.0';
-  }
-
-  // Méthode pour obtenir la couleur d'un statut (pour le tableau)
-  getStatusColor(status: ExpenseStatus): string {
-    switch (status) {
-      case ExpenseStatus.EN_ATTENTE: return '#ffc107';
-      case ExpenseStatus.VALIDEE: return '#198754';
-      case ExpenseStatus.REFUSEE: return '#dc3545';
-      case ExpenseStatus.REMBOURSEE: return '#0dcaf0';
-      default: return '#6c757d';
-    }
-  }
-
-  // Ajoutez cette méthode pour mettre à jour les données du doughnut chart :
-  updateStatusChart(): void {
-    // Calculer les counts par statut
-    const pendingCount = this.getPendingCount(this.expenseNotes);
-    const validatedCount = this.getValidatedCount(this.expenseNotes);
-    const rejectedCount = this.getRejectedCount(this.expenseNotes);
-    const reimbursedCount = this.expenseNotes.filter(note => note.status === ExpenseStatus.REMBOURSEE).length;
-    
-    // Mettre à jour les données du doughnut chart
-    this.doughnutChartData.datasets[0].data = [
-      pendingCount,
-      validatedCount,
-      rejectedCount,
-      reimbursedCount
-    ];
-    
-    // Rafraîchir le graphique s'il est déjà rendu
-    if (this.chart) {
-      this.chart.update();
-    }
-  }
-
-  // ============ MÉTHODES POUR LES CHARTS ============
-  getCategoryTotal(categoryId: string): number {
-    return this.expenseCategoryData[categoryId]?.totalAmount || 0;
-  }
-
-  getCategoryCount(categoryId: string): number {
-    return this.expenseCategoryData[categoryId]?.count || 0;
-  }
-
-  getCategoryAverage(categoryId: string): number {
-    return this.expenseCategoryData[categoryId]?.average || 0;
-  }
-
-  getCategoryNameById(categoryId: string): string {
-    return this.expenseCategoryData[categoryId]?.name || 'Non catégorisé';
-  }
-
-  // Méthode pour obtenir la couleur d'une catégorie
-  getChartColor(index: number): string {
-    return this.chartColors[index % this.chartColors.length];
-  }
-
-  // Méthode pour calculer le total des dépenses
-  getTotalExpensesCount(): number {
-    return Object.values(this.expenseCategoryData)
-      .reduce((sum, cat) => sum + cat.count, 0);
-  }
-
-  // Méthode pour calculer le montant total de toutes les dépenses
-  getTotalExpensesAmount(): number {
-    return Object.values(this.expenseCategoryData)
-      .reduce((sum, cat) => sum + cat.totalAmount, 0);
-  }
-
-  // Méthode pour vérifier si on a des données
-  hasExpenseData(): boolean {
-    return this.expenseCategoryData && Object.keys(this.expenseCategoryData).length > 0;
-  }
-
-  // Méthode pour obtenir le pourcentage d'une catégorie
-  getCategoryPercentage(categoryId: string): string {
-    const total = this.getTotalExpensesAmount();
-    const categoryTotal = this.getCategoryTotal(categoryId);
-    return total > 0 ? ((categoryTotal / total) * 100).toFixed(1) + '%' : '0%';
-  }
-
-  // Méthode pour obtenir les catégories triées
-  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number}> {
-    return Object.keys(this.expenseCategoryData)
-      .map(key => ({
-        id: key,
-        name: this.expenseCategoryData[key].name,
-        count: this.expenseCategoryData[key].count,
-        totalAmount: this.expenseCategoryData[key].totalAmount,
-        average: this.expenseCategoryData[key].average
-      }))
-      .sort((a, b) => b.totalAmount - a.totalAmount);
-  }
-
-  // ✅ Méthodes existantes pour les statistiques
-  getPendingCount(notes: ExpenseNote[]): number {
-    return notes.filter(note => note.status === ExpenseStatus.EN_ATTENTE).length;
-  }
-
-  getValidatedCount(notes: ExpenseNote[]): number {
-    return notes.filter(note => note.status === ExpenseStatus.VALIDEE).length;
-  }
-
-  getRejectedCount(notes: ExpenseNote[]): number {
-    return notes.filter(note => note.status === ExpenseStatus.REFUSEE).length;
-  }
-
-  getTotalAmount(notes: ExpenseNote[]): number {
-    return notes.reduce((total, note) => total + (note.totalAmount || 0), 0);
-  }
-
-  getStatusClass(status?: ExpenseStatus): string {
-    switch (status) {
-      case ExpenseStatus.VALIDEE: return 'badge bg-success';
-      case ExpenseStatus.REFUSEE: return 'badge bg-danger';
-      case ExpenseStatus.EN_ATTENTE: return 'badge bg-warning text-dark';
-      case ExpenseStatus.REMBOURSEE: return 'badge bg-info';
-      default: return 'badge bg-secondary';
-    }
   }
 
   logout(): void {
@@ -803,15 +844,10 @@ export class ManagerHome implements OnInit {
     await this.authService.logout();
   }
 
-  navMob(): void {
-    // Optional: logic for mobile menu
-  }
+  navMob(): void {}
 
-  fireOutClick(): void {
-    // Optional: logic when clicking outside sidebar
-  }
+  fireOutClick(): void {}
 
-  // public method
   toggleMobOption() {
     this.menuClass = !this.menuClass;
     this.collapseStyle = this.menuClass ? 'block' : 'none';
@@ -827,51 +863,5 @@ export class ManagerHome implements OnInit {
     if (this.windowWidth < 992) {
       this.NavCollapsedMob.emit();
     }
-  }
-
-  // Méthode pour obtenir les 6 notes les plus récentes
-  getRecentNotes(): ExpenseNote[] {
-    // Trier les notes par date de création (du plus récent au plus ancien)
-    const sortedNotes = [...this.expenseNotes].sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA; // Décroissant
-    });
-    
-    // Retourner seulement les 6 premières
-    return sortedNotes.slice(0, 6);
-  }
-
-  // Optionnel : Méthode pour vérifier s'il y a plus de 6 notes
-  hasMoreNotes(): boolean {
-    return this.expenseNotes.length > 6;
-  }
-
-  // Optionnel : Méthode pour obtenir le nombre total de notes
-  getTotalNotesCount(): number {
-    return this.expenseNotes.length;
-  }
-
-  // Helper methods for popup
-  getProjectName(projectId: number): string {
-    const project = this.projects.find(p => p.id === projectId);
-    return project?.name || `Projet #${projectId}`;
-  }
-  
-  getStatusText(status?: ExpenseStatus): string {
-    switch (status) {
-      case ExpenseStatus.VALIDEE: return 'Validée';
-      case ExpenseStatus.REFUSEE: return 'Refusée';
-      case ExpenseStatus.EN_ATTENTE: return 'En attente';
-      case ExpenseStatus.REMBOURSEE: return 'Remboursée';
-      default: return 'Inconnu';
-    }
-  }
-
-  getSelectedEmployeeName(): string {
-    if (!this.selectedNote?.employeeId) {
-      return 'Chargement…';
-    }
-    return this.users[this.selectedNote.employeeId] || 'Chargement…';
   }
 }
