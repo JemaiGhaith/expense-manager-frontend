@@ -284,7 +284,44 @@ export class MyExpenseNotes implements OnInit {
     this.selectedNoteForPopup = null;
   }
 
-  onPreviewFile(filename: string) {
+
+ // ====================
+  // GESTION DES FICHIERS - VERSION FINALE AVEC SERVICE
+  // ====================
+
+  /**
+   * Prévisualisation unifiée - Délègue tout au service
+   */
+  async onPreviewFile(filename: string) {
+    if (!filename || !this.selectedNoteForPopup) {
+      alert('❌ Aucun fichier disponible');
+      return;
+    }
+
+    const employeeId = this.selectedNoteForPopup.employeeId;
+    this.downloadingFile = filename;
+
+    try {
+      if (this.expenseService.isPreviewable(filename)) {
+        // ✅ PDF/Images -> Utilise openFile() du service avec fetch + token
+        await this.expenseService.openFile(employeeId, filename);
+        console.log('📂 Fichier ouvert avec succès');
+      } else {
+        // ✅ Autres fichiers -> Téléchargement via downloadFile()
+        this.downloadFile(filename);
+      }
+    } catch (error) {
+      console.error('❌ Erreur preview fichier:', error);
+      alert('❌ Erreur lors de la prévisualisation du fichier');
+    } finally {
+      this.downloadingFile = null;
+    }
+  }
+
+  /**
+   * Téléchargement - Utilise downloadFile() du service
+   */
+  downloadFile(filename: string): void {
     if (!filename || !this.selectedNoteForPopup) {
       alert('❌ Aucun fichier disponible');
       return;
@@ -295,23 +332,23 @@ export class MyExpenseNotes implements OnInit {
 
     this.expenseService.downloadFile(employeeId, filename).subscribe({
       next: (blob) => {
-        if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
-          const url = window.URL.createObjectURL(blob);
-          window.open(url, '_blank');
-        } else {
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.URL.revokeObjectURL(url);
-          alert(`✅ Fichier ${filename} téléchargé`);
-        }
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        
+        // ✅ Utilise getFileName() du service
+        a.download = this.expenseService.getFileName(filename);
+        
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
         this.downloadingFile = null;
+        alert(`✅ Fichier ${filename} téléchargé`);
       },
-      error: () => {
+      error: (err) => {
+        console.error('❌ Erreur téléchargement:', err);
         this.downloadingFile = null;
         alert('❌ Erreur lors du téléchargement');
       }

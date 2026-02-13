@@ -1,8 +1,8 @@
-<div class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);">
+<div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content border-0 shadow-lg">
-      
-      <!-- Header -->
+
+      <!-- HEADER - Version améliorée avec couleur orange et sous-titre -->
       <div class="modal-header border-bottom">
         <div>
           <h5 class="modal-title fw-semibold" style="color: #de511a;">
@@ -16,59 +16,59 @@
         <button type="button" class="btn-close" (click)="onCancel()"></button>
       </div>
 
-      <!-- Body -->
+      <!-- BODY -->
       <div class="modal-body p-4">
         
-        <!-- Error Alert -->
+        <!-- ALERTE ERREUR -->
         <div *ngIf="error" class="alert alert-danger alert-dismissible fade show mb-4">
           <i class="feather icon-alert-triangle me-2"></i>
           {{ error }}
           <button type="button" class="btn-close" (click)="error = ''"></button>
         </div>
 
-        <!-- Formulaire -->
         <form (ngSubmit)="onSubmit()" #categoryForm="ngForm">
-          
-          <!-- Informations générales -->
+
+          <!-- ============================================= -->
+          <!-- INFORMATIONS GÉNÉRALES - Version améliorée   -->
+          <!-- ============================================= -->
           <div class="card border-0 bg-light mb-4">
             <div class="card-body">
               <h6 class="fw-semibold mb-3">
                 <i class="feather icon-info me-2" style="color: #de511a;"></i>
                 Informations générales
               </h6>
-              
+
               <div class="row g-3">
-                <!-- Nom -->
+                <!-- Nom de la catégorie -->
                 <div class="col-md-6">
                   <label class="form-label fw-semibold">
                     Nom de la catégorie <span class="text-danger">*</span>
                   </label>
-                  <input type="text" 
-                         class="form-control" 
+                  <input type="text"
+                         class="form-control"
                          [class.is-invalid]="fieldErrors['name']"
-                         [(ngModel)]="formData.name" 
+                         [(ngModel)]="formData.name"
                          name="name"
-                         (ngModelChange)="onCategoryNameChange()"
-                         placeholder="Ex: Transport, Hébergement..."
+                         placeholder="Ex: Transport, Hébergement, Restauration..."
                          required>
                   <div *ngIf="fieldErrors['name']" class="invalid-feedback">
                     {{ fieldErrors['name'] }}
                   </div>
                 </div>
-                
-                <!-- Plafond -->
+
+                <!-- Plafond de remboursement -->
                 <div class="col-md-6">
                   <label class="form-label fw-semibold">
                     Plafond de remboursement
                   </label>
                   <div class="input-group">
                     <span class="input-group-text">TND</span>
-                    <input type="number" 
-                           class="form-control" 
+                    <input type="number"
+                           class="form-control"
                            [class.is-invalid]="fieldErrors['plafond']"
-                           [(ngModel)]="formData.plafond" 
+                           [(ngModel)]="formData.plafond"
                            name="plafond"
-                           step="0.01" 
+                           step="0.01"
                            min="0"
                            placeholder="0.00">
                   </div>
@@ -77,25 +77,26 @@
                   </div>
                   <small class="text-muted">Laissez vide pour aucun plafond</small>
                 </div>
-                
+
                 <!-- Description -->
                 <div class="col-12">
                   <label class="form-label fw-semibold">Description</label>
-                  <textarea class="form-control" 
-                            [(ngModel)]="formData.description" 
+                  <textarea class="form-control"
+                            [(ngModel)]="formData.description"
                             name="description"
                             rows="2"
                             placeholder="Description optionnelle de la catégorie..."></textarea>
                 </div>
-                
+
                 <!-- Statut actif -->
                 <div class="col-12">
                   <div class="form-check form-switch">
-                    <input class="form-check-input" 
-                           type="checkbox" 
+                    <input class="form-check-input"
+                           type="checkbox"
                            id="activeStatus"
-                           [(ngModel)]="formData.active" 
-                           name="active">
+                           [(ngModel)]="formData.active"
+                           name="active"
+                           [checked]="formData.active !== false">
                     <label class="form-check-label" for="activeStatus">
                       Catégorie active
                     </label>
@@ -108,38 +109,277 @@
             </div>
           </div>
 
-          <!-- Gestion des champs -->
+          <!-- ============================================= -->
+          <!-- BIBLIOTHÈQUE DE CHAMPS EXISTANTS             -->
+          <!-- ============================================= -->
           <div class="card border-0 bg-light mb-4">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-semibold mb-0">
-                  <i class="feather icon-list me-2" style="color: #de511a;"></i>
-                  Champs spécifiques
+                  <i class="feather icon-database me-2" style="color: #de511a;"></i>
+                  Bibliothèque de champs existants
                 </h6>
-                <button type="button" class="btn btn-sm btn-primary" (click)="addField()">
-                  <i class="feather icon-plus-circle me-1"></i>
-                  Ajouter un champ
+                <button type="button" class="btn btn-sm btn-outline-primary" 
+                        (click)="showColumnLibrary = !showColumnLibrary">
+                  <i class="feather" [ngClass]="showColumnLibrary ? 'icon-chevron-up' : 'icon-chevron-down'"></i>
+                  {{ showColumnLibrary ? 'Masquer' : 'Afficher' }}
                 </button>
               </div>
               
               <p class="small text-muted mb-3">
-                Définissez les champs supplémentaires qui seront affichés pour cette catégorie.
-                Les noms des champs doivent correspondre aux colonnes de la base de données.
+                <i class="feather icon-info me-1"></i>
+                Ces champs existent déjà dans la base de données - <strong class="text-success">aucune nouvelle colonne ne sera créée</strong>
               </p>
 
-              <!-- Liste des champs -->
-              <div *ngIf="fields.length === 0" class="text-center py-4 bg-white rounded-3">
-                <i class="feather icon-inbox display-4 text-muted opacity-25 mb-3"></i>
-                <p class="text-muted mb-0">Aucun champ défini</p>
-                <small class="text-muted">Cliquez sur "Ajouter un champ" pour commencer</small>
+              <!-- Loading -->
+              <div *ngIf="loading" class="text-center py-3">
+                <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                Chargement des champs existants...
               </div>
 
-              <div *ngFor="let field of fields; let i = index" class="field-item bg-white rounded-3 p-3 mb-3">
-                <div class="d-flex justify-content-between align-items-start mb-3">
-                  <div class="d-flex align-items-center">
-                    <span class="badge bg-primary me-2">{{ i + 1 }}</span>
-                    <span class="fw-semibold">Champ #{{ i + 1 }}</span>
+              <!-- Bibliothèque -->
+              <div *ngIf="!loading && showColumnLibrary" class="bg-white rounded-3 p-3">
+                
+                <!-- Barre de recherche -->
+                <div class="input-group mb-3">
+                  <span class="input-group-text bg-light">
+                    <i class="feather icon-search"></i>
+                  </span>
+                  <input type="text" 
+                         class="form-control" 
+                         placeholder="Rechercher un champ (ex: etoile, nuit, personne...)"
+                         [(ngModel)]="columnSearchTerm"
+                         (ngModelChange)="filterColumns()"
+                         [ngModelOptions]="{standalone: true}">
+                  <button *ngIf="columnSearchTerm" type="button" 
+                          class="btn btn-outline-secondary" 
+                          (click)="columnSearchTerm = ''; filterColumns()">
+                    <i class="feather icon-x"></i>
+                  </button>
+                </div>
+
+                <!-- Liste des colonnes -->
+                <div class="column-list" style="max-height: 300px; overflow-y: auto;">
+                  <div *ngIf="filteredColumns.length === 0" class="text-center py-4">
+                    <i class="feather icon-inbox display-6 text-muted opacity-25 mb-3"></i>
+                    <p class="text-muted mb-0">Aucun champ trouvé</p>
                   </div>
+
+                  <div *ngFor="let column of filteredColumns" 
+                       class="column-item d-flex justify-content-between align-items-center p-2 border-bottom">
+                    <div>
+                      <code class="fw-semibold">{{ column.columnName }}</code>
+                      <span class="badge ms-2" 
+                            [ngClass]="{
+                              'bg-primary': column.fieldType === 'NUMBER',
+                              'bg-info': column.fieldType === 'DATE',
+                              'bg-warning': column.fieldType === 'SELECT',
+                              'bg-secondary': column.fieldType === 'TEXT',
+                              'bg-success': column.fieldType === 'TEXTAREA'
+                            }">
+                        {{ column.fieldType }}
+                      </span>
+                      <span class="badge bg-success ms-2">Existant</span>
+                      <span *ngIf="column.usageCount && column.usageCount > 0" 
+                            class="badge bg-info ms-2">
+                        {{ column.usageCount }} catégorie(s)
+                      </span>
+                    </div>
+                    <button type="button" 
+                            class="btn btn-sm" 
+                            [ngClass]="isFieldAlreadyAdded(column.columnName) ? 'btn-outline-secondary' : 'btn-outline-primary'"
+                            (click)="useExistingColumn(column)"
+                            [disabled]="isFieldAlreadyAdded(column.columnName)">
+                      <i class="feather" [ngClass]="isFieldAlreadyAdded(column.columnName) ? 'icon-check' : 'icon-plus'"></i>
+                      {{ isFieldAlreadyAdded(column.columnName) ? 'Déjà ajouté' : 'Ajouter' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================= -->
+          <!-- CRÉATION DE NOUVEAU CHAMP - AUTO-COMPLÉTION  -->
+          <!-- ALIGNEMENT CORRIGÉ - Version améliorée       -->
+          <!-- ============================================= -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-plus-circle me-2" style="color: #de511a;"></i>
+                Créer un nouveau champ
+              </h6>
+              
+              <p class="small text-muted mb-3">
+                <i class="feather icon-info me-1"></i>
+                Une <strong class="text-warning">nouvelle colonne</strong> sera ajoutée à la base de données
+              </p>
+
+<div class="row g-3">
+                <!-- Nom du champ avec auto-complétion - col-6 -->
+                <div class="col-md-6 pe-2 position-relative">
+                  <label class="form-label small fw-semibold mb-1">Nom du champ</label>
+                  <input type="text" 
+                         class="form-control" 
+                         [class.is-invalid]="fieldErrors['newField']"
+                         placeholder="ex: nombre_etoiles, service_chambre"
+                         [(ngModel)]="newFieldName"
+                         (ngModelChange)="onNewFieldNameChange()"
+                         (keydown)="onKeyDown($event)"
+                         (blur)="onBlur()"
+                         [ngModelOptions]="{standalone: true}"
+                         autocomplete="off">
+                  
+                  <!-- Suggestions d'auto-complétion -->
+                  <div *ngIf="showSuggestions && suggestions.length > 0" 
+                       class="suggestions-container position-absolute bg-white border rounded shadow-sm w-100"
+                       style="z-index: 1000; max-height: 200px; overflow-y: auto; top: 100%; left: 0; margin-top: 2px;">
+                    <div *ngFor="let suggestion of suggestions; let i = index"
+                         class="suggestion-item p-2 cursor-pointer"
+                         [class.active]="i === activeSuggestionIndex"
+                         (mousedown)="selectSuggestion(suggestion)"
+                         style="cursor: pointer; transition: background-color 0.2s;">
+                      <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                          <code class="fw-semibold" style="color: #0d6efd;">{{ suggestion.columnName }}</code>
+                          <span class="badge ms-2" 
+                                [ngClass]="{
+                                  'bg-primary': suggestion.fieldType === 'NUMBER',
+                                  'bg-info': suggestion.fieldType === 'DATE',
+                                  'bg-warning': suggestion.fieldType === 'SELECT',
+                                  'bg-secondary': suggestion.fieldType === 'TEXT',
+                                  'bg-success': suggestion.fieldType === 'TEXTAREA'
+                                }">
+                            {{ suggestion.fieldType }}
+                          </span>
+                        </div>
+                        <small class="text-success">
+                          <i class="feather icon-check-circle"></i> Existant
+                        </small>
+                      </div>
+                      <small class="text-muted d-block" *ngIf="suggestion.fieldOptions">
+                        Options: {{ parseFieldOptions(suggestion.fieldOptions) }}
+                      </small>
+                      <small class="text-muted d-block" *ngIf="suggestion.usageCount && suggestion.usageCount > 0">
+                        Utilisé dans {{ suggestion.usageCount }} catégorie(s)
+                      </small>
+                    </div>
+                  </div>
+
+                  <!-- Message si le champ existe déjà -->
+                  <div *ngIf="getExistingColumnInfo() && !isFieldAlreadyAdded(getExistingColumnInfo()!.columnName)" 
+                       class="mt-1 small text-info">
+                    <i class="feather icon-info me-1"></i>
+                    Ce champ existe déjà ({{ getExistingColumnInfo()?.fieldType }}). 
+                    <a href="javascript:void(0)" (click)="selectSuggestion(getExistingColumnInfo()!)" class="text-primary">
+                      Cliquez ici pour l'utiliser
+                    </a>
+                  </div>
+
+                  <!-- Message d'erreur -->
+                  <div *ngIf="fieldErrors['newField']" class="invalid-feedback d-block">
+                    {{ fieldErrors['newField'] }}
+                  </div>
+                  <small class="text-muted">Utilisez des minuscules et underscores</small>
+                </div>
+                
+                <!-- Type de champ - col-3 -->
+                <div class="col-md-3 px-2">
+                  <label class="form-label small fw-semibold mb-1">Type</label>
+                  <select class="form-select" 
+                          [(ngModel)]="newFieldType"
+                          [ngModelOptions]="{standalone: true}">
+                    <option *ngFor="let type of fieldTypes" [value]="type.value">
+                      {{ type.label }}
+                    </option>
+                  </select>
+                </div>
+                
+                <!-- Bouton Ajouter - col-2 -->
+                <div class="col-md-2 ps-2">
+                  <label class="form-label small fw-semibold mb-1 invisible">Action</label>
+                  <button type="button" class="btn btn-primary w-100" 
+                          (click)="addNewField()"
+                          [disabled]="!newFieldName?.trim()">
+                    <i class="feather icon-plus"></i> Ajouter
+                  </button>
+                </div>
+                
+                <!-- Espace supplémentaire pour équilibrer (col-1) -->
+                <div class="col-md-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================= -->
+          <!-- LISTE DES CHAMPS SÉLECTIONNÉS - Version améliorée -->
+          <!-- AVEC AFFICHAGE DU TYPE POUR CHAMPS EXISTANTS -->
+          <!-- ============================================= -->
+          <div class="card border-0 bg-light">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-semibold mb-0">
+                  <i class="feather icon-list me-2" style="color: #de511a;"></i>
+                  Champs sélectionnés
+                  <span class="badge bg-primary ms-2">{{ fields.length }}</span>
+                </h6>
+                <button type="button" class="btn btn-sm btn-primary" (click)="addField()">
+                  <i class="feather icon-plus-circle me-1"></i>
+                  Champ vide
+                </button>
+              </div>
+
+              <!-- Aucun champ -->
+              <div *ngIf="fields.length === 0" class="text-center py-4 bg-white rounded-3">
+                <i class="feather icon-inbox display-4 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucun champ sélectionné</p>
+                <small class="text-muted">
+                  Utilisez la bibliothèque ou créez un nouveau champ
+                </small>
+              </div>
+
+              <!-- Liste des champs -->
+              <div *ngFor="let field of fields; let i = index" 
+                   class="field-item bg-white rounded-3 p-3 mb-3"
+                   [ngClass]="{'border-start border-success border-4': isExistingField(field)}">
+                
+                <!-- En-tête du champ avec contrôles -->
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                  <div class="d-flex align-items-center flex-wrap gap-2">
+                    <span class="badge bg-primary me-2">{{ i + 1 }}</span>
+                    
+                    <!-- Badge EXISTANT / NOUVEAU -->
+                    <span class="badge me-2" 
+                          [ngClass]="{
+                            'bg-success': isExistingField(field),
+                            'bg-warning text-dark': !isExistingField(field)
+                          }">
+                      <i class="feather" 
+                         [ngClass]="{
+                           'icon-check-circle': isExistingField(field),
+                           'icon-plus-circle': !isExistingField(field)
+                         }"></i>
+                      {{ isExistingField(field) ? 'EXISTANT' : 'NOUVEAU' }}
+                    </span>
+                    
+                    <span class="fw-semibold">{{ field.fieldName || 'Nouveau champ' }}</span>
+                    
+                    <!-- ✅ AFFICHAGE DU TYPE POUR CHAMP EXISTANT (AJOUTÉ) -->
+                    <span *ngIf="isExistingField(field)" 
+                          class="badge ms-2"
+                          [ngClass]="{
+                            'bg-primary': getColumnType(field.fieldName) === 'NUMBER',
+                            'bg-info': getColumnType(field.fieldName) === 'DATE',
+                            'bg-warning': getColumnType(field.fieldName) === 'SELECT',
+                            'bg-secondary': getColumnType(field.fieldName) === 'TEXT',
+                            'bg-success': getColumnType(field.fieldName) === 'TEXTAREA'
+                          }">
+                      <i class="feather icon-tag me-1"></i>
+                      {{ getColumnType(field.fieldName) }}
+                    </span>
+                  </div>
+                  
+                  <!-- Boutons de contrôle -->
                   <div class="btn-group btn-group-sm">
                     <button type="button" class="btn btn-outline-secondary" 
                             (click)="moveFieldUp(i)" [disabled]="i === 0">
@@ -156,81 +396,75 @@
                   </div>
                 </div>
 
+                <!-- Détails du champ -->
                 <div class="row g-3">
-                  <!-- Nom du champ avec suggestions -->
+                  <!-- Nom du champ -->
                   <div class="col-md-4">
                     <label class="form-label small fw-semibold">
                       Nom du champ <span class="text-danger">*</span>
                     </label>
-                    
-                    <!-- Sélecteur de champs prédéfinis -->
-                    <div *ngIf="predefinedFields.length > 0" class="mb-2">
-                      <select class="form-select form-select-sm" 
-                              (change)="onPredefinedFieldSelect(field, $event)">
-                        <option value="">-- Sélectionner un champ prédéfini --</option>
-                        <option *ngFor="let pf of predefinedFields" [value]="pf.value">
-                          {{ pf.label }}
-                        </option>
-                      </select>
-                      <small class="text-muted">Ou saisissez manuellement</small>
-                    </div>
-
                     <input type="text" 
-                           class="form-control mt-2"
+                           class="form-control form-control-sm"
                            [class.is-invalid]="fieldErrors['field_' + i + '_name']"
                            [(ngModel)]="field.fieldName" 
                            [name]="'field_' + i + '_name'"
-                           placeholder="Ex: depart, destination..."
+                           placeholder="ex: depart, destination..."
+                           (input)="onFieldNameChange(field, i)"
                            required>
                     <div *ngIf="fieldErrors['field_' + i + '_name']" class="invalid-feedback">
                       {{ fieldErrors['field_' + i + '_name'] }}
                     </div>
-                    <small class="text-muted">Nom technique de la colonne</small>
+                    
+                    <!-- Message informatif si le champ existe déjà (NON BLOQUANT) -->
+                    <div *ngIf="isExistingFieldName(field.fieldName) && !isFieldAlreadyAdded(field.fieldName, i)" 
+                         class="mt-1 small text-info">
+                      <i class="feather icon-info me-1"></i>
+                      Le champ "{{ field.fieldName }}" existe déjà 
+                      <span class="badge bg-secondary">{{ getColumnType(field.fieldName) }}</span>. 
+                      <a href="javascript:void(0)" (click)="useExistingFieldName(field, i)" class="text-primary">
+                        Utiliser
+                      </a>
+                    </div>
+                    
+                    <small class="text-muted">
+                      {{ isExistingField(field) ? 'Champ existant - réutilisé' : 'Nom technique' }}
+                    </small>
                   </div>
 
                   <!-- Type de champ -->
                   <div class="col-md-3">
                     <label class="form-label small fw-semibold">
-                      Type de champ <span class="text-danger">*</span>
+                      Type <span class="text-danger">*</span>
                     </label>
-                    <select class="form-select"
+                    <select class="form-select form-select-sm"
                             [(ngModel)]="field.fieldType" 
                             [name]="'field_' + i + '_type'"
-                            (ngModelChange)="onFieldTypeChange(field)">
+                            (ngModelChange)="onFieldTypeChange(field)"
+                            [disabled]="isExistingField(field)">
                       <option *ngFor="let type of fieldTypes" [value]="type.value">
                         {{ type.label }}
                       </option>
                     </select>
+                    <small *ngIf="isExistingField(field)" class="text-muted">
+                      Type: {{ field.fieldType }}
+                    </small>
                   </div>
 
-                  <!-- Options pour SELECT -->
-                  <div class="col-md-5" *ngIf="isSelectField(field.fieldType)">
+                  <!-- Options pour les champs de type SELECT -->
+                  <div class="col-md-3" *ngIf="field.fieldType === 'SELECT'">
                     <label class="form-label small fw-semibold">
                       Options <span class="text-danger">*</span>
                     </label>
                     <input type="text" 
-                           class="form-control"
+                           class="form-control form-control-sm"
                            [class.is-invalid]="fieldErrors['field_' + i + '_options']"
                            [value]="parseFieldOptions(field.fieldOptions)"
                            (input)="updateFieldOptions(field, $any($event.target).value)"
+                           [disabled]="isExistingField(field)"
                            placeholder="Option1, Option2, Option3...">
                     <div *ngIf="fieldErrors['field_' + i + '_options']" class="invalid-feedback">
                       {{ fieldErrors['field_' + i + '_options'] }}
                     </div>
-                    <small class="text-muted">Séparez les options par des virgules</small>
-                  </div>
-
-                  <!-- Ordre d'affichage -->
-                  <div class="col-md-2">
-                    <label class="form-label small fw-semibold">
-                      Ordre
-                    </label>
-                    <input type="number" 
-                           class="form-control"
-                           [(ngModel)]="field.displayOrder" 
-                           [name]="'field_' + i + '_order'"
-                           min="1"
-                           readonly>
                   </div>
 
                   <!-- Champ requis -->
@@ -242,22 +476,39 @@
                              [id]="'required_' + i"
                              [(ngModel)]="field.required" 
                              [name]="'field_' + i + '_required'">
-                      <label class="form-check-label" [for]="'required_' + i">
+                      <label class="form-check-label small" [for]="'required_' + i">
                         Requis
                       </label>
                     </div>
+                  </div>
+                </div>
+
+                <!-- Message pour champ existant -->
+                <div *ngIf="isExistingField(field)" class="mt-2 text-success small">
+                  <i class="feather icon-check-circle me-1"></i>
+                  Champ réutilisé - aucune nouvelle colonne créée
+                </div>
+                
+                <!-- Aperçu des options pour SELECT -->
+                <div *ngIf="field.fieldType === 'SELECT' && field.fieldOptions" class="mt-2">
+                  <small class="text-muted">Aperçu des options:</small>
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    <span *ngFor="let opt of parseFieldOptions(field.fieldOptions).split(', ')" 
+                          class="badge bg-light text-dark border">
+                      {{ opt }}
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Boutons d'action -->
-          <div class="d-flex justify-content-end gap-2">
+          <!-- BOUTONS D'ACTION - Version améliorée -->
+          <div class="d-flex justify-content-end gap-2 mt-4">
             <button type="button" class="btn btn-outline-secondary" (click)="onCancel()">
               <i class="feather icon-x me-2"></i>Annuler
             </button>
-            <button type="submit" class="btn btn-primary" [disabled]="submitting">
+            <button type="submit" class="btn btn-primary" [disabled]="submitting" style="background-color: #de511a; border-color: #de511a;">
               <span *ngIf="submitting">
                 <span class="spinner-border spinner-border-sm me-2"></span>
                 Enregistrement...
@@ -275,5 +526,5 @@
   </div>
 </div>
 
-<!-- Backdrop -->
+<!-- BACKDROP -->
 <div class="modal-backdrop fade show"></div>

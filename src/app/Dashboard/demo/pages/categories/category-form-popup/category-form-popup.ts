@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CategoryService, Category, CategoryField, CategoryRequest } from '../../../../../../services/category.service';
+import { CategoryService, Category, CategoryField, CategoryRequest, ColumnInfo } from '../../../../../../services/category.service';
 
 @Component({
   selector: 'app-category-form-popup',
@@ -30,17 +30,29 @@ export class CategoryFormPopupComponent implements OnInit {
   // Champs du formulaire
   fields: CategoryField[] = [];
 
+  // ✅ BIBLIOTHÈQUE - Colonnes existantes AVEC LEUR TYPE
+  availableColumns: ColumnInfo[] = [];
+  columnSearchTerm: string = '';
+  filteredColumns: ColumnInfo[] = [];
+  showColumnLibrary: boolean = false;
+
+  // ✅ AUTO-COMPLÉTION
+  showSuggestions: boolean = false;
+  suggestions: ColumnInfo[] = [];
+  activeSuggestionIndex: number = -1;
+
   // Types de champs disponibles
   fieldTypes = [
-    { value: 'TEXT', label: 'Texte court' },
-    { value: 'TEXTAREA', label: 'Zone de texte' },
-    { value: 'NUMBER', label: 'Nombre' },
-    { value: 'DATE', label: 'Date' },
-    { value: 'SELECT', label: 'Liste déroulante' }
+    { value: 'TEXT' as const, label: 'Texte court' },
+    { value: 'TEXTAREA' as const, label: 'Zone de texte' },
+    { value: 'NUMBER' as const, label: 'Nombre' },
+    { value: 'DATE' as const, label: 'Date' },
+    { value: 'SELECT' as const, label: 'Liste déroulante' }
   ];
 
-  // Noms de champs prédéfinis par catégorie
-  predefinedFields: { value: string; label: string }[] = [];
+  // ✅ Nouveau champ
+  newFieldName: string = '';
+  newFieldType: 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT' | 'TEXTAREA' = 'TEXT';
 
   // États
   loading = false;
@@ -52,12 +64,284 @@ export class CategoryFormPopupComponent implements OnInit {
 
   ngOnInit(): void {
     this.initializeForm();
-    this.loadPredefinedFields();
+    this.loadAvailableColumnsWithType();
+  }
+
+  // ✅ Charger les colonnes existantes AVEC LEUR TYPE
+  loadAvailableColumnsWithType(): void {
+    this.loading = true;
+    this.categoryService.getAvailableColumnsWithType().subscribe({
+      next: (columns) => {
+        this.availableColumns = columns;
+        this.filteredColumns = columns;
+        this.loading = false;
+        console.log('📚 Bibliothèque chargée:', columns.length, 'colonnes avec types');
+        
+        // ✅ Mettre à jour les types des champs existants
+        this.updateExistingFieldsTypes();
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement colonnes avec type:', err);
+        this.loadAvailableColumns();
+      }
+    });
+  }
+
+  // ✅ Fallback: charger sans type
+  loadAvailableColumns(): void {
+    this.categoryService.getAvailableColumns().subscribe({
+      next: (columns) => {
+        this.availableColumns = columns.map(col => ({
+          columnName: col,
+          dataType: 'unknown',
+          fieldType: this.categoryService.guessFieldType(col),
+          usageCount: 0
+        }));
+        this.filteredColumns = this.availableColumns;
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement colonnes:', err);
+        this.loading = false;
+      }
+    });
+  }
+
+  // ✅ Mettre à jour les types des champs existants
+  updateExistingFieldsTypes(): void {
+    this.fields.forEach(field => {
+      const columnInfo = this.availableColumns.find(c => c.columnName === field.fieldName);
+      if (columnInfo) {
+        field.fieldType = columnInfo.fieldType;
+        field.isExisting = true;
+        if (columnInfo.fieldOptions) {
+          field.fieldOptions = columnInfo.fieldOptions;
+        }
+      }
+    });
+  }
+
+  // ✅ Filtrer les colonnes
+  filterColumns(): void {
+    if (!this.columnSearchTerm) {
+      this.filteredColumns = this.availableColumns;
+    } else {
+      const term = this.columnSearchTerm.toLowerCase();
+      this.filteredColumns = this.availableColumns.filter(col => 
+        col.columnName.toLowerCase().includes(term)
+      );
+    }
+  }
+
+  // ====================
+  // ✅ AUTO-COMPLÉTION
+  // ====================
+  
+  onNewFieldNameChange(): void {
+    const value = this.newFieldName?.trim().toLowerCase();
+    
+    if (!value || value.length < 2) {
+      this.showSuggestions = false;
+      this.suggestions = [];
+      this.activeSuggestionIndex = -1;
+      return;
+    }
+
+    this.suggestions = this.availableColumns
+      .filter(col => 
+        col.columnName.toLowerCase().includes(value) &&
+        !this.fields.some(f => f.fieldName === col.columnName)
+      )
+      .slice(0, 5);
+
+    this.showSuggestions = this.suggestions.length > 0;
+    this.activeSuggestionIndex = -1;
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    if (!this.showSuggestions) return;
+
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        this.activeSuggestionIndex = Math.min(
+          this.activeSuggestionIndex + 1, 
+          this.suggestions.length - 1
+        );
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.activeSuggestionIndex = Math.max(this.activeSuggestionIndex - 1, -1);
+        break;
+      case 'Enter':
+        event.preventDefault();
+        if (this.activeSuggestionIndex >= 0) {
+          this.selectSuggestion(this.suggestions[this.activeSuggestionIndex]);
+        }
+        break;
+      case 'Escape':
+        this.showSuggestions = false;
+        this.suggestions = [];
+        this.activeSuggestionIndex = -1;
+        break;
+    }
+  }
+
+  onBlur(): void {
+    setTimeout(() => {
+      this.showSuggestions = false;
+    }, 200);
+  }
+
+  selectSuggestion(suggestion: ColumnInfo): void {
+    this.useExistingColumn(suggestion);
+    this.newFieldName = '';
+    this.showSuggestions = false;
+    this.suggestions = [];
+    this.activeSuggestionIndex = -1;
+  }
+
+  getExistingColumnInfo(): ColumnInfo | null {
+    if (!this.newFieldName?.trim()) return null;
+    const fieldName = this.categoryService.toSnakeCase(this.newFieldName);
+    return this.availableColumns.find(c => c.columnName === fieldName) || null;
+  }
+
+  // ✅ Vérifier si un champ est déjà ajouté (avec exclusion d'index)
+  isFieldAlreadyAdded(columnName: string, currentIndex: number = -1): boolean {
+    if (!columnName) return false;
+    const normalizedName = this.categoryService.toSnakeCase(columnName);
+    return this.fields.some((f, idx) => 
+      idx !== currentIndex && f.fieldName === normalizedName
+    );
+  }
+
+  // ✅ Vérifier si un nom de champ existe dans la bibliothèque
+  isExistingFieldName(fieldName: string): boolean {
+    if (!fieldName) return false;
+    const normalizedName = this.categoryService.toSnakeCase(fieldName);
+    return this.availableColumns.some(c => c.columnName === normalizedName);
+  }
+
+  // ✅ Utiliser un champ existant depuis la saisie
+  useExistingFieldName(field: CategoryField, index: number): void {
+    const normalizedName = this.categoryService.toSnakeCase(field.fieldName);
+    const columnInfo = this.availableColumns.find(c => c.columnName === normalizedName);
+    
+    if (columnInfo) {
+      field.fieldName = columnInfo.columnName;
+      field.fieldType = columnInfo.fieldType;
+      field.fieldOptions = columnInfo.fieldOptions || 
+        (columnInfo.fieldType === 'SELECT' ? 
+          JSON.stringify(this.categoryService.getDefaultOptionsForFieldType(columnInfo.columnName)) : 
+          undefined);
+      field.isExisting = true;
+      
+      this.fields.forEach((f, idx) => {
+        f.displayOrder = idx + 1;
+      });
+      
+      this.updateFormFields();
+    }
+  }
+
+  // ✅ Gérer le changement du nom du champ
+  onFieldNameChange(field: CategoryField, index: number): void {
+    if (!field.fieldName) return;
+    
+    const normalizedName = this.categoryService.toSnakeCase(field.fieldName);
+    field.fieldName = normalizedName;
+    
+    const columnInfo = this.availableColumns.find(c => c.columnName === normalizedName);
+    
+    if (columnInfo) {
+      // ✅ Champ existant - informer mais ne pas bloquer
+      field.isExisting = true;
+      // Suggérer le type mais ne pas écraser si déjà défini
+      if (!field.fieldType || field.fieldType === 'TEXT') {
+        field.fieldType = columnInfo.fieldType;
+      }
+      if (columnInfo.fieldOptions && !field.fieldOptions) {
+        field.fieldOptions = columnInfo.fieldOptions;
+      }
+    } else {
+      // ✅ Nouveau champ
+      field.isExisting = false;
+    }
+    
+    this.updateFormFields();
+  }
+
+  // ✅ Utiliser une colonne EXISTANTE depuis la bibliothèque
+  useExistingColumn(column: ColumnInfo): void {
+    if (this.isFieldAlreadyAdded(column.columnName)) {
+      alert(`Le champ "${column.columnName}" est déjà ajouté !`);
+      return;
+    }
+
+    const newField: CategoryField = {
+      fieldName: column.columnName,
+      fieldType: column.fieldType,
+      fieldOptions: column.fieldOptions || (column.fieldType === 'SELECT' ? 
+        JSON.stringify(this.categoryService.getDefaultOptionsForFieldType(column.columnName)) : undefined),
+      required: false,
+      displayOrder: this.fields.length + 1,
+      isExisting: true
+    };
+
+    this.fields.push(newField);
+    this.updateFormFields();
+    this.showColumnLibrary = false;
+    this.columnSearchTerm = '';
+  }
+
+  // ✅ Ajouter un NOUVEAU champ
+  addNewField(): void {
+    if (!this.newFieldName?.trim()) {
+      alert('Veuillez entrer un nom de champ');
+      return;
+    }
+
+    const fieldName = this.categoryService.toSnakeCase(this.newFieldName);
+    
+    if (!fieldName) {
+      alert('Nom de champ invalide');
+      return;
+    }
+
+    if (this.fields.some(f => f.fieldName === fieldName)) {
+      alert('Ce champ est déjà ajouté !');
+      return;
+    }
+
+    const existingColumn = this.availableColumns.find(c => c.columnName === fieldName);
+    
+    if (existingColumn) {
+      if (confirm(`Le champ "${fieldName}" existe déjà (type: ${existingColumn.fieldType}). Voulez-vous l'utiliser ?`)) {
+        this.useExistingColumn(existingColumn);
+      }
+      this.newFieldName = '';
+      return;
+    }
+
+    const newField: CategoryField = {
+      fieldName: fieldName,
+      fieldType: this.newFieldType,
+      fieldOptions: this.newFieldType === 'SELECT' ? 
+        '["Option1","Option2","Option3"]' : undefined,
+      required: false,
+      displayOrder: this.fields.length + 1,
+      isExisting: false
+    };
+
+    this.fields.push(newField);
+    this.updateFormFields();
+    this.newFieldName = '';
+    this.showSuggestions = false;
   }
 
   initializeForm(): void {
     if (this.editMode && this.category) {
-      // Mode édition
       this.formData = {
         name: this.category.name,
         plafond: this.category.plafond,
@@ -66,29 +350,28 @@ export class CategoryFormPopupComponent implements OnInit {
         fields: this.category.fields ? [...this.category.fields] : []
       };
       this.fields = this.category.fields ? [...this.category.fields] : [];
+      
+      // ✅ Marquer les champs existants APRÈS chargement des colonnes
+      setTimeout(() => {
+        this.fields.forEach(field => {
+          if (this.availableColumns.some(c => c.columnName === field.fieldName)) {
+            field.isExisting = true;
+          }
+        });
+      });
     } else {
-      // Mode création
       this.formData = this.categoryService.createEmptyCategory();
       this.fields = [];
     }
   }
 
-  loadPredefinedFields(): void {
-    // Charger les champs prédéfinis basés sur le nom de la catégorie
-    if (this.formData.name) {
-      this.predefinedFields = this.categoryService.getFieldNamesByCategory(this.formData.name);
-    }
-  }
-
-  onCategoryNameChange(): void {
-    this.loadPredefinedFields();
-  }
-
   // ====================
   // GESTION DES CHAMPS
   // ====================
+  
   addField(): void {
     const newField = this.categoryService.createEmptyField(this.fields.length + 1);
+    newField.isExisting = false; // ✅ S'assurer que le flag est false
     this.fields.push(newField);
     this.updateFormFields();
   }
@@ -96,7 +379,6 @@ export class CategoryFormPopupComponent implements OnInit {
   removeField(index: number): void {
     if (this.fields.length > 0) {
       this.fields.splice(index, 1);
-      // Réordonner les displayOrder
       this.fields.forEach((field, idx) => {
         field.displayOrder = idx + 1;
       });
@@ -107,7 +389,6 @@ export class CategoryFormPopupComponent implements OnInit {
   moveFieldUp(index: number): void {
     if (index > 0) {
       [this.fields[index - 1], this.fields[index]] = [this.fields[index], this.fields[index - 1]];
-      // Mettre à jour les displayOrder
       this.fields.forEach((field, idx) => {
         field.displayOrder = idx + 1;
       });
@@ -118,7 +399,6 @@ export class CategoryFormPopupComponent implements OnInit {
   moveFieldDown(index: number): void {
     if (index < this.fields.length - 1) {
       [this.fields[index], this.fields[index + 1]] = [this.fields[index + 1], this.fields[index]];
-      // Mettre à jour les displayOrder
       this.fields.forEach((field, idx) => {
         field.displayOrder = idx + 1;
       });
@@ -127,23 +407,12 @@ export class CategoryFormPopupComponent implements OnInit {
   }
 
   onFieldTypeChange(field: CategoryField): void {
-    // Réinitialiser les options si ce n'est pas un SELECT
     if (field.fieldType !== 'SELECT') {
       field.fieldOptions = undefined;
     } else {
-      // Ajouter des options par défaut
-      field.fieldOptions = JSON.stringify(this.categoryService.getDefaultOptionsForFieldType(field.fieldName));
-    }
-  }
-
-  onPredefinedFieldSelect(field: CategoryField, event: any): void {
-    const selectedValue = event.target.value;
-    if (selectedValue) {
-      field.fieldName = selectedValue;
-      // Charger les options par défaut si c'est un SELECT
-      if (field.fieldType === 'SELECT') {
-        field.fieldOptions = JSON.stringify(this.categoryService.getDefaultOptionsForFieldType(selectedValue));
-      }
+      field.fieldOptions = JSON.stringify(
+        this.categoryService.getDefaultOptionsForFieldType(field.fieldName)
+      );
     }
   }
 
@@ -152,7 +421,6 @@ export class CategoryFormPopupComponent implements OnInit {
     field.fieldOptions = JSON.stringify(options);
   }
 
-  // Mettre à jour formData.fields à partir de this.fields
   updateFormFields(): void {
     this.formData.fields = [...this.fields];
   }
@@ -160,22 +428,20 @@ export class CategoryFormPopupComponent implements OnInit {
   // ====================
   // VALIDATION ET SOUMISSION
   // ====================
+  
   validateForm(): boolean {
     this.fieldErrors = {};
     
-    // Validation du nom
     if (!this.formData.name || this.formData.name.trim() === '') {
       this.fieldErrors['name'] = 'Le nom de la catégorie est requis';
       return false;
     }
     
-    // Validation du plafond
     if (this.formData.plafond && this.formData.plafond < 0) {
       this.fieldErrors['plafond'] = 'Le plafond ne peut pas être négatif';
       return false;
     }
     
-    // Validation des champs
     for (let i = 0; i < this.fields.length; i++) {
       const field = this.fields[i];
       if (!field.fieldName || field.fieldName.trim() === '') {
@@ -199,7 +465,6 @@ export class CategoryFormPopupComponent implements OnInit {
     this.submitting = true;
     this.error = '';
 
-    // Mettre à jour formData.fields
     this.updateFormFields();
 
     const action = this.editMode && this.category?.id
@@ -226,6 +491,7 @@ export class CategoryFormPopupComponent implements OnInit {
   // ====================
   // UTILITAIRES
   // ====================
+  
   isSelectField(fieldType: string): boolean {
     return fieldType === 'SELECT';
   }
@@ -240,13 +506,17 @@ export class CategoryFormPopupComponent implements OnInit {
     }
   }
 
-  formatFieldOptions(options?: string): string {
-    if (!options) return '';
-    try {
-      const parsed = JSON.parse(options);
-      return Array.isArray(parsed) ? parsed.join(', ') : '';
-    } catch {
-      return options;
+  isExistingField(field: CategoryField): boolean {
+    // ✅ Priorité au flag explicite
+    if (field && field.isExisting === true) {
+      return true;
     }
+    // ✅ Sinon vérifier dans la bibliothèque
+    return this.availableColumns.some(c => c.columnName === field.fieldName);
+  }
+
+  getColumnType(columnName: string): string {
+    const column = this.availableColumns.find(c => c.columnName === columnName);
+    return column ? column.fieldType : 'TEXT';
   }
 }
