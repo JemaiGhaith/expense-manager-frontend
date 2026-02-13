@@ -414,56 +414,86 @@ loadCategories(): Promise<void> {
       }
     });
   }
-  
+
+ // ============ GESTION DES FICHIERS ============
   // ====================
-  // TÉLÉCHARGEMENT FICHIERS
+  // GESTION DES FICHIERS - VERSION FINALE AVEC SERVICE
   // ====================
-  downloadJustificatif(filename: string): void {
-    if (!filename || !this.selectedNote) {
+
+  /**
+   * Prévisualisation unifiée - Délègue tout au service
+   */
+  async previewFile(filename: string): Promise<void> {
+    if (!filename) {
       this.showError('Aucun fichier disponible');
+      return;
+    }
+    
+    if (!this.selectedNote?.employeeId) {
+      this.showError('Information employé manquante');
       return;
     }
 
     const employeeId = this.selectedNote.employeeId;
     this.downloadingFile = filename;
 
-    this.expenseApi.downloadFile(employeeId, filename).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-        this.downloadingFile = null;
-        this.showSuccess(`Fichier ${filename} téléchargé`);
-      },
-      error: () => {
-        this.downloadingFile = null;
-        this.showError('Erreur lors du téléchargement');
+    try {
+      if (this.expenseApi.isPreviewable(filename)) {
+        // ✅ PDF/Images -> Utilise openFile() du service avec fetch + token
+        await this.expenseApi.openFile(employeeId, filename);
+        console.log('📂 Fichier ouvert avec succès');
+      } else {
+        // ✅ Autres fichiers -> Téléchargement via downloadFile()
+        await this.downloadJustificatif(filename);
       }
-    });
+    } catch (error) {
+      console.error('❌ Erreur preview fichier:', error);
+      this.showError('Erreur lors de la prévisualisation du fichier');
+    } finally {
+      this.downloadingFile = null;
+    }
   }
 
-  previewFile(filename: string): void {
-    if (!filename) {
-      this.showError('Aucun fichier disponible');
-      return;
-    }
-    
-    if (filename.endsWith('.pdf') || 
-        filename.endsWith('.jpg') || 
-        filename.endsWith('.jpeg') || 
-        filename.endsWith('.png')) {
-      
-      const employeeId = this.selectedNote?.employeeId;
-      const fileUrl = `http://localhost:8082/api/expenses/files/${employeeId}/${filename}`;
-      window.open(fileUrl, '_blank');      
-    } else {
-      this.downloadJustificatif(filename);
-    }
+  /**
+   * Téléchargement - Utilise downloadFile() du service
+   */
+  downloadJustificatif(filename: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (!filename || !this.selectedNote) {
+        this.showError('Aucun fichier disponible');
+        reject('Aucun fichier disponible');
+        return;
+      }
+
+      const employeeId = this.selectedNote.employeeId;
+      this.downloadingFile = filename;
+
+      this.expenseApi.downloadFile(employeeId, filename).subscribe({
+        next: (blob) => {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          
+          // ✅ Utilise getFileName() du service
+          a.download = this.expenseApi.getFileName(filename);
+          
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+          
+          this.downloadingFile = null;
+          this.showSuccess(`Fichier ${filename} téléchargé`);
+          resolve();
+        },
+        error: (err) => {
+          console.error('❌ Erreur téléchargement:', err);
+          this.downloadingFile = null;
+          this.showError('Erreur lors du téléchargement');
+          reject(err);
+        }
+      });
+    });
   }
   
   getFileIcon(filename: string): string {

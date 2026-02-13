@@ -307,39 +307,74 @@ export class EmployeeHome implements OnInit {
     this.cdr.detectChanges();
   }
 
-  onPreviewFile(filename: string) {
-    if (!filename || !this.selectedNoteForPopup) {
-      alert('❌ Aucun fichier disponible');
-      return;
-    }
+   // ====================
+// GESTION DES FICHIERS
+// ====================
+// ====================
+// GESTION DES FICHIERS - VERSION SIMPLIFIÉE
+// ====================
 
-    const employeeId = this.selectedNoteForPopup.employeeId;
-    this.downloadingFile = filename;
-
-    this.expenseService.downloadFile(employeeId, filename).subscribe({
-      next: (blob) => {
-        if (/\.(pdf|jpg|jpeg|png)$/i.test(filename)) {
-          const url = window.URL.createObjectURL(blob);
-          window.open(url, '_blank');
-        } else {
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.URL.revokeObjectURL(url);
-          alert(`✅ Fichier ${filename} téléchargé`);
-        }
-        this.downloadingFile = null;
-      },
-      error: () => {
-        this.downloadingFile = null;
-        alert('❌ Erreur lors du téléchargement');
-      }
-    });
+async onPreviewFile(filename: string) {
+  if (!filename || !this.selectedNoteForPopup) {
+    alert('❌ Aucun fichier disponible');
+    return;
   }
+
+  const employeeId = this.selectedNoteForPopup.employeeId;
+  
+  if (this.expenseService.isPreviewable(filename)) {
+    // ✅ Utilise la nouvelle méthode openFile() du service
+    try {
+      this.downloadingFile = filename;
+      await this.expenseService.openFile(employeeId, filename);
+      this.downloadingFile = null;
+    } catch (error) {
+      this.downloadingFile = null;
+      alert('❌ Erreur lors de la prévisualisation');
+    }
+  } else {
+    this.downloadFile(filename);
+  }
+}
+
+downloadFile(filename: string): void {
+  if (!filename || !this.selectedNoteForPopup) {
+    alert('❌ Aucun fichier disponible');
+    return;
+  }
+
+  const employeeId = this.selectedNoteForPopup.employeeId;
+  this.downloadingFile = filename;
+
+  this.expenseService.downloadFile(employeeId, filename).subscribe({
+    next: (blob) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.expenseService.getFileName(filename); // ✅ Utilise le service
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      this.downloadingFile = null;
+      alert(`✅ Fichier ${filename} téléchargé`);
+    },
+    error: (err) => {
+      console.error('❌ Erreur téléchargement:', err);
+      this.downloadingFile = null;
+      alert('❌ Erreur lors du téléchargement');
+    }
+  });
+}
+
+// ✅ SUPPRIMEZ getFileName() du composant - on utilise celle du service
+
+// ✅ Méthode utilitaire pour extraire le nom du fichier
+getFileName(filePath: string): string {
+  if (!filePath) return '';
+  const parts = filePath.split(/[\/\\]/);
+  return parts[parts.length - 1];
+}
 
   // ===== NOTIFICATIONS =====
   private generateNotifications(): void {

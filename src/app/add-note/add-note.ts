@@ -29,6 +29,7 @@ export interface ExpenseLine {
   expenseDate: string;
   description: string;
   justificatifPath?: string;
+  [key: string]: any;  // ← CECI EST LA SOLUTION MAGIQUE !
 
   // Champs spécifiques - gardés pour compatibilité
   depart?: string | null;

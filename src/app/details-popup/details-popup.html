@@ -16,7 +16,8 @@
       <div class="modal-body p-4">
         <!-- En-tête de la note -->
         <div class="row mb-4">
-          <div class="col-md-6">
+          <!-- SECTION EMPLOYÉ - UNIQUEMENT SI MANAGER -->
+          <div class="col-md-6" *ngIf="isManager">
             <div class="card border-0 bg-light">
               <div class="card-body">
                 <h6 class="fw-semibold mb-2">
@@ -28,7 +29,8 @@
             </div>
           </div>
           
-          <div class="col-md-6">
+          <!-- SECTION PROJET - PREND TOUTE LA LARGEUR SI PAS MANAGER -->
+          <div class="col-md-6" [class.col-md-12]="!isManager">
             <div class="card border-0 bg-light">
               <div class="card-body">
                 <h6 class="fw-semibold mb-2">
@@ -170,7 +172,6 @@
                       </span>
                     </td>
                     <td>
-                      <!-- ✅ COULEUR DYNAMIQUE -->
                       <span class="badge" [ngClass]="getCategoryColorClass(line.categoryId)">
                         {{ getCategoryName(line.categoryId) }}
                       </span>
@@ -211,40 +212,134 @@
                     </td>
                   </tr>
                   
-                  <!-- ✅ DÉTAILS DYNAMIQUES - AFFICHAGE HORIZONTAL -->
+                  <!-- ✅ DÉTAILS DYNAMIQUES - CORRIGÉ !!! -->
                   <tr *ngIf="showCategoryDetails(line)">
                     <td colspan="7" class="p-0 border-0">
                       <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
                         
-                        <!-- 🔥 BOUCLE DYNAMIQUE SUR LES CHAMPS - VERSION HORIZONTALE -->
+                        <!-- 🔥 BOUCLE DYNAMIQUE SUR LES CHAMPS -->
                         <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
                           <div class="row g-3">
+                            <!-- ✅ UTILISER getFieldValue() POUR TOUS LES CHAMPS DYNAMIQUES -->
                             <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
-                              <small class="text-muted d-block">{{ field.fieldName }}</small>
+                              <small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small>
                               <span class="fw-medium">
                                 {{ formatFieldValue(field, line) }}
                               </span>
                             </div>
                           </div>
                           
-                          <!-- ✅ Calculs spéciaux - UNIQUEMENT si les champs existent -->
+                          <!-- ✅ Calculs spéciaux - UTILISER getFieldValue() -->
                           <div class="row g-3 mt-2">
-                            <div *ngIf="hasField(line.categoryId, 'nombreNuits') && line.nombreNuits" class="col-md-4 col-lg-3">
+                            <!-- Prix par nuit -->
+                            <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
+                                 class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par nuit</small>
-                              <span class="fw-medium">{{ getPricePerNight(line.amount, line.nombreNuits) | currency:'TND' }}</span>
+                              <span class="fw-medium">
+                                {{ getPricePerNight(
+                                  line.amount, 
+                                  getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')
+                                ) | currency:'TND' }}
+                              </span>
                             </div>
                             
-                            <div *ngIf="hasField(line.categoryId, 'nombrePersonnes') && line.nombrePersonnes" class="col-md-4 col-lg-3">
+                            <!-- Prix par personne -->
+                            <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" 
+                                 class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par personne</small>
-                              <span class="fw-medium">{{ getPricePerPerson(line.amount, line.nombrePersonnes) | currency:'TND' }}</span>
+                              <span class="fw-medium">
+                                {{ getPricePerPerson(
+                                  line.amount, 
+                                  getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')
+                                ) | currency:'TND' }}
+                              </span>
                             </div>
                             
-                            <div *ngIf="hasField(line.categoryId, 'kilometrage') && line.kilometrage" class="col-md-4 col-lg-3">
+                            <!-- Coût au km -->
+                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" 
+                                 class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Coût au km</small>
-                              <span class="fw-medium">{{ getCostPerKm(line.amount, line.kilometrage) | currency:'TND' }}/km</span>
+                              <span class="fw-medium">
+                                {{ getCostPerKm(
+                                  line.amount, 
+                                  getFieldValue(line, 'kilometrage')
+                                ) | currency:'TND' }}/km
+                              </span>
+                            </div>
+                            
+                            <!-- Type de transport -->
+                            <div *ngIf="hasField(line.categoryId, 'transport_type') || hasField(line.categoryId, 'transportType')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Type de transport</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'transport_type') || getFieldValue(line, 'transportType') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Destination -->
+                            <div *ngIf="hasField(line.categoryId, 'destination')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Destination</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'destination') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Départ -->
+                            <div *ngIf="hasField(line.categoryId, 'depart')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Départ</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'depart') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Nom de l'hôtel -->
+                            <div *ngIf="hasField(line.categoryId, 'hotel_name') || hasField(line.categoryId, 'hotelName')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Hôtel</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'hotel_name') || getFieldValue(line, 'hotelName') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Type de repas -->
+                            <div *ngIf="hasField(line.categoryId, 'repas_type') || hasField(line.categoryId, 'repasType')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Type de repas</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'repas_type') || getFieldValue(line, 'repasType') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Véhicule -->
+                            <div *ngIf="hasField(line.categoryId, 'vehicule')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Véhicule</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'vehicule') || 'Non spécifié' }}
+                              </span>
+                            </div>
+                            
+                            <!-- Détail -->
+                            <div *ngIf="hasField(line.categoryId, 'detail')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Détail</small>
+                              <span class="fw-medium">
+                                {{ getFieldValue(line, 'detail') || 'Non spécifié' }}
+                              </span>
                             </div>
                           </div>
                         </ng-container>
+                        
+                        <!-- Message si aucun champ -->
+                        <div *ngIf="getCategoryFields(line.categoryId).length === 0" 
+                             class="text-center py-2">
+                          <small class="text-muted">
+                            <i class="feather icon-info me-1"></i>
+                            Aucun champ spécifique pour cette catégorie
+                          </small>
+                        </div>
                         
                         <!-- Fichier justificatif -->
                         <div class="mt-2 small text-muted" *ngIf="line.justificatifPath">

@@ -10,6 +10,7 @@ import { Category, ExpenseNote } from '../app/model/expense-note.model';
 export class ExpenseApiService {
 
   private readonly BASE_URL = 'http://localhost:8888/api';
+  private readonly PDF_URL = 'http://localhost:8082/api';
 
   constructor(private http: HttpClient) { }
 
@@ -126,18 +127,78 @@ getExpenseLines(noteId: number) {
     });
   }
 // Dans expense-api.service.ts
-downloadFile(employeeId: number | string, filename: string): Observable<Blob> {
-      const token = localStorage.getItem('kc_token'); // get the token
-  return this.http.get(
-    `${this.BASE_URL}/expenses/files/${employeeId}/${filename}`,
-    { responseType: 'blob',      
-      headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-      }
-   }
-  );
-}
+ // =====================
+  // GESTION DES FICHIERS - LOGIQUE COMPLÈTE
+  // =====================
 
+  /**
+   * Télécharge un fichier et retourne le Blob
+   */
+  downloadFile(employeeId: number | string, filename: string): Observable<Blob> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.get(
+      `${this.BASE_URL}/expenses/files/${employeeId}/${filename}`,
+      { 
+        responseType: 'blob',
+        headers: { Authorization: `Bearer ${token || ''}` }
+      }
+    );
+  }
+
+  /**
+   * Prépare l'URL pour prévisualisation (PDF/images)
+   */
+  getPreviewUrl(employeeId: string, filename: string): string {
+    const encodedEmployeeId = encodeURIComponent(employeeId);
+    const encodedFilename = encodeURIComponent(filename);
+    return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedFilename}`;
+  }
+
+  /**
+   * Extrait le nom du fichier depuis un chemin
+   */
+  getFileName(filePath: string): string {
+    if (!filePath) return '';
+    const parts = filePath.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
+
+  /**
+   * Vérifie si le fichier est visualisable (PDF, images)
+   */
+  isPreviewable(filename: string): boolean {
+    return /\.(pdf|jpg|jpeg|png)$/i.test(filename);
+  }
+openFile(employeeId: string, filename: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const token = localStorage.getItem('kc_token');
+    
+    if (!token) {
+      reject('Token manquant');
+      return;
+    }
+
+    const url = this.getPreviewUrl(employeeId, filename);
+    
+    fetch(url, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.blob();
+    })
+    .then(blob => {
+      const blobUrl = window.URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
+      resolve();
+    })
+    .catch(error => {
+      console.error('❌ Erreur ouverture fichier:', error);
+      reject(error);
+    });
+  });
+}
 // expense-api.service.ts
 getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
   const token = localStorage.getItem('kc_token');
