@@ -314,23 +314,27 @@ export class CategoryListComponent implements OnInit {
     });
   }
 
-  deleteCategory(): void {
-    if (!this.categoryToDelete?.id) return;
-    
-    this.categoryService.deleteCategory(this.categoryToDelete.id).subscribe({
-      next: () => {
-        this.modalRef?.close();
-        this.categoryToDelete = null;
-        this.loadCategories();
-        this.showSuccess('Catégorie supprimée avec succès');
-      },
-      error: (err) => {
-        console.error('❌ Erreur suppression:', err);
-        this.showError('Erreur lors de la suppression');
-        this.modalRef?.close();
-      }
-    });
-  }
+deleteCategory(): void {
+  if (!this.categoryToDelete?.id) return;
+  
+  console.log('🗑️ Suppression catégorie ID:', this.categoryToDelete.id);
+  
+  this.categoryService.deleteCategory(this.categoryToDelete.id).subscribe({
+    next: () => {
+      console.log('✅ Suppression réussie');
+      this.modalRef?.close();
+      this.categoryToDelete = null;
+      this.loadCategories();
+      this.showSuccess('Catégorie supprimée avec succès');
+    },
+    error: (err) => {
+      console.error('❌ Erreur suppression:', err);
+      this.showError(err.error?.message || 'Erreur lors de la suppression');
+      this.modalRef?.close();
+      this.categoryToDelete = null;
+    }
+  });
+}
 
   cancelDelete(): void {
     this.modalRef?.close();

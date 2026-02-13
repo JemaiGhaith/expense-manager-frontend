@@ -758,3 +758,44 @@ $gray-900: #1e2b38;
     margin-bottom: 0.75rem;
   }
 }
+// Styles pour le modal de suppression
+.modal-content {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+}
+
+.modal-header {
+  border-bottom: 1px solid #e9ecef;
+  padding: 1.25rem 1.5rem;
+  
+  .modal-title {
+    font-weight: 600;
+    color: #495057;
+  }
+}
+
+.modal-body {
+  padding: 1.5rem;
+  
+  .category-info {
+    background-color: #f8f9fa;
+    border-left: 4px solid #de511a;
+    text-align: left;
+  }
+}
+
+.modal-footer {
+  border-top: 1px solid #e9ecef;
+  padding: 1.25rem 1.5rem;
+}
+
+.btn-danger {
+  background-color: #dc3545;
+  border-color: #dc3545;
+  
+  &:hover {
+    background-color: #bb2d3b;
+    border-color: #b02a37;
+  }
+}

@@ -356,19 +356,40 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
           </label>
         </div>
         
-        <!-- 📅 DATE -->
-        <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
-          <input type="date"
-                 class="form-control"
-                 [id]="field.fieldName + '_' + i"
-                 [formControlName]="field.fieldName"
-                 [placeholder]="field.fieldName"
-                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-          <label [for]="field.fieldName + '_' + i">
-            <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
-            <span class="text-danger" *ngIf="field.required">*</span>
-          </label>
-        </div>
+<!-- 📅 DATE -->
+<div *ngIf="field.fieldType === 'DATE'" class="form-floating">
+  <input type="date"
+         class="form-control"
+         [id]="field.fieldName + '_' + i"
+         [formControlName]="field.fieldName"
+         [placeholder]="field.fieldName"
+         [max]="maxDate"
+         [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+  <label [for]="field.fieldName + '_' + i">
+    <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
+    <span class="text-danger" *ngIf="field.required">*</span>
+  </label>
+  
+  <!-- Message d'erreur pour date invalide (week-end/jour férié) -->
+  <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
+       class="invalid-feedback d-block">
+    {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
+  </div>
+  
+  <!-- Message d'erreur pour champ requis -->
+  <div *ngIf="line.get(field.fieldName)?.errors?.['required'] && line.get(field.fieldName)?.touched 
+              && !line.get(field.fieldName)?.errors?.['forbiddenDate']" 
+       class="invalid-feedback d-block">
+    Le champ {{ field.fieldName }} est requis
+  </div>
+</div>
+
+<!-- Add this after the dynamic fields section to display range validation error -->
+<div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
+     class="alert alert-danger mt-2 p-2">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  {{ line.errors?.['dateRangeInvalid'] }}
+</div>
         
         <!-- 📋 LISTE DÉROULANTE -->
         <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">

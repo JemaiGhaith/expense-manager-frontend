@@ -399,6 +399,44 @@
   (close)="onFormPopupClose()"
   (saved)="onCategorySaved($event)">
 </app-category-form-popup>
+<!-- DELETE CONFIRMATION MODAL -->
+<ng-template #deleteModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">
+      <i class="feather icon-trash-2 text-danger me-2"></i>
+      Confirmer la suppression
+    </h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <div class="text-center py-3">
+      <div class="mb-4">
+        <i class="feather icon-alert-triangle" style="font-size: 4rem; color: #dc3545;"></i>
+      </div>
+      <h5 class="mb-3">Êtes-vous sûr de vouloir supprimer cette catégorie ?</h5>
+      
+      <div *ngIf="categoryToDelete" class="category-info bg-light p-3 rounded-3 mb-3">
+        <p class="mb-1"><strong>Nom :</strong> {{ categoryToDelete.name }}</p>
+        <p class="mb-1"><strong>ID :</strong> #{{ categoryToDelete.id }}</p>
+        <p class="mb-0"><strong>Champs :</strong> {{ categoryToDelete.fields?.length || 0 }}</p>
+      </div>
+      
+      <p class="text-danger mb-0">
+        <i class="feather icon-info me-1"></i>
+        Cette action est irréversible et supprimera également tous les champs associés.
+      </p>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">
+      <i class="feather icon-x me-2"></i>Annuler
+    </button>
+    <button type="button" class="btn btn-danger" (click)="deleteCategory()">
+      <i class="feather icon-trash-2 me-2"></i>Supprimer
+    </button>
+  </div>
+</ng-template>
+
 
 <app-footer
   [ngClass]="{

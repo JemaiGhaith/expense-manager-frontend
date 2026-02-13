@@ -1,4 +1,4 @@
-import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl } from '@angular/forms';
+import { FormBuilder, FormGroup, FormArray, FormControl, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { CommonModule, formatDate } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
@@ -7,7 +7,7 @@ import { AuthService } from '../../services/auth.service';
 import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { NotificationService, Notification } from '../../services/notification.service';
-import { CategoryService, Category, CategoryField } from '../../services/category.service'; // ✅ NOUVEAU
+import { CategoryService, Category, CategoryField } from '../../services/category.service';
 import { Component, inject, OnInit } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -29,19 +29,7 @@ export interface ExpenseLine {
   expenseDate: string;
   description: string;
   justificatifPath?: string;
-  [key: string]: any;  // ← CECI EST LA SOLUTION MAGIQUE !
-
-  // Champs spécifiques - gardés pour compatibilité
-  depart?: string | null;
-  destination?: string | null;
-  transportType?: string | null;
-  nombreNuits?: number | null;
-  hotelName?: string | null;
-  nombrePersonnes?: number | null;
-  repasType?: string | null;
-  kilometrage?: number | null;
-  vehicule?: string | null;
-  detail?: string | null;
+  [key: string]: any;
 }
 
 export enum ExpenseStatus {
@@ -90,8 +78,6 @@ export class AddNote implements OnInit {
   notificationCount = 0;
 
   projects: Project[] = [];
-  
-  // ✅ UTILISER Category DU SERVICE
   categories: Category[] = [];
 
   private readonly TUNISIA_HOLIDAYS = [
@@ -104,7 +90,7 @@ export class AddNote implements OnInit {
     private keycloak: KeycloakService,
     public ui: UiStateService,
     private expenseApi: ExpenseApiService,
-    public categoryService: CategoryService // ✅ AJOUTER
+    public categoryService: CategoryService
   ) {
     const today = new Date();
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
@@ -122,7 +108,7 @@ export class AddNote implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.loadCurrentUser();
     this.loadProjects();
-    this.loadCategories(); // ✅ MODIFIÉ
+    this.loadCategories();
     this.loadMyNotesForNotifications();
   }
 
@@ -139,17 +125,100 @@ export class AddNote implements OnInit {
     return this.TUNISIA_HOLIDAYS.includes(formatted);
   }
 
-  private isForbiddenExpenseDate(dateStr: string): string | null {
-    const date = new Date(dateStr);
-    if (this.isWeekend(date)) return 'Les dépenses ne sont pas autorisées le week-end';
-    if (this.isTunisianHoliday(date)) return 'Les dépenses ne sont pas autorisées pendant les jours fériés';
-    return null;
-  }
-
-  expenseDateValidator = (control: AbstractControl) => {
+  /**
+   * Validateur pour la date principale de la dépense (expenseDate)
+   * Cette date ne doit PAS être un week-end ou jour férié
+   */
+  expenseDateValidator = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
-    const errorMessage = this.isForbiddenExpenseDate(control.value);
-    return errorMessage ? { forbiddenDate: errorMessage } : null;
+    
+    const date = new Date(control.value);
+    if (this.isWeekend(date)) {
+      return { forbiddenDate: 'La date de la dépense ne peut pas être un week-end' };
+    }
+    if (this.isTunisianHoliday(date)) {
+      return { forbiddenDate: 'La date de la dépense ne peut pas être un jour férié' };
+    }
+    return null;
+  };
+
+  /**
+   * Validateur pour les dates de début de période (arrivée, départ, etc.)
+   * Ces dates suivent les mêmes règles que expenseDate
+   */
+  startDateValidator = (control: AbstractControl): ValidationErrors | null => {
+    if (!control.value) return null;
+    
+    const date = new Date(control.value);
+    if (this.isWeekend(date)) {
+      return { forbiddenDate: 'La date de début ne peut pas être un week-end' };
+    }
+    if (this.isTunisianHoliday(date)) {
+      return { forbiddenDate: 'La date de début ne peut pas être un jour férié' };
+    }
+    return null;
+  };
+
+  /**
+   * Validateur pour les dates de fin de période (retour, etc.)
+   * Ces dates suivent les mêmes règles que expenseDate
+   */
+  endDateValidator = (control: AbstractControl): ValidationErrors | null => {
+    if (!control.value) return null;
+    
+    const date = new Date(control.value);
+    if (this.isWeekend(date)) {
+      return { forbiddenDate: 'La date de fin ne peut pas être un week-end' };
+    }
+    if (this.isTunisianHoliday(date)) {
+      return { forbiddenDate: 'La date de fin ne peut pas être un jour férié' };
+    }
+    return null;
+  };
+
+  /**
+   * Validateur pour vérifier que la date de fin est postérieure à la date de début
+   * Utilise AbstractControl au lieu de FormGroup pour être compatible avec ValidatorFn
+   */
+  dateRangeValidator = (control: AbstractControl): ValidationErrors | null => {
+    // Vérifier que c'est bien un FormGroup
+    if (!(control instanceof FormGroup)) {
+      return null;
+    }
+    
+    const group = control as FormGroup;
+    
+    // Trouver les champs de date de début et fin
+    let startDateField: string | null = null;
+    let endDateField: string | null = null;
+    
+    // Parcourir les contrôles pour identifier les dates de début et fin
+    Object.keys(group.controls).forEach(key => {
+      const lowerKey = key.toLowerCase();
+      if (lowerKey.includes('debut') || lowerKey.includes('depart') || 
+          lowerKey.includes('arrivee') || lowerKey.includes('start')) {
+        startDateField = key;
+      }
+      if (lowerKey.includes('fin') || lowerKey.includes('retour') || 
+          lowerKey.includes('end')) {
+        endDateField = key;
+      }
+    });
+    
+    if (!startDateField || !endDateField) {
+      return null;
+    }
+    
+    const startDate = group.get(startDateField)?.value;
+    const endDate = group.get(endDateField)?.value;
+    
+    if (startDate && endDate) {
+      if (new Date(endDate) < new Date(startDate)) {
+        return { dateRangeInvalid: 'La date de fin doit être postérieure à la date de début' };
+      }
+    }
+    
+    return null;
   };
 
   // ====================
@@ -236,23 +305,22 @@ export class AddNote implements OnInit {
   // ====================
   // DATA LOAD
   // ====================
- loadProjects(): void {
-  this.expenseApi.getProjects().subscribe({
-    next: (data: any[]) => { // 🔴 UTILISER any[] temporairement
-      // ✅ FILTRE avec vérification de l'existence de status
-      this.projects = data
-        .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
-        .map(({ id, name, code }) => ({ id, name, code }));
-      
-      console.log('✅ Projets actifs chargés:', this.projects.length);
-    },
-    error: (err) => {
-      console.error('❌ Erreur chargement projets:', err);
-      this.projects = [];
-    }
-  });
-}
-  // ✅ NOUVELLE VERSION - Utilise CategoryService
+  loadProjects(): void {
+    this.expenseApi.getProjects().subscribe({
+      next: (data: any[]) => {
+        this.projects = data
+          .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
+          .map(({ id, name, code }) => ({ id, name, code }));
+        
+        console.log('✅ Projets actifs chargés:', this.projects.length);
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projets:', err);
+        this.projects = [];
+      }
+    });
+  }
+
   loadCategories(): void {
     console.log('📥 Chargement des catégories pour employés...');
     this.categoryService.getActiveCategoriesForEmployees().subscribe({
@@ -260,7 +328,6 @@ export class AddNote implements OnInit {
         this.categories = data;
         console.log('✅ Catégories chargées:', this.categories);
         
-        // 🔥 DEBUG - Afficher les champs de chaque catégorie
         this.categories.forEach(cat => {
           console.log(`📌 ${cat.name} (${cat.id}): ${cat.fields?.length || 0} champs`);
           if (cat.fields) {
@@ -276,7 +343,6 @@ export class AddNote implements OnInit {
     });
   }
 
-  // ✅ NOUVEAU - Récupérer les champs d'une catégorie
   getCategoryFields(categoryId: number): CategoryField[] {
     if (!categoryId) return [];
     const category = this.categories.find(c => c.id === +categoryId);
@@ -316,7 +382,33 @@ export class AddNote implements OnInit {
     });
   }
 
-  // ✅ CRÉATION DYNAMIQUE DU FORMGROUP
+  /**
+   * Détermine quel validateur utiliser pour un champ date selon son nom
+   */
+  private getDateValidatorForField(fieldName: string, fieldType: string): any {
+    if (fieldType !== 'DATE') return [];
+    
+    const lowerFieldName = fieldName.toLowerCase();
+    
+    // Pour les dates de début/arrivée/départ
+    if (lowerFieldName.includes('debut') || 
+        lowerFieldName.includes('arrivee') || 
+        lowerFieldName.includes('depart') ||
+        lowerFieldName.includes('start')) {
+      return this.startDateValidator;
+    }
+    
+    // Pour les dates de fin/retour
+    if (lowerFieldName.includes('fin') || 
+        lowerFieldName.includes('retour') || 
+        lowerFieldName.includes('end')) {
+      return this.endDateValidator;
+    }
+    
+    // Par défaut, on applique le validateur strict (pas de week-end/jour férié)
+    return this.expenseDateValidator;
+  }
+
   createExpenseLine(categoryId?: number): FormGroup {
     const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
 
@@ -328,19 +420,52 @@ export class AddNote implements OnInit {
       description: ['', [Validators.required]]
     };
 
-    // 🔥 AJOUTER DYNAMIQUEMENT les champs de la catégorie
+    // Ajouter dynamiquement les champs de la catégorie
     if (categoryId) {
       const fields = this.getCategoryFields(categoryId);
       fields.forEach(field => {
-        groupConfig[field.fieldName] = [
-          null,
-          field.required ? Validators.required : []
-        ];
+        if (field.fieldType === 'DATE') {
+          // Pour les champs date, utiliser le validateur approprié
+          const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
+          groupConfig[field.fieldName] = [
+            null,
+            field.required ? [Validators.required, dateValidator] : [dateValidator]
+          ];
+        } else {
+          groupConfig[field.fieldName] = [
+            null,
+            field.required ? Validators.required : []
+          ];
+        }
       });
     }
 
     const group = this.fb.group(groupConfig);
     
+    // Ajouter un validateur de plage de dates si la catégorie a des champs de début et fin
+    if (categoryId) {
+      const fields = this.getCategoryFields(categoryId);
+      const hasStartDate = fields.some(f => 
+        f.fieldType === 'DATE' && 
+        (f.fieldName.toLowerCase().includes('debut') || 
+         f.fieldName.toLowerCase().includes('depart') ||
+         f.fieldName.toLowerCase().includes('arrivee') ||
+         f.fieldName.toLowerCase().includes('start'))
+      );
+      const hasEndDate = fields.some(f => 
+        f.fieldType === 'DATE' && 
+        (f.fieldName.toLowerCase().includes('fin') || 
+         f.fieldName.toLowerCase().includes('retour') ||
+         f.fieldName.toLowerCase().includes('end'))
+      );
+      
+      if (hasStartDate && hasEndDate) {
+        // Ajouter le validateur au niveau du groupe en utilisant setValidators
+        const existingValidators = group.validator ? [group.validator] : [];
+        group.setValidators([...existingValidators, this.dateRangeValidator]);
+      }
+    }
+
     // Écouter les changements de catégorie
     setTimeout(() => {
       const index = this.expenseLines.length - 1;
@@ -350,13 +475,11 @@ export class AddNote implements OnInit {
     return group;
   }
 
-  // ✅ AJOUTER UNE LIGNE
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
     this.isDragOverArray.push(false);
   }
 
-  // ✅ SUPPRIMER UNE LIGNE
   removeExpenseLine(index: number): void {
     if (this.expenseLines.length > 1) {
       this.expenseLines.removeAt(index);
@@ -365,7 +488,6 @@ export class AddNote implements OnInit {
     }
   }
 
-  // ✅ ÉCOUTER LES CHANGEMENTS DE CATÉGORIE
   setupCategoryListener(lineIndex: number): void {
     const line = this.expenseLines.at(lineIndex);
     if (line) {
@@ -377,7 +499,6 @@ export class AddNote implements OnInit {
     }
   }
 
-  // ✅ CHANGEMENT DE CATÉGORIE
   onCategoryChange(lineIndex: number): void {
     const line = this.expenseLines.at(lineIndex) as FormGroup;
     const categoryId = line.get('categoryId')?.value;
@@ -395,15 +516,46 @@ export class AddNote implements OnInit {
       description: [currentValues.description || '', [Validators.required]]
     };
 
-    // Ajouter les champs dynamiques
+    // Ajouter les champs dynamiques avec les validateurs appropriés
     fields.forEach(field => {
-      newGroupConfig[field.fieldName] = [
-        currentValues[field.fieldName] || null,
-        field.required ? Validators.required : []
-      ];
+      if (field.fieldType === 'DATE') {
+        const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
+        newGroupConfig[field.fieldName] = [
+          currentValues[field.fieldName] || null,
+          field.required ? [Validators.required, dateValidator] : [dateValidator]
+        ];
+      } else {
+        newGroupConfig[field.fieldName] = [
+          currentValues[field.fieldName] || null,
+          field.required ? Validators.required : []
+        ];
+      }
     });
 
-    this.expenseLines.setControl(lineIndex, this.fb.group(newGroupConfig));
+    const newGroup = this.fb.group(newGroupConfig);
+    
+    // Ajouter le validateur de plage de dates si nécessaire
+    const hasStartDate = fields.some(f => 
+      f.fieldType === 'DATE' && 
+      (f.fieldName.toLowerCase().includes('debut') || 
+       f.fieldName.toLowerCase().includes('depart') ||
+       f.fieldName.toLowerCase().includes('arrivee') ||
+       f.fieldName.toLowerCase().includes('start'))
+    );
+    const hasEndDate = fields.some(f => 
+      f.fieldType === 'DATE' && 
+      (f.fieldName.toLowerCase().includes('fin') || 
+       f.fieldName.toLowerCase().includes('retour') ||
+       f.fieldName.toLowerCase().includes('end'))
+    );
+    
+    if (hasStartDate && hasEndDate) {
+      // Ajouter le validateur au niveau du groupe en utilisant setValidators
+      const existingValidators = newGroup.validator ? [newGroup.validator] : [];
+      newGroup.setValidators([...existingValidators, this.dateRangeValidator]);
+    }
+
+    this.expenseLines.setControl(lineIndex, newGroup);
   }
 
   // ====================
@@ -532,7 +684,6 @@ export class AddNote implements OnInit {
     return amount > plafond;
   }
 
-  // ✅ VALIDATION D'UNE LIGNE
   isLineValid(lineIndex: number): boolean {
     const line = this.expenseLines.at(lineIndex);
     if (!line || !line.valid) return false;
@@ -617,7 +768,6 @@ export class AddNote implements OnInit {
     }
   }
 
-  // ✅ PRÉPARATION DYNAMIQUE DES DONNÉES
   private prepareFormDataForBackend(): FormData {
     const formData = new FormData();
 
@@ -641,7 +791,6 @@ export class AddNote implements OnInit {
         description: line.get('description')?.value || ''
       };
 
-      // 🔥 AJOUTER DYNAMIQUEMENT TOUS LES CHAMPS
       fields.forEach(field => {
         lineData[field.fieldName] = line.get(field.fieldName)?.value || null;
       });
