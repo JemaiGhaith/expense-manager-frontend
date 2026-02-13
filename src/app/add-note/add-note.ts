@@ -11,6 +11,7 @@ import { CategoryService, Category, CategoryField } from '../../services/categor
 import { Component, inject, OnInit } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { UserApiService } from '../../services/user-api.service';
 
 // ====================
 // INTERFACES
@@ -83,14 +84,14 @@ export class AddNote implements OnInit {
   isDragOverArray: boolean[] = [];
   lineFiles: Map<number, File> = new Map();
   currentEmployeeId: string = '';
-
+  currentDepartmentId: number | null = null; // ✅ Sera rempli via UserApiService
   // User profile and notifications
   employeeName: string = '';
   notifications: Notification[] = [];
   notificationCount = 0;
 
   projects: Project[] = [];
-  
+
   // ✅ UTILISER Category DU SERVICE
   categories: Category[] = [];
 
@@ -104,7 +105,9 @@ export class AddNote implements OnInit {
     private keycloak: KeycloakService,
     public ui: UiStateService,
     private expenseApi: ExpenseApiService,
-    public categoryService: CategoryService // ✅ AJOUTER
+    public categoryService: CategoryService, // ✅ AJOUTER,
+    private userApiService: UserApiService // ✅ AJOUT
+
   ) {
     const today = new Date();
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
@@ -121,9 +124,12 @@ export class AddNote implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.loadCurrentUser();
+    await this.loadCurrentUserDepartment(); // ✅ Utilise UserApiService
+
     this.loadProjects();
     this.loadCategories(); // ✅ MODIFIÉ
     this.loadMyNotesForNotifications();
+
   }
 
   // ====================
@@ -236,22 +242,66 @@ export class AddNote implements OnInit {
   // ====================
   // DATA LOAD
   // ====================
- loadProjects(): void {
-  this.expenseApi.getProjects().subscribe({
-    next: (data: any[]) => { // 🔴 UTILISER any[] temporairement
-      // ✅ FILTRE avec vérification de l'existence de status
-      this.projects = data
-        .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
-        .map(({ id, name, code }) => ({ id, name, code }));
-      
-      console.log('✅ Projets actifs chargés:', this.projects.length);
-    },
-    error: (err) => {
-      console.error('❌ Erreur chargement projets:', err);
-      this.projects = [];
+  // ✅ MODIFIÉ - Charge les projets du département de l'utilisateur
+  loadProjects(): void {
+    if (!this.currentDepartmentId) {
+      console.warn('⚠️ Département non défini, chargement de tous les projets actifs');
+      // Fallback: charger tous les projets actifs
+      this.expenseApi.getProjects().subscribe({
+        next: (data: any[]) => {
+          this.projects = data
+            .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
+            .map(({ id, name, code }) => ({ id, name, code }));
+          console.log('✅ Projets actifs (fallback) chargés:', this.projects.length);
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement projets:', err);
+          this.projects = [];
+        }
+      });
+      return;
     }
-  });
-}
+
+    // Charger les projets du département via l'API (à implémenter dans ExpenseApiService)
+    console.log(`📡 Chargement des projets du département ${this.currentDepartmentId}...`);
+
+    // Option 1: Si vous avez un endpoint dédié
+    this.expenseApi.getProjectsByDepartment(this.currentDepartmentId).subscribe({
+      next: (data: any[]) => {
+        this.projects = data
+          .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
+          .map(({ id, name, code }) => ({ id, name, code }));
+        console.log(`✅ Projets du département ${this.currentDepartmentId} chargés:`, this.projects.length);
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projets par département:', err);
+        this.projects = [];
+      }
+    });
+
+    // Option 2: Si vous devez filtrer côté client
+    /*
+    this.expenseApi.getProjects().subscribe({
+      next: (data: any[]) => {
+        this.projects = data
+          .filter(project => 
+            (project.status === 'ACTIF' || project.status === 'Actif') &&
+            project.departmentId === this.currentDepartmentId
+          )
+          .map(({ id, name, code }) => ({ id, name, code }));
+        console.log(`✅ Projets du département ${this.currentDepartmentId} chargés:`, this.projects.length);
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projets:', err);
+        this.projects = [];
+      }
+    });
+    */
+  }
+
+
+
+
   // ✅ NOUVELLE VERSION - Utilise CategoryService
   loadCategories(): void {
     console.log('📥 Chargement des catégories pour employés...');
@@ -259,7 +309,7 @@ export class AddNote implements OnInit {
       next: (data) => {
         this.categories = data;
         console.log('✅ Catégories chargées:', this.categories);
-        
+
         // 🔥 DEBUG - Afficher les champs de chaque catégorie
         this.categories.forEach(cat => {
           console.log(`📌 ${cat.name} (${cat.id}): ${cat.fields?.length || 0} champs`);
@@ -340,7 +390,7 @@ export class AddNote implements OnInit {
     }
 
     const group = this.fb.group(groupConfig);
-    
+
     // Écouter les changements de catégorie
     setTimeout(() => {
       const index = this.expenseLines.length - 1;
@@ -391,7 +441,7 @@ export class AddNote implements OnInit {
       categoryId: [categoryId, Validators.required],
       amount: [currentValues.amount || '', [Validators.required, Validators.min(0.01)]],
       expenseDate: [currentValues.expenseDate || formatDate(new Date(), 'yyyy-MM-dd', 'en'),
-                    [Validators.required, this.expenseDateValidator]],
+      [Validators.required, this.expenseDateValidator]],
       description: [currentValues.description || '', [Validators.required]]
     };
 
@@ -536,12 +586,12 @@ export class AddNote implements OnInit {
   isLineValid(lineIndex: number): boolean {
     const line = this.expenseLines.at(lineIndex);
     if (!line || !line.valid) return false;
-    
+
     const categoryId = line.get('categoryId')?.value;
     if (!categoryId) return false;
-    
+
     const fields = this.getCategoryFields(categoryId);
-    
+
     for (const field of fields) {
       if (field.required) {
         const value = line.get(field.fieldName)?.value;
@@ -550,7 +600,7 @@ export class AddNote implements OnInit {
         }
       }
     }
-    
+
     return true;
   }
 
@@ -677,6 +727,48 @@ export class AddNote implements OnInit {
 
     this.lineFiles.clear();
     this.isDragOverArray = [false];
+  }
+
+
+  //=================================
+  //GESTION DES DEPARTEMENTS AVEC ID 
+  //=================================
+
+
+  async loadCurrentUserDepartment(): Promise<void> {
+    // ✅ Direct depuis AuthService (pas besoin de UserApiService)
+    this.currentDepartmentId = this.authService.getDepartmentId();
+
+    if (this.currentDepartmentId) {
+      console.log('✅ Département utilisateur:', this.currentDepartmentId);
+    } else {
+      console.warn('⚠️ Aucun département trouvé');
+    }
+  }
+
+  // ✅ Alternative avec Promise/async
+  async loadCurrentUserDepartmentAsync(): Promise<void> {
+    const storedDeptId = localStorage.getItem('departmentId');
+    if (storedDeptId) {
+      this.currentDepartmentId = parseInt(storedDeptId, 10);
+      return;
+    }
+
+    if (!this.currentEmployeeId || this.currentEmployeeId === 'unknown') {
+      return;
+    }
+
+    try {
+      const userData = await this.userApiService.getUserById(this.currentEmployeeId).toPromise();
+      const departmentId = (userData as any).departmentId || (userData as any).department?.id;
+
+      if (departmentId) {
+        this.currentDepartmentId = departmentId;
+        localStorage.setItem('departmentId', departmentId.toString());
+      }
+    } catch (error) {
+      console.error('❌ Erreur récupération département:', error);
+    }
   }
 
   // ====================

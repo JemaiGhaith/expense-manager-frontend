@@ -211,7 +211,18 @@ getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
     }
   );
 }
-
+// À AJOUTER dans expense-api.service.ts
+getProjectsByDepartment(departmentId: number): Observable<Project[]> {
+  const token = localStorage.getItem('kc_token');
+  return this.http.get<any[]>(
+    `${this.BASE_URL}/projects/by-department/${departmentId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}`
+      }
+    }
+  );
+}
 
 getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
   return this.http.get<ExpenseLine[]>(`${this.BASE_URL}/expenses/${noteId}/lines`);

@@ -1,27 +1,686 @@
-.users-container {
-  padding: 20px;
+// ============================================
+// LIST USERS COMPONENT - STYLES COMPLETS
+// ============================================
+
+// Variables
+$primary: #2c3e50;
+$primary-light: #34495e;
+$success: #2e7d5e;
+$warning: #b37b4b;
+$danger: #b34a4a;
+$info: #4a6c7c;
+$gray-50: #fafbfc;
+$gray-100: #f5f7fa;
+$gray-200: #e9edf2;
+$gray-300: #dce1e8;
+$gray-400: #cbd0d8;
+$gray-500: #a0a8b2;
+$gray-600: #6e7a88;
+$gray-700: #4e5b68;
+$gray-800: #2c3e50;
+$gray-900: #1e2b38;
+// Variables (si pas déjà définies)
+$primary: #2c3e50;
+$gray-500: #a0a8b2;
+// Admin Title
+.admin-title {
+  color: $gray-800;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  margin-bottom: 0.25rem;
+
+  i {
+    color: $primary;
+    opacity: 0.9;
+  }
 }
 
-h2 {
-  margin-bottom: 15px;
+// ===== STATISTIQUES CARDS =====
+.stat-card {
+  display: flex;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  transition: all 0.25s ease;
+  border: 1px solid $gray-200;
+
+  &:hover {
+    border-color: $gray-300;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  }
+
+  .stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 1rem;
+
+    i {
+      font-size: 1.5rem;
+      color: white;
+    }
+
+    &.bg-primary { background: linear-gradient(145deg, $primary, $primary-light); }
+    &.bg-success { background: linear-gradient(145deg, $success, darken($success, 10%)); }
+    &.bg-warning { background: linear-gradient(145deg, $warning, darken($warning, 10%)); }
+    &.bg-info { background: linear-gradient(145deg, $info, darken($info, 10%)); }
+  }
+
+  .stat-content {
+    display: flex;
+    flex-direction: column;
+
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: $gray-600;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 600;
+      line-height: 1;
+      color: $gray-800;
+    }
+  }
 }
 
-.error {
-  color: red;
-  font-weight: bold;
+// ===== FILTRES =====
+.filters-bar {
+  background: white;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  border: 1px solid $gray-200;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
 }
 
-table {
+.search-box {
+  position: relative;
+
+  i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: $gray-500;
+    font-size: 0.9rem;
+    z-index: 10;
+  }
+
+  .form-control {
+    padding-left: 35px;
+    height: 40px;
+    border: 1px solid $gray-200;
+    border-radius: 8px;
+
+    &:focus {
+      border-color: $primary;
+      box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    }
+  }
+}
+
+.form-select {
+  height: 40px;
+  border: 1px solid $gray-200;
+  border-radius: 8px;
+
+  &:focus {
+    border-color: $primary;
+    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+  }
+}
+
+// ===== USER INFO =====
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  .user-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: white;
+  }
+
+  .user-details {
+    display: flex;
+    flex-direction: column;
+
+    .username {
+      font-weight: 500;
+      color: $gray-800;
+    }
+
+    small {
+      font-size: 0.7rem;
+    }
+  }
+}
+
+// ===== TABLE =====
+.table {
+  th {
+    font-weight: 600;
+    color: $gray-700;
+    border-bottom-width: 2px;
+    background: $gray-50;
+    padding: 0.75rem 1rem;
+  }
+
+  td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+  }
+
+  .badge {
+    padding: 0.35rem 0.75rem;
+    font-weight: 500;
+    border-radius: 30px;
+  }
+}
+
+// ===== BADGES =====
+.badge-active {
+  background: rgba($success, 0.1);
+  color: $success;
+  border: 1px solid rgba($success, 0.2);
+}
+
+.badge-inactive {
+  background: rgba($warning, 0.1);
+  color: $warning;
+  border: 1px solid rgba($warning, 0.2);
+}
+
+.bg-filter {
+  background: $gray-100;
+  color: $gray-700;
+  padding: 0.35rem 0.9rem;
+  border-radius: 30px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid $gray-300;
+}
+
+// ===== DEPARTMENT LINK =====
+.department-link {
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+
+  &:hover {
+    .badge {
+      filter: brightness(1.1);
+      transform: scale(1.02);
+      transition: all 0.2s ease;
+    }
+  }
+
+  .badge {
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+
+    &:hover {
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+  }
+}
+
+// ===== ACTIONS =====
+.btn-group {
+  .btn {
+    padding: 0.25rem 0.5rem;
+
+    i {
+      font-size: 0.875rem;
+    }
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// ===== PAGINATION =====
+.pagination-container {
+  display: flex;
+  justify-content: center;
+}
+
+.pagination {
+  gap: 0.25rem;
+
+  .page-item {
+    .page-link {
+      border: 1px solid $gray-200;
+      color: $gray-700;
+      font-size: 0.8125rem;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+
+      &:hover {
+        background: $gray-100;
+        border-color: $gray-400;
+        color: $gray-900;
+      }
+
+      i {
+        font-size: 0.75rem;
+      }
+    }
+
+    &.active .page-link {
+      background: $primary;
+      border-color: $primary;
+      color: white;
+    }
+
+    &.disabled .page-link {
+      color: $gray-400;
+      pointer-events: none;
+      background: $gray-50;
+    }
+  }
+}
+
+// ===== RESULTS INFO =====
+.results-info {
+  font-size: 0.8125rem;
+  color: $gray-700;
+  background: $gray-50;
+  padding: 0.4rem 1rem;
+  border-radius: 30px;
+  border: 1px solid $gray-200;
+}
+
+// ===== EMPTY STATE =====
+.empty-state {
+  i {
+    font-size: 3rem;
+    color: $gray-400;
+  }
+
+  h5 {
+    color: $gray-700;
+  }
+
+  p {
+    color: $gray-500;
+  }
+}
+
+// ===== LOADING OVERLAY =====
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 100%;
-  border-collapse: collapse;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  backdrop-filter: blur(2px);
 }
 
-th, td {
-  padding: 10px;
-  text-align: left;
-  border-bottom: 1px solid #ccc;
+// ===== RESPONSIVE =====
+@media (max-width: 768px) {
+  .stat-card {
+    padding: 1rem;
+
+    .stat-icon {
+      width: 40px;
+      height: 40px;
+
+      i {
+        font-size: 1.25rem;
+      }
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+    }
+  }
+
+  .table {
+    thead {
+      display: none;
+    }
+
+    tbody tr {
+      display: block;
+      margin-bottom: 1rem;
+      border: 1px solid $gray-200;
+      border-radius: 8px;
+
+      td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: none;
+        padding: 0.5rem 1rem;
+
+        &::before {
+          content: attr(data-label);
+          font-weight: 600;
+          color: $gray-600;
+          margin-right: 1rem;
+        }
+      }
+    }
+  }
 }
 
-tr:hover {
-  background-color: #f5f5f5;
+// ===== EMAIL LINK =====
+.email-link {
+  color: $primary;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  
+  i {
+    font-size: 0.9rem;
+    color: $gray-500;
+    transition: color 0.2s ease;
+  }
+  
+  &:hover {
+    color: darken($primary, 10%);
+    text-decoration: underline;
+    
+    i {
+      color: $primary;
+    }
+  }
+}
+
+// ===== EMAIL CONTAINER =====
+.email-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;  // ✅ Maintient l'alignement
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  min-width: 200px;  // ✅ Largeur minimale pour uniformité
+  
+  // Version avec largeur fixe pour un alignement parfait
+  // min-width: 220px;
+  // max-width: 250px;
+}
+
+// ===== EMAIL LINK =====
+.email-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: $primary;
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  flex: 1;  // ✅ Prend l'espace disponible
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  
+  i {
+    font-size: 0.9rem;
+    color: $gray-500;
+    transition: color 0.2s ease;
+    flex-shrink: 0;  // ✅ Empêche l'icône de rétrécir
+  }
+  
+  .email-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  &:hover {
+    color: darken($primary, 10%);
+    
+    i {
+      color: $primary;
+    }
+  }
+}
+
+// ===== BOUTON COPIE =====
+.btn-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: $gray-500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;  // ✅ Empêche le bouton de rétrécir
+  padding: 0;
+  
+  i {
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+  }
+  
+  &:hover {
+    background: rgba($primary, 0.1);
+    color: $primary;
+    transform: translateY(-1px);
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
+}
+// À AJOUTER À LA FIN DU FICHIER
+
+// ===== FILTRES ACTIFS =====
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: $gray-50;
+  border-radius: 10px;
+  border: 1px solid $gray-200;
+  
+  .active-filters-label {
+    font-size: 0.7rem;
+    color: $gray-600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+    margin-right: 0.25rem;
+  }
+}
+
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 1rem;
+  background: white;
+  border: 1px solid $gray-300;
+  border-radius: 30px;
+  font-size: 0.75rem;
+  font-weight: 450;
+  color: $gray-700;
+  transition: all 0.15s ease;
+  
+  i {
+    font-size: 0.75rem;
+    margin-right: 0.4rem;
+    
+    &:last-child {
+      margin-right: 0;
+      margin-left: 0.5rem;
+      cursor: pointer;
+      opacity: 0.5;
+      
+      &:hover {
+        opacity: 1;
+        color: $danger;
+      }
+    }
+  }
+}
+
+.filter-tag-primary {
+  background: rgba($primary, 0.08);
+  border-color: rgba($primary, 0.2);
+  color: $primary;
+}
+
+.filter-tag-active {
+  background: rgba($success, 0.08);
+  border-color: rgba($success, 0.2);
+  color: $success;
+}
+
+.filter-tag-inactive {
+  background: rgba($warning, 0.08);
+  border-color: rgba($warning, 0.2);
+  color: $warning;
+}
+
+.filter-tag-clear {
+  background: transparent;
+  border-color: $gray-400;
+  color: $gray-600;
+  cursor: pointer;
+  
+  &:hover {
+    background: $gray-100;
+    border-color: $gray-600;
+    color: $gray-800;
+  }
+}
+
+// ===== RÔLE BADGES =====
+.role-badge {
+  padding: 0.35rem 0.75rem;
+  font-weight: 500;
+  border-radius: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  
+  i {
+    font-size: 0.75rem;
+  }
+}
+
+.badge-manager {
+  background: rgba($primary, 0.1);
+  color: $primary;
+  border: 1px solid rgba($primary, 0.2);
+}
+
+.badge-employee {
+  background: rgba($info, 0.1);
+  color: $info;
+  border: 1px solid rgba($info, 0.2);
+}
+
+// ===== EMAIL CONTAINER (CORRIGÉ POUR ALIGNEMENT) =====
+.email-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  width: 240px;  // ✅ Largeur fixe pour alignement parfait
+  
+  .email-link {
+    width: 190px;  // ✅ 240px - 28px - 0.5rem*2
+  }
+}
+
+.email-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: $primary;
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  
+  i {
+    font-size: 0.9rem;
+    color: $gray-500;
+    transition: color 0.2s ease;
+    flex-shrink: 0;
+  }
+  
+  .email-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  &:hover {
+    color: darken($primary, 10%);
+    
+    i {
+      color: $primary;
+    }
+  }
+}
+
+.btn-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: $gray-500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  padding: 0;
+  
+  i {
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+  }
+  
+  &:hover {
+    background: rgba($primary, 0.1);
+    color: $primary;
+    transform: translateY(-1px);
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
 }
