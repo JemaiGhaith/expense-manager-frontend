@@ -1,0 +1,90 @@
+<div class="modal-overlay" (click)="onClose()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+    
+    <!-- Header -->
+    <div class="modal-header">
+      <div class="header-title">
+        <i class="feather icon-grid"></i>
+        <h3>{{ department?.name }}</h3>
+        <span class="department-code">{{ department?.code }}</span>
+      </div>
+      <button class="btn-close" (click)="onClose()">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="modal-body">
+      
+      <!-- Status Badge -->
+      <div class="status-row">
+        <span class="badge" [ngClass]="department?.status === 'ACTIF' ? 'badge-active' : 'badge-inactive'">
+          {{ department?.status === 'ACTIF' ? 'Actif' : 'Inactif' }}
+        </span>
+        <span class="dept-id">#{{ department?.id }}</span>
+      </div>
+
+      <!-- Description (si existe) -->
+      <div class="info-row" *ngIf="department?.description">
+        <div class="info-label">
+          <i class="feather icon-file-text"></i>
+          <span>Description</span>
+        </div>
+        <div class="info-value description">
+          {{ department?.description }}
+        </div>
+      </div>
+
+      <!-- Contact -->
+      <div class="info-row" *ngIf="department?.email">
+        <div class="info-label">
+          <i class="feather icon-mail"></i>
+          <span>Email</span>
+        </div>
+        <div class="info-value">{{ department?.email }}</div>
+      </div>
+
+      <div class="info-row" *ngIf="department?.phone">
+        <div class="info-label">
+          <i class="feather icon-phone"></i>
+          <span>Téléphone</span>
+        </div>
+        <div class="info-value">{{ department?.phone }}</div>
+      </div>
+
+      <div class="info-row" *ngIf="department?.location">
+        <div class="info-label">
+          <i class="feather icon-map-pin"></i>
+          <span>Localisation</span>
+        </div>
+        <div class="info-value">{{ department?.location }}</div>
+      </div>
+
+      <!-- Dates -->
+      <div class="info-row">
+        <div class="info-label">
+          <i class="feather icon-clock"></i>
+          <span>Création</span>
+        </div>
+        <div class="info-value">{{ formatDate(department?.createdAt) }}</div>
+      </div>
+
+      <div class="info-row">
+        <div class="info-label">
+          <i class="feather icon-edit-2"></i>
+          <span>Modification</span>
+        </div>
+        <div class="info-value">{{ formatDate(department?.updatedAt) }}</div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="modal-footer">
+      <button class="btn-close-modal" (click)="onClose()">
+        <i class="feather icon-x me-1"></i>Fermer
+      </button>
+    </div>
+
+  </div>
+</div>
