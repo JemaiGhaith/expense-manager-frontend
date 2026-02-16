@@ -1,7 +1,7 @@
 import { Component, HostListener, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { KeycloakService } from 'keycloak-angular';
 
 import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
@@ -13,6 +13,8 @@ import { NavigationComponent } from '../../../../theme/layout/admin/navigation/n
 import { BreadcrumbComponent } from '../../../ui-element/breadcrumb/breadcrumb.component';
 import { LayoutStateService } from '../../../../theme/shared/service/layout-state.service';
 import { DepartmentDetailsModalComponent } from '../../departments/department-details-modal/department-details-modal';
+import { DeleteConfirmationModalComponent } from '../delete-confirmation-modal/delete-confirmation-modal';
+import { UserAdminService } from '../../../../../../services/user-admin.service';
 
 @Component({
   selector: 'app-list-users',
@@ -25,7 +27,9 @@ import { DepartmentDetailsModalComponent } from '../../departments/department-de
     NavigationComponent,
     BreadcrumbComponent,
     Footer,
-    DepartmentDetailsModalComponent
+    DepartmentDetailsModalComponent,
+      DeleteConfirmationModalComponent
+
   ],
   templateUrl: './list-users.component.html',
   styleUrls: ['./list-users.component.scss']
@@ -37,13 +41,23 @@ export class ListUsersComponent implements OnInit {
   users: UserDto[] = [];
   filteredUsers: UserDto[] = [];
   departments: DepartmentResponse[] = [];
-
+showDeleteModal: boolean = false;
+userToDelete: { id: string; name: string } | null = null;
+deleting: boolean = false;
   // ==================== STATISTIQUES ====================
   totalUsers: number = 0;
   activeUsers: number = 0;
   inactiveUsers: number = 0;
   totalDepartments: number = 0;
+  // ==================== STATISTIQUES AVANCÉES ====================
+  userGrowth: number = 12.5; // À calculer dynamiquement
+  newUsersThisMonth: number = 24; // À calculer dynamiquement
+  recentLogins: number = 156; // À calculer dynamiquement
+  activationRate: number = 78; // À calculer dynamiquement
+  lastWeekActivity: number[] = [45, 52, 38, 65, 48, 72, 58]; // Données simulées
 
+  usersByDepartment: { id: number; name: string; count: number }[] = [];
+  topDepartments: { id: number; name: string; count: number }[] = [];
   // ==================== FILTRES ====================
   searchTerm: string = '';
   roleFilter: string = ''; // 'manager' ou 'employee'
@@ -75,34 +89,113 @@ export class ListUsersComponent implements OnInit {
   navCollapsedMob: boolean;
   windowWidth: number;
 
-// ✅ OPTIONNEL : Version avec variables configurables
-private readonly KEYCLOAK_BASE_URL = 'http://localhost:8090';
-private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm/users';
+  // ✅ OPTIONNEL : Version avec variables configurables
+  private readonly KEYCLOAK_BASE_URL = 'http://localhost:8090';
+  private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm/users';
 
 
   constructor(
     private userApiService: UserApiService,
+    private userAdminService :UserAdminService,
     private departmentAdminService: DepartmentAdminService,
-    private keycloakService: KeycloakService
+    private keycloakService: KeycloakService,
+    private router: Router
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
   }
 
   async ngOnInit(): Promise<void> {
-     await Promise.all([
-    this.loadDepartments(),
-    this.loadUsers()
-  ]);
+    await Promise.all([
+      this.loadDepartments(),
+      this.loadUsers()
+    ]);
     const isLoggedIn = await this.keycloakService.isLoggedIn();
     if (!isLoggedIn) {
       await this.keycloakService.login();
       return;
     }
 
-   
+
   }
 
+
+confirmDelete(user: UserDto): void {
+  if (!user.id) {
+    console.error('❌ Impossible de supprimer: ID utilisateur manquant');
+    return;
+  }
+
+  // Préparer le nom à afficher
+  const displayName = user.firstName && user.lastName 
+    ? `${user.firstName} ${user.lastName}`
+    : user.username || user.email || 'cet utilisateur';
+
+  this.userToDelete = {
+    id: user.id,
+    name: displayName
+  };
+  this.showDeleteModal = true;
+}
+
+/**
+ * Ferme le modal de suppression
+ */
+closeDeleteModal(): void {
+  this.showDeleteModal = false;
+  this.userToDelete = null;
+  this.deleting = false;
+}
+
+/**
+ * Exécute la suppression après confirmation
+ */
+deleteUser(userId: string): void {
+  if (!userId) return;
+
+  this.deleting = true;
+
+  this.userAdminService.deleteUser(userId).subscribe({
+    next: (response) => {
+      console.log('✅ Utilisateur supprimé:', response);
+      
+      // Recharger la liste
+      this.loadUsers();
+      
+      // Afficher un message de succès (optionnel)
+      this.showSuccessMessage('Utilisateur supprimé avec succès');
+      
+      // Fermer le modal
+      this.closeDeleteModal();
+    },
+    error: (err) => {
+      console.error('❌ Erreur suppression:', err);
+      
+      let errorMessage = 'Erreur lors de la suppression';
+      if (err.error?.error) {
+        errorMessage = err.error.error;
+      } else if (err.status === 404) {
+        errorMessage = 'Utilisateur non trouvé';
+      } else if (err.status === 403) {
+        errorMessage = 'Vous n\'avez pas les droits pour supprimer cet utilisateur';
+      }
+      
+      this.showErrorMessage(errorMessage);
+      this.deleting = false;
+    }
+  });
+}
+
+// ✅ AJOUTER showSuccessMessage si elle n'existe pas
+showSuccessMessage(message: string): void {
+  // À adapter selon votre système de notification
+  alert('✅ ' + message);
+}
+
+showErrorMessage(message: string): void {
+  // À adapter selon votre système de notification
+  alert('❌ ' + message);
+}
   // ==================== CHARGEMENT DES DONNÉES ====================
 
   loadDepartments(): Promise<void> {
@@ -111,7 +204,7 @@ private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm
         next: (data) => {
           this.departments = data;
           this.totalDepartments = data.length;
-          console.log('departments !!!!!!!!!!!',data);
+          console.log('departments !!!!!!!!!!!', data);
           resolve();
         },
         error: (err) => {
@@ -123,45 +216,45 @@ private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm
   }
 
   debugUserData(): void {
-  console.log('=== DEBUG UTILISATEURS ===');
-  this.users.forEach(u => {
-    console.log({
-      username: u.username,
-      enabled: u.enabled,
-      type: typeof u.enabled,
-      departmentId: u.departmentId,
-      email: u.email
+    console.log('=== DEBUG UTILISATEURS ===');
+    this.users.forEach(u => {
+      console.log({
+        username: u.username,
+        enabled: u.enabled,
+        type: typeof u.enabled,
+        departmentId: u.departmentId,
+        email: u.email
+      });
     });
-  });
-  console.log('==========================');
-}
+    console.log('==========================');
+  }
 
 
   loadUsers(): void {
-  this.loading = true;
-  this.error = null;
+    this.loading = true;
+    this.error = null;
 
-  this.userApiService.getAllUsers().subscribe({
-    next: (data) => {
-      this.users = data;
-      
-      // ✅ Debug: Afficher les rôles reçus
-      console.log('📊 Utilisateurs avec rôles:', data.map(u => ({
-        username: u.username,
-        roles: u.roles
-      })));
-      
-      this.calculateStats();
-      this.applyFilters();
-      this.loading = false;
-    },
-    error: (err) => {
-      console.error('❌ Failed to load users', err);
-      this.error = 'Impossible de charger les utilisateurs';
-      this.loading = false;
-    }
-  });
-}
+    this.userApiService.getAllUsers().subscribe({
+      next: (data) => {
+        this.users = data;
+
+        // ✅ Debug: Afficher les rôles reçus
+        console.log('📊 Utilisateurs avec rôles:', data.map(u => ({
+          username: u.username,
+          roles: u.roles
+        })));
+
+        this.calculateStats();
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('❌ Failed to load users', err);
+        this.error = 'Impossible de charger les utilisateurs';
+        this.loading = false;
+      }
+    });
+  }
 
   // ==================== STATISTIQUES ====================
 
@@ -300,30 +393,30 @@ private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm
   }
 
   // ✅ SIMULATION DES RÔLES - À ADAPTER SELON VOTRE API
-hasRole(user: UserDto, role: string): boolean {
-  if (user.roles && user.roles.length > 0) {
-    // Vérification exacte, pas de logique spéciale
-    return user.roles.some(r => r.toUpperCase() === role.toUpperCase());
-  }
-  
-  // Fallback
-  const username = user.username?.toLowerCase() || '';
-  if (role.toUpperCase() === 'ADMIN') {
-    return username.includes('admin') || username === 'test_admin';
-  } else if (role.toUpperCase() === 'MANAGER') {
-    return username.includes('manager') && !username.includes('admin');
-  } else {
-    return !username.includes('admin') && !username.includes('manager');
-  }
-}
+  hasRole(user: UserDto, role: string): boolean {
+    if (user.roles && user.roles.length > 0) {
+      // Vérification exacte, pas de logique spéciale
+      return user.roles.some(r => r.toUpperCase() === role.toUpperCase());
+    }
 
-isAdmin(user: UserDto): boolean {
-  return this.hasRole(user, 'ADMIN');
-}
+    // Fallback
+    const username = user.username?.toLowerCase() || '';
+    if (role.toUpperCase() === 'ADMIN') {
+      return username.includes('admin') || username === 'test_admin';
+    } else if (role.toUpperCase() === 'MANAGER') {
+      return username.includes('manager') && !username.includes('admin');
+    } else {
+      return !username.includes('admin') && !username.includes('manager');
+    }
+  }
 
-isManager(user: UserDto): boolean {
-  return this.hasRole(user, 'MANAGER') && !this.isAdmin(user);
-}
+  isAdmin(user: UserDto): boolean {
+    return this.hasRole(user, 'ADMIN');
+  }
+
+  isManager(user: UserDto): boolean {
+    return this.hasRole(user, 'MANAGER') && !this.isAdmin(user);
+  }
 
   getDepartmentName(departmentId: number | undefined): string {
     if (!departmentId) return '';
@@ -331,61 +424,103 @@ isManager(user: UserDto): boolean {
     return dept ? dept.name : `Département #${departmentId}`;
   }
 
-getUserDepartmentDisplay(user: UserDto): string {
-  // Priorité 1: departmentName directement (du backend)
-  if (user.departmentName) {
-    return user.departmentName;
-  }
-  
-  // Priorité 2: objet department avec name
-  if (user.department?.name) {
-    return user.department.name;
-  }
-  
-  // Priorité 3: département via service (departments chargés)
-  if (user.departmentId) {
-    const deptName = this.getDepartmentName(user.departmentId);
-    // Éviter d'afficher "Département #XX" si possible
-    if (!deptName.startsWith('Département #')) {
-      return deptName;
+  getUserDepartmentDisplay(user: UserDto): string {
+    // Priorité 1: departmentName directement (du backend)
+    if (user.departmentName) {
+      return user.departmentName;
     }
+
+    // Priorité 2: objet department avec name
+    if (user.department?.name) {
+      return user.department.name;
+    }
+
+    // Priorité 3: département via service (departments chargés)
+    if (user.departmentId) {
+      const deptName = this.getDepartmentName(user.departmentId);
+      // Éviter d'afficher "Département #XX" si possible
+      if (!deptName.startsWith('Département #')) {
+        return deptName;
+      }
+    }
+
+    // Dernier recours
+    return user.departmentId ? `Département #${user.departmentId}` : '';
   }
-  
-  // Dernier recours
-  return user.departmentId ? `Département #${user.departmentId}` : '';
-}
 
   parseInt(value: string): number {
     return parseInt(value, 10);
   }
 
   // ==================== ACTIONS ====================
-getKeycloakUserUrl(userId: string | undefined): string {
-  if (!userId) return '#';
-  // NE PAS utiliser router.navigate, retourner l'URL directe
-  return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
-}
+  getKeycloakUserUrl(userId: string | undefined): string {
+    if (!userId) return '#';
+    // NE PAS utiliser router.navigate, retourner l'URL directe
+    return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
+  }
 
-getKeycloakEditUrl(userId: string | undefined): string {
-  if (!userId) return '#';
-  return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
-}
+  getKeycloakEditUrl(userId: string | undefined): string {
+    if (!userId) return '#';
+    return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
+  }
 
-// ✅ SOLUTION DE CONTOURNEMENT SI LES LIENS NE FONCTIONNENT PAS
-openKeycloakUser(userId: string | undefined): void {
-  if (!userId) return;
-  const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
+  // ✅ SOLUTION DE CONTOURNEMENT SI LES LIENS NE FONCTIONNENT PAS
+  openKeycloakUser(userId: string | undefined): void {
+    if (!userId) return;
+    const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 
-openKeycloakEdit(userId: string | undefined): void {
-  if (!userId) return;
-  const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
+  openKeycloakEdit(userId: string | undefined): void {
+    if (!userId) return;
+    const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 
 
 
+
+  // list-users.component.ts
+  editUser(userId: string | undefined): void {
+    console.log('🔄 editUser appelé avec userId:', userId);
+
+    if (!userId) {
+      console.error('❌ userId est undefined');
+      return;
+    }
+
+    console.log('✅ Navigation vers:', `/dashboard/update-user/${userId}`);
+
+    // ✅ NAVIGATION AVEC L'ID
+    this.router.navigate(['/dashboard/update-user', userId]).then(success => {
+      if (success) {
+        console.log('✅ Navigation réussie');
+      } else {
+        console.error('❌ Échec de la navigation', userId);
+      }
+    }).catch(err => {
+      console.error('❌ Erreur de navigation:', userId, err);
+    });
+  }
+
+
+  // ====================== DEBUG =====================================================================
+  debugUser(user: any): void {
+    console.log('🔍 DEBUG - Utilisateur complet:', user);
+    console.log('- Toutes les clés:', Object.keys(user));
+    console.log('- id présent ?', user.id);
+    console.log('- userId présent ?', user.userId);
+    console.log('- _id présent ?', user._id);
+    console.log('- sub présent ?', user.sub); // Keycloak utilise parfois "sub"
+
+    // Vérifier toutes les propriétés qui pourraient contenir l'ID
+    const possibleIdFields = ['id', 'userId', '_id', 'sub', 'keycloakId', 'uid'];
+    possibleIdFields.forEach(field => {
+      if (user[field]) {
+        console.log(`✅ ${field}:`, user[field]);
+      }
+    });
+  }
 
 
   viewDepartmentDetails(departmentId: number | undefined): void {
@@ -410,8 +545,10 @@ openKeycloakEdit(userId: string | undefined): void {
     this.selectedDepartment = null;
   }
 
- 
- 
+  openAddUser(): void {
+    this.router.navigate(['/dashboard/add-users']);
+  }
+
 
   toggleUserStatus(user: UserDto): void {
     console.log('Toggle statut utilisateur:', user);
@@ -444,19 +581,37 @@ openKeycloakEdit(userId: string | undefined): void {
     return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
   }
 
+
+  // ✅ CORRECTION - Ajout de méthodes d'export pour différents formats
+  exportAsCSV(): void {
+    this.exportUsers(); // Appelle la méthode existante
+  }
+
+  exportAsExcel(): void {
+    // Logique pour Excel (à implémenter)
+    alert('Export Excel - Fonctionnalité à venir');
+  }
+
+  exportAsPDF(): void {
+    // Logique pour PDF (à implémenter)
+    alert('Export PDF - Fonctionnalité à venir');
+  }
+
+  
+
   copyEmail(email: string): void {
     navigator.clipboard.writeText(email).then(() => {
       // Feedback visuel (optionnel)
       const btn = event?.target as HTMLElement;
       const originalHtml = btn?.innerHTML;
-      
+
       if (btn) {
         btn.innerHTML = '<i class="feather icon-check"></i>';
         setTimeout(() => {
           btn.innerHTML = originalHtml || '<i class="feather icon-copy"></i>';
         }, 1500);
       }
-      
+
       console.log('✅ Email copié :', email);
     }).catch(err => {
       console.error('❌ Erreur copie:', err);

@@ -91,8 +91,18 @@ const routes: Routes = [
     import('./demo/pages/departments/department-list/department-list')
       .then(c => c.DepartmentListComponent)
 },
-
-
+{
+  path: 'add-users',
+  loadComponent: () =>
+    import('./demo/pages/users/add-user-component/add-user-component')
+      .then(c => c.AddUserComponent)
+},
+{
+  path: 'update-user/:id',  // ✅ AJOUTER LE PARAMÈTRE :id
+  loadComponent: () =>
+    import('./demo/pages/users/update-user-component/update-user-component')
+      .then(c => c.UpdateUserComponent)
+},
   { path: '**', redirectTo: '' }
 ];
 

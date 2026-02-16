@@ -1,0 +1,342 @@
+<app-navigation
+  class="pcoded-navbar menupos-fixed menu-light"
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed,
+    'mob-open': navCollapsedMob
+  }"
+  (NavCollapsedMob)="navMobClick()"
+></app-navigation>
+
+<app-nav-bar
+  class="navbar pcoded-header navbar-expand-lg navbar-light header-blue headerPos-fixed"
+  (NavCollapse)="navCollapsed = !navCollapsed"
+  (NavCollapsedMob)="navMobClick()"
+></app-nav-bar>
+
+<div class="pcoded-main-container">
+  <div class="pcoded-wrapper">
+    <div class="pcoded-content">
+      <div class="pcoded-inner-content">
+        <div class="main-body">
+          <div class="page-wrapper">
+            
+            <div class="container-fluid py-4">
+              
+              <!-- Header avec titre et bouton retour -->
+              <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0 fw-semibold admin-title">
+                  <i class="feather icon-user-plus me-2"></i>
+                  Ajouter un utilisateur
+                </h1>
+                <button class="btn btn-outline-secondary" (click)="onClose()">
+                  <i class="feather icon-arrow-left me-2"></i>Retour
+                </button>
+              </div>
+
+              <!-- Formulaire -->
+              <div class="row">
+                <div class="col-sm-12">
+                  <app-card cardTitle="Informations de l'utilisateur">
+                    
+                    <form [formGroup]="userForm" (ngSubmit)="onSubmit()" class="needs-validation" novalidate>
+                      
+                      <!-- Section Identifiants -->
+                      <h5 class="mt-3">Informations de connexion</h5>
+                      <hr />
+                      
+                      <div class="row">
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="username">Nom d'utilisateur <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-user"></i>
+                              </span>
+                              <input
+                                type="text"
+                                class="form-control"
+                                [class.is-invalid]="hasError('username')"
+                                id="username"
+                                formControlName="username"
+                                placeholder="jdoe"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('username')">
+                                {{ getErrorMessage('username') }}
+                              </div>
+                            </div>
+                            <small class="form-text text-muted">3-20 caractères, lettres et chiffres uniquement</small>
+                          </div>
+                        </div>
+
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="email">Email <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-mail"></i>
+                              </span>
+                              <input
+                                type="email"
+                                class="form-control"
+                                [class.is-invalid]="hasError('email')"
+                                id="email"
+                                formControlName="email"
+                                placeholder="john.doe@entreprise.com"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('email')">
+                                {{ getErrorMessage('email') }}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- ✅ NOUVELLE LIGNE POUR LES MOTS DE PASSE -->
+                      <div class="row">
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="password">Mot de passe <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-lock"></i>
+                              </span>
+                              <input
+                                type="password"
+                                class="form-control"
+                                [class.is-invalid]="hasError('password')"
+                                id="password"
+                                formControlName="password"
+                                placeholder="********"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('password')">
+                                {{ getErrorMessage('password') }}
+                              </div>
+                            </div>
+                            <small class="form-text text-muted">Minimum 6 caractères</small>
+                          </div>
+                        </div>
+
+                        <!-- ✅ NOUVEAU CHAMP - CONFIRMATION MOT DE PASSE -->
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="confirmPassword">Confirmer le mot de passe <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-lock"></i>
+                              </span>
+                              <input
+                                type="password"
+                                class="form-control"
+                                [class.is-invalid]="hasError('confirmPassword') || (userForm.hasError('passwordMismatch') && userForm.get('confirmPassword')?.touched)"
+                                id="confirmPassword"
+                                formControlName="confirmPassword"
+                                placeholder="********"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('confirmPassword')">
+                                {{ getErrorMessage('confirmPassword') }}
+                              </div>
+                              <div class="invalid-feedback" *ngIf="!hasError('confirmPassword') && userForm.hasError('passwordMismatch') && userForm.get('confirmPassword')?.touched">
+                                Les mots de passe ne correspondent pas
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row">
+                        <!-- ✅ STATUT ACTIVÉ -->
+                        <div class="col-md-3">
+                          <div class="form-group mb-3">
+                            <label for="enabled">Statut du compte</label>
+                            <div class="form-check form-switch mt-2">
+                              <input
+                                class="form-check-input"
+                                type="checkbox"
+                                id="enabled"
+                                formControlName="enabled"
+                              />
+                              <label class="form-check-label" for="enabled">
+                                {{ userForm.get('enabled')?.value ? 'Activé' : 'Désactivé' }}
+                              </label>
+                            </div>
+                            <small class="form-text text-muted">
+                              <i class="feather icon-info me-1"></i>
+                              Un compte désactivé ne peut pas se connecter
+                            </small>
+                          </div>
+                        </div>
+
+                        <!-- ✅ EMAIL VÉRIFIÉ -->
+                        <div class="col-md-3">
+                          <div class="form-group mb-3">
+                            <label for="emailVerified">Email vérifié</label>
+                            <div class="form-check form-switch mt-2">
+                              <input
+                                class="form-check-input"
+                                type="checkbox"
+                                id="emailVerified"
+                                formControlName="emailVerified"
+                              />
+                              <label class="form-check-label" for="emailVerified">
+                                {{ userForm.get('emailVerified')?.value ? 'Vérifié' : 'Non vérifié' }}
+                              </label>
+                            </div>
+                            <small class="form-text text-muted">
+                              <i class="feather icon-info me-1"></i>
+                              Cochez si l'email a déjà été vérifié
+                            </small>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Section Informations personnelles -->
+                      <h5 class="mt-4">Informations personnelles</h5>
+                      <hr />
+
+                      <div class="row">
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="firstName">Prénom <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-user"></i>
+                              </span>
+                              <input
+                                type="text"
+                                class="form-control"
+                                [class.is-invalid]="hasError('firstName')"
+                                id="firstName"
+                                formControlName="firstName"
+                                placeholder="John"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('firstName')">
+                                {{ getErrorMessage('firstName') }}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="lastName">Nom <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-user"></i>
+                              </span>
+                              <input
+                                type="text"
+                                class="form-control"
+                                [class.is-invalid]="hasError('lastName')"
+                                id="lastName"
+                                formControlName="lastName"
+                                placeholder="Doe"
+                              />
+                              <div class="invalid-feedback" *ngIf="hasError('lastName')">
+                                {{ getErrorMessage('lastName') }}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Section Attributs -->
+                      <h5 class="mt-4">Attributs</h5>
+                      <hr />
+
+                      <div class="row">
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="departmentId">Département</label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-grid"></i>
+                              </span>
+                              <select class="form-select" id="departmentId" formControlName="departmentId">
+                                <option [value]="null">-- Sélectionner un département --</option>
+                                <option *ngFor="let dept of departments" [value]="dept.id">
+                                  {{ dept.name }}
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="col-md-6">
+                          <div class="form-group mb-3">
+                            <label for="role">Rôle <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                              <span class="input-group-text">
+                                <i class="feather icon-shield"></i>
+                              </span>
+                              <select class="form-select" id="role" formControlName="role">
+                                <option *ngFor="let role of roleOptions" [value]="role.value">
+                                  {{ role.label }}
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Barre de progression pendant la soumission -->
+                      <div *ngIf="submitting" class="progress mb-3" style="height: 3px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-success" 
+                             style="width: 100%"></div>
+                      </div>
+
+                      <!-- Boutons d'action -->
+                      <div class="row mt-4">
+                        <div class="col-12 d-flex justify-content-end gap-2">
+                          <button type="button" class="btn btn-outline-secondary" (click)="onClose()" [disabled]="submitting">
+                            <i class="feather icon-x me-2"></i>Annuler
+                          </button>
+                          <button type="submit" class="btn btn-primary" [disabled]="submitting">
+                            <span *ngIf="submitting">
+                              <span class="spinner-border spinner-border-sm me-2"></span>
+                              Création en cours...
+                            </span>
+                            <span *ngIf="!submitting">
+                              <i class="feather icon-save me-2"></i>
+                              Créer l'utilisateur
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                    </form>
+
+                    <!-- ✅ MESSAGES DE SUCCÈS (placés après le formulaire mais DANS app-card) -->
+                    <div *ngIf="showSuccess" class="alert alert-success alert-dismissible fade show mt-4" role="alert">
+                      <div class="d-flex align-items-center">
+                        <i class="feather icon-check-circle me-2" style="font-size: 1.2rem;"></i>
+                        <div>
+                          <strong>Succès!</strong> {{ successMessage }}
+                        </div>
+                      </div>
+                      <button type="button" class="btn-close" (click)="showSuccess = false"></button>
+                    </div>
+
+                    <!-- ✅ MESSAGES D'ERREUR (placés après le formulaire mais DANS app-card) -->
+                    <div *ngIf="showError" class="alert alert-danger alert-dismissible fade show mt-4" role="alert">
+                      <div class="d-flex align-items-center">
+                        <i class="feather icon-alert-triangle me-2" style="font-size: 1.2rem;"></i>
+                        <div>
+                          <strong>Erreur!</strong> {{ errorMessage }}
+                        </div>
+                      </div>
+                      <button type="button" class="btn-close" (click)="showError = false"></button>
+                    </div>
+
+                  </app-card> <!-- ✅ FERMETURE CORRECTE de app-card -->
+                </div>
+              </div> <!-- ✅ FERMETURE CORRECTE de row -->
+
+            </div> <!-- ✅ FERMETURE CORRECTE de container-fluid -->
+          </div> <!-- ✅ FERMETURE CORRECTE de page-wrapper -->
+        </div> <!-- ✅ FERMETURE CORRECTE de main-body -->
+      </div> <!-- ✅ FERMETURE CORRECTE de pcoded-inner-content -->
+    </div> <!-- ✅ FERMETURE CORRECTE de pcoded-content -->
+  </div> <!-- ✅ FERMETURE CORRECTE de pcoded-wrapper -->
+</div> <!-- ✅ FERMETURE CORRECTE de pcoded-main-container -->
+
+<app-footer [ngClass]="{ 'navbar-collapsed': navCollapsed }"></app-footer>

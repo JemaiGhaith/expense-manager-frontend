@@ -101,9 +101,19 @@ export const NavigationItems: NavigationItem[] = [
       icon: 'feather icon-users',
       classes: 'nav-item',
       breadcrumbs: true
-    }
+    },
+    {
+      id: 'add-users',
+      title: 'Ajouter utilisateur',
+      type: 'item',
+      url: '/dashboard/add-users',
+      icon: 'feather icon-users',
+      classes: 'nav-item',
+      breadcrumbs: true
+    } 
   ]
 },
+
 {
   id: 'categories',
   title: 'Categories',
@@ -156,6 +166,7 @@ export const NavigationItems: NavigationItem[] = [
     }
   ]
 },
+
   {
     id: 'chart',
     title: 'Chart',
