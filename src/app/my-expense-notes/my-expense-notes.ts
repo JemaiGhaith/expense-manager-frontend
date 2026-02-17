@@ -13,6 +13,8 @@ import { catchError, map } from 'rxjs/operators';
 import { DetailsPopup } from '../details-popup/details-popup';
 import { Category, ExpenseNote } from '../model/expense-note.model';
 import { CategoryService } from '../../services/category.service'; // ✅ AJOUT IMPORTANT
+import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { Currency, CurrencyService } from '../../services/currency.service';
 
 @Component({
   selector: 'app-my-expense-notes',
@@ -22,7 +24,8 @@ import { CategoryService } from '../../services/category.service'; // ✅ AJOUT 
     RouterModule,
     ReactiveFormsModule,
     FormsModule,
-    DetailsPopup
+    DetailsPopup,
+    CurrencyConvertPipe // Add this
   ],
   templateUrl: './my-expense-notes.html',
   styleUrls: ['./my-expense-notes.scss'],
@@ -59,7 +62,9 @@ export class MyExpenseNotes implements OnInit {
   searchTerm: string = '';
   startDate: string = '';
   endDate: string = '';
-  
+  // Currency properties
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
   // UI State
   ui = { 
     showLogoutConfirm: false,
@@ -69,7 +74,8 @@ export class MyExpenseNotes implements OnInit {
   constructor(
     public uiState: UiStateService,
     private route: ActivatedRoute,
-    public expenseService: ExpenseApiService
+    public expenseService: ExpenseApiService,
+    private currencyService: CurrencyService // Add this
   ) {}
 
   // Details popup properties
@@ -94,18 +100,40 @@ export class MyExpenseNotes implements OnInit {
     this.loadNotes();
   }
 
-  private async initializeUserData(): Promise<void> {
-    try {
-      this.employeeId = this.authService.getEmployeeId() || localStorage.getItem('employeeId') || 'unknown';
-      this.employeeName = this.authService.getFullName() || 'Utilisateur';
-      console.log('Logged-in employeeId:', this.employeeId);
-    } catch (err) {
-      console.error('Error loading user ID:', err);
-      this.employeeId = 'fallback-id';
-      this.employeeName = 'Utilisateur';
-    }
+private async initializeUserData(): Promise<void> {
+  try {
+    this.employeeId = this.authService.getEmployeeId() || localStorage.getItem('employeeId') || 'unknown';
+    this.employeeName = this.authService.getFullName() || 'Utilisateur';
+    console.log('Logged-in employeeId:', this.employeeId);
+    
+    // Initialize currency after employeeId is set
+    this.initializeCurrency();
+  } catch (err) {
+    console.error('Error loading user ID:', err);
+    this.employeeId = 'fallback-id';
+    this.employeeName = 'Utilisateur';
+    this.initializeCurrency();
   }
+}
+// Currency methods
+initializeCurrency(): void {
+  this.currencies = this.currencyService.getCurrencies();
+  this.currencyService.currentCurrency$.subscribe(currency => {
+    this.currentCurrency = currency;
+  });
+  
+  // Charger la préférence utilisateur
+  if (this.employeeId) {
+    this.currencyService.loadUserPreference(this.employeeId);
+  }
+}
 
+changeCurrency(currencyCode: string): void {
+  this.currencyService.setCurrentCurrency(currencyCode);
+  if (this.employeeId) {
+    this.currencyService.saveUserPreference(this.employeeId, currencyCode);
+  }
+}
   // ====================
   // CHARGEMENT DES DONNÉES
   // ====================

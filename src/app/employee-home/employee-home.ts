@@ -3,7 +3,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model'; // ⚠️ Enlever Category d'ici !
+import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from 'chart.js';
@@ -12,7 +12,9 @@ import { map, catchError, of, forkJoin, switchMap } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
 import { DetailsPopup } from '../details-popup/details-popup';
 import { Project } from '../add-note/add-note';
-import { CategoryService, Category } from '../../services/category.service'; // ✅ SEULE SOURCE DE VÉRITÉ !
+import { CategoryService, Category } from '../../services/category.service';
+import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
+import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 
 Chart.register(...registerables);
 
@@ -25,7 +27,8 @@ Chart.register(...registerables);
     ReactiveFormsModule, 
     FormsModule, 
     BaseChartDirective,
-    DetailsPopup
+    DetailsPopup,
+    CurrencyConvertPipe // ✅ AJOUTÉ
   ],
   templateUrl: './employee-home.html',
   styleUrls: ['./employee-home.scss'],
@@ -35,16 +38,20 @@ export class EmployeeHome implements OnInit {
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
-  private categoryService = inject(CategoryService); // ✅ AJOUTÉ
+  private categoryService = inject(CategoryService);
+  private currencyService = inject(CurrencyService); // ✅ AJOUTÉ
 
   employeeId!: string;
   employeeName: string = '';
   expenseNotes: ExpenseNote[] = [];
   expenseLines: ExpenseLine[] = [];
   
-  // ✅ Utilise Category DU SERVICE (avec fields)
   categories: Category[] = [];
   projects: Project[] = [];
+  
+  // ✅ Propriétés pour les devises
+  currencies: Currency[] = [];
+  currentCurrency!: Currency;
   
   ExpenseStatus = ExpenseStatus;
   ui = { showLogoutConfirm: false };
@@ -71,6 +78,7 @@ export class EmployeeHome implements OnInit {
     count: number; 
     totalAmount: number;
     average: number;
+    convertedAmount: number; // ✅ AJOUTÉ
   } } = {};
 
   public doughnutChartOptions: ChartConfiguration['options'] = {
@@ -128,7 +136,10 @@ export class EmployeeHome implements OnInit {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (context: any) => `Montant: ${context.raw.toLocaleString('fr-FR')} €`
+          label: (context: any) => {
+            const value = context.raw || 0;
+            return `Montant: ${this.formatAmount(value)}`;
+          }
         }
       }
     },
@@ -136,7 +147,7 @@ export class EmployeeHome implements OnInit {
       y: {
         beginAtZero: true,
         ticks: {
-          callback: (value: any) => value.toLocaleString('fr-FR') + ' TND'
+          callback: (value: any) => this.formatAmount(value, false)
         }
       }
     }
@@ -147,7 +158,7 @@ export class EmployeeHome implements OnInit {
     labels: [],
     datasets: [{
       data: [],
-      label: 'Montant total (€)',
+      label: 'Montant total',
       backgroundColor: 'rgba(222, 81, 26, 0.7)',
       borderColor: 'rgba(222, 81, 26, 1)',
       borderWidth: 1,
@@ -166,6 +177,7 @@ export class EmployeeHome implements OnInit {
 
   ngOnInit(): void {
     this.initializeUserData();
+    this.initializeCurrency(); // ✅ AJOUTÉ
     this.loadAllData();
   }
 
@@ -174,23 +186,59 @@ export class EmployeeHome implements OnInit {
     this.employeeName = this.authService.getFullName() || 'Utilisateur';
   }
 
-  // ✅ NOUVELLE VERSION - Comme AddNote
+  // ✅ NOUVELLE MÉTHODE
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+      this.updateCharts(); // Mettre à jour les graphiques quand la devise change
+      this.cdr.detectChanges();
+    });
+    
+    // Charger la préférence utilisateur
+    this.currencyService.loadUserPreference(this.employeeId);
+  }
+
+  // ✅ CHANGER DE DEVISE
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    this.currencyService.saveUserPreference(this.employeeId, currencyCode);
+  }
+
+  // ✅ FORMATER UN MONTANT
+ // Ajoutez cette méthode dans la classe EmployeeHome
+// ✅ FORMATER UN MONTANT
+formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+  if (amount === null || amount === undefined) {
+    amount = 0;
+  }
+  
+  if (showSymbol) {
+    return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
+  }
+  
+  // Pour l'axe Y (sans symbole)
+  return new Intl.NumberFormat(this.currentCurrency.locale, {
+    minimumFractionDigits: this.currentCurrency.decimalPlaces,
+    maximumFractionDigits: this.currentCurrency.decimalPlaces
+  }).format(amount);
+}
+  // ✅ CONVERTIR UN MONTANT
+  getConvertedAmount(amount: number, fromCurrency: string = 'TND'): number {
+    return this.currencyService.convertAmount(amount, fromCurrency, this.currentCurrency.code);
+  }
+
   loadAllData(): void {
     this.loading = true;
     
-    // 1. Charger les catégories avec CategoryService
     this.categoryService.getActiveCategoriesForEmployees().pipe(
       switchMap(categories => {
         this.categories = categories;
         console.log('✅ EmployeeHome - Catégories chargées:', this.categories.length);
-        
-        // 2. Charger les projets
         return this.expenseService.getProjects();
       }),
       switchMap(projects => {
         this.projects = projects;
-        
-        // 3. Charger les notes
         return this.expenseService.getNotesByEmployee(this.employeeId);
       }),
       switchMap(notes => {
@@ -227,17 +275,15 @@ export class EmployeeHome implements OnInit {
     });
   }
 
-  // ✅ Fallback si la nouvelle méthode échoue
   private loadAllDataFallback(): void {
     console.log('⚠️ EmployeeHome - Utilisation du fallback...');
     
     this.expenseService.getCategories().pipe(
       switchMap(categories => {
-        // ⚠️ Convertir les anciennes catégories vers le nouveau format si nécessaire
         this.categories = categories.map(c => ({
           ...c,
           active: true,
-          fields: [] // Pas de champs dynamiques en fallback
+          fields: []
         }));
         return this.expenseService.getProjects();
       }),
@@ -276,7 +322,6 @@ export class EmployeeHome implements OnInit {
     });
   }
 
-  // ===== NOTE DETAILS METHODS =====
   openNoteDetails(noteId: number) {
     const note = this.expenseNotes.find(n => n.id === noteId);
     if (!note) {
@@ -307,76 +352,63 @@ export class EmployeeHome implements OnInit {
     this.cdr.detectChanges();
   }
 
-   // ====================
-// GESTION DES FICHIERS
-// ====================
-// ====================
-// GESTION DES FICHIERS - VERSION SIMPLIFIÉE
-// ====================
-
-async onPreviewFile(filename: string) {
-  if (!filename || !this.selectedNoteForPopup) {
-    alert('❌ Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.selectedNoteForPopup.employeeId;
-  
-  if (this.expenseService.isPreviewable(filename)) {
-    // ✅ Utilise la nouvelle méthode openFile() du service
-    try {
-      this.downloadingFile = filename;
-      await this.expenseService.openFile(employeeId, filename);
-      this.downloadingFile = null;
-    } catch (error) {
-      this.downloadingFile = null;
-      alert('❌ Erreur lors de la prévisualisation');
+  async onPreviewFile(filename: string) {
+    if (!filename || !this.selectedNoteForPopup) {
+      alert('❌ Aucun fichier disponible');
+      return;
     }
-  } else {
-    this.downloadFile(filename);
-  }
-}
 
-downloadFile(filename: string): void {
-  if (!filename || !this.selectedNoteForPopup) {
-    alert('❌ Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.selectedNoteForPopup.employeeId;
-  this.downloadingFile = filename;
-
-  this.expenseService.downloadFile(employeeId, filename).subscribe({
-    next: (blob) => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = this.expenseService.getFileName(filename); // ✅ Utilise le service
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-      this.downloadingFile = null;
-      alert(`✅ Fichier ${filename} téléchargé`);
-    },
-    error: (err) => {
-      console.error('❌ Erreur téléchargement:', err);
-      this.downloadingFile = null;
-      alert('❌ Erreur lors du téléchargement');
+    const employeeId = this.selectedNoteForPopup.employeeId;
+    
+    if (this.expenseService.isPreviewable(filename)) {
+      try {
+        this.downloadingFile = filename;
+        await this.expenseService.openFile(employeeId, filename);
+        this.downloadingFile = null;
+      } catch (error) {
+        this.downloadingFile = null;
+        alert('❌ Erreur lors de la prévisualisation');
+      }
+    } else {
+      this.downloadFile(filename);
     }
-  });
-}
+  }
 
-// ✅ SUPPRIMEZ getFileName() du composant - on utilise celle du service
+  downloadFile(filename: string): void {
+    if (!filename || !this.selectedNoteForPopup) {
+      alert('❌ Aucun fichier disponible');
+      return;
+    }
 
-// ✅ Méthode utilitaire pour extraire le nom du fichier
-getFileName(filePath: string): string {
-  if (!filePath) return '';
-  const parts = filePath.split(/[\/\\]/);
-  return parts[parts.length - 1];
-}
+    const employeeId = this.selectedNoteForPopup.employeeId;
+    this.downloadingFile = filename;
 
-  // ===== NOTIFICATIONS =====
+    this.expenseService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = this.expenseService.getFileName(filename);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        this.downloadingFile = null;
+      },
+      error: (err) => {
+        console.error('❌ Erreur téléchargement:', err);
+        this.downloadingFile = null;
+        alert('❌ Erreur lors du téléchargement');
+      }
+    });
+  }
+
+  getFileName(filePath: string): string {
+    if (!filePath) return '';
+    const parts = filePath.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
+
   private generateNotifications(): void {
     this.notifications = this.notificationService.generateExpenseNotifications(
       this.expenseNotes,
@@ -409,58 +441,61 @@ getFileName(filePath: string): string {
     this.cdr.detectChanges();
   }
 
-  // ===== ANALYSE DES DÉPENSES =====
-  analyzeExpensesByCategory(): void {
-    this.expenseCategoryData = {};
+ analyzeExpensesByCategory(): void {
+  this.expenseCategoryData = {};
+  
+  this.categories.forEach(category => {
+    if (category.id) {
+      this.expenseCategoryData[category.id.toString()] = {
+        name: category.name,
+        count: 0,
+        totalAmount: 0,
+        average: 0,
+        convertedAmount: 0
+      };
+    }
+  });
+  
+  this.expenseCategoryData['0'] = {
+    name: 'Non catégorisé',
+    count: 0,
+    totalAmount: 0,
+    average: 0,
+    convertedAmount: 0
+  };
+  
+  this.expenseLines.forEach(line => {
+    const categoryId = line.categoryId?.toString() || '0';
+    const categoryName = this.getCategoryName(line.categoryId) || 'Non catégorisé';
     
-    this.categories.forEach(category => {
-      if (category.id) {
-        this.expenseCategoryData[category.id.toString()] = {
-          name: category.name,
-          count: 0,
-          totalAmount: 0,
-          average: 0
-        };
-      }
-    });
+    if (!this.expenseCategoryData[categoryId]) {
+      this.expenseCategoryData[categoryId] = {
+        name: categoryName,
+        count: 0,
+        totalAmount: 0,
+        average: 0,
+        convertedAmount: 0
+      };
+    }
     
-    this.expenseCategoryData['0'] = {
-      name: 'Non catégorisé',
-      count: 0,
-      totalAmount: 0,
-      average: 0
-    };
-    
-    this.expenseLines.forEach(line => {
-      const categoryId = line.categoryId?.toString() || '0';
-      const categoryName = this.getCategoryName(line.categoryId) || 'Non catégorisé';
-      
-      if (!this.expenseCategoryData[categoryId]) {
-        this.expenseCategoryData[categoryId] = {
-          name: categoryName,
-          count: 0,
-          totalAmount: 0,
-          average: 0
-        };
-      }
-      
-      this.expenseCategoryData[categoryId].count++;
-      this.expenseCategoryData[categoryId].totalAmount += line.amount || 0;
-    });
-    
-    Object.keys(this.expenseCategoryData).forEach(key => {
-      const data = this.expenseCategoryData[key];
-      data.average = data.count > 0 ? data.totalAmount / data.count : 0;
-    });
-    
-    Object.keys(this.expenseCategoryData).forEach(key => {
-      if (this.expenseCategoryData[key].count === 0 && key !== '0') {
-        delete this.expenseCategoryData[key];
-      }
-    });
+    this.expenseCategoryData[categoryId].count++;
+    this.expenseCategoryData[categoryId].totalAmount += line.amount || 0;
+  });
+  
+  Object.keys(this.expenseCategoryData).forEach(key => {
+    const data = this.expenseCategoryData[key];
+    data.average = data.count > 0 ? data.totalAmount / data.count : 0;
+    data.convertedAmount = this.getConvertedAmount(data.totalAmount);
+  });
+  
+  Object.keys(this.expenseCategoryData).forEach(key => {
+    if (this.expenseCategoryData[key].count === 0 && key !== '0') {
+      delete this.expenseCategoryData[key];
+    }
+  });
 
-    this.updateCharts();
-  }
+  this.updateCharts();
+}
 
   updateCharts(): void {
     this.updateStatusChart();
@@ -487,24 +522,62 @@ getFileName(filePath: string): string {
     }
   }
 
-  updateCategoryChart(): void {
-    const categoryArray = Object.keys(this.expenseCategoryData)
-      .map(key => ({
-        id: key,
-        ...this.expenseCategoryData[key]
-      }))
-      .sort((a, b) => b.totalAmount - a.totalAmount)
-      .slice(0, 6);
+updateCategoryChart(): void {
+  const categoryArray = Object.keys(this.expenseCategoryData)
+    .map(key => ({
+      id: key,
+      ...this.expenseCategoryData[key]
+    }))
+    .sort((a, b) => b.convertedAmount - a.convertedAmount) // Tri par montant
+    .slice(0, 6);
 
-    this.barChartLabels = categoryArray.map(cat => cat.name);
-    this.barChartData.labels = categoryArray.map(cat => cat.name);
-    this.barChartData.datasets[0].data = categoryArray.map(cat => cat.totalAmount);
+  this.barChartLabels = categoryArray.map(cat => cat.name);
+  this.barChartData.labels = categoryArray.map(cat => cat.name);
+  
+  // ✅ CORRECTION : Utiliser le NOMBRE de notes (count) pour l'axe Y
+  // Pas le montant converti !
+  this.barChartData.datasets[0].data = categoryArray.map(cat => cat.count);
+  
+  // Mettre à jour le label du dataset
+  this.barChartData.datasets[0].label = `Nombre de notes`;
 
-    if (this.chart) {
-      this.chart.update();
+  // Re-créer les options - l'axe Y est maintenant un nombre entier
+  this.barChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (context: any) => {
+            const count = context.raw || 0;
+            const category = categoryArray[context.dataIndex];
+            // Afficher le montant dans le tooltip si besoin
+            return [
+              `Nombre: ${count} note(s)`,
+              `Montant total: ${this.currencyService.formatAmount(category.totalAmount, this.currentCurrency, 'TND')}`
+            ];
+          }
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          stepSize: 1, // Forcer des nombres entiers
+          callback: (value: any) => {
+            return value; // Afficher simplement le nombre
+          }
+        }
+      }
     }
-  }
+  };
 
+  if (this.chart) {
+    this.chart.update();
+  }
+}
   updateStatusDistribution(): void {
     const pendingCount = this.getPendingCount();
     const validatedCount = this.getValidatedCount();
@@ -540,7 +613,6 @@ getFileName(filePath: string): string {
     ];
   }
 
-  // ===== MÉTHODES UTILITAIRES =====
   getCategoryName(categoryId?: number): string {
     if (!categoryId) return 'Non catégorisé';
     const category = this.categories.find(c => c.id === categoryId);
@@ -670,16 +742,17 @@ getFileName(filePath: string): string {
     return total > 0 ? ((categoryTotal / total) * 100).toFixed(1) + '%' : '0%';
   }
 
-  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number}> {
+  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number, convertedAmount: number}> {
     return Object.keys(this.expenseCategoryData)
       .map(key => ({
         id: key,
         name: this.expenseCategoryData[key].name,
         count: this.expenseCategoryData[key].count,
         totalAmount: this.expenseCategoryData[key].totalAmount,
-        average: this.expenseCategoryData[key].average
+        average: this.expenseCategoryData[key].average,
+        convertedAmount: this.expenseCategoryData[key].convertedAmount
       }))
-      .sort((a, b) => b.totalAmount - a.totalAmount);
+      .sort((a, b) => b.convertedAmount - a.convertedAmount);
   }
 
   getCategoryTotal(categoryId: string): number {
@@ -734,7 +807,6 @@ getFileName(filePath: string): string {
     }
   }
 
-  // ✅ CORRIGÉ - Accepte undefined
   getStatusText(status: ExpenseStatus | undefined): string {
     if (!status) return 'Inconnu';
     

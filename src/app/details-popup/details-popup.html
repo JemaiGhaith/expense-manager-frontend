@@ -47,7 +47,7 @@
           </div>
         </div>
 
-        <!-- Montant total -->
+        <!-- Montant total avec conversion -->
         <div class="alert alert-light border mb-4">
           <div class="d-flex justify-content-between align-items-center">
             <div>
@@ -56,9 +56,14 @@
               </h6>
               <p class="text-muted small mb-0">Incluant toutes les lignes de frais</p>
             </div>
-            <h3 class="fw-bold mb-0" style="color: #de511a;">
-              {{ note?.totalAmount | currency:'TND' }}
-            </h3>
+            <div class="text-end">
+              <h3 class="fw-bold mb-0" style="color: #de511a;">
+                {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </h3>
+              <small class="text-muted" *ngIf="currentCurrency?.code !== 'TND'">
+                ({{ note?.totalAmount | number:'1.2-2' }} TND)
+              </small>
+            </div>
           </div>
         </div>
 
@@ -119,7 +124,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                   <div class="small text-muted">
                     {{ getStats().total }} ligne(s) filtrée(s) - 
-                    Total: {{ getStats().totalAmount | currency:'TND' }}
+                    Total: {{ getStats().totalAmount | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                     <span class="ms-3">Avec justificatif: {{ getStats().withJustificatif }}</span>
                   </div>
                   <div>
@@ -178,7 +183,12 @@
                     </td>
                     <td>{{ line.description }}</td>
                     <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
-                    <td class="fw-bold" style="color: #de511a;">{{ line.amount | currency:'TND' }}</td>
+                    <td class="fw-bold" style="color: #de511a;">
+                      {{ convertAmount(line.amount) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                      <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                        ({{ line.amount | number:'1.2-2' }} TND)
+                      </small>
+                    </td>
                     <td>
                       <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
                         <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
@@ -212,7 +222,7 @@
                     </td>
                   </tr>
                   
-                  <!-- ✅ DÉTAILS DYNAMIQUES - CORRIGÉ !!! -->
+                  <!-- ✅ DÉTAILS DYNAMIQUES AVEC MONTANTS CONVERTIS -->
                   <tr *ngIf="showCategoryDetails(line)">
                     <td colspan="7" class="p-0 border-0">
                       <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
@@ -220,7 +230,7 @@
                         <!-- 🔥 BOUCLE DYNAMIQUE SUR LES CHAMPS -->
                         <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
                           <div class="row g-3">
-                            <!-- ✅ UTILISER getFieldValue() POUR TOUS LES CHAMPS DYNAMIQUES -->
+                            <!-- ✅ TOUS LES CHAMPS DYNAMIQUES -->
                             <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small>
                               <span class="fw-medium">
@@ -229,17 +239,17 @@
                             </div>
                           </div>
                           
-                          <!-- ✅ Calculs spéciaux - UTILISER getFieldValue() -->
+                          <!-- ✅ Calculs spéciaux avec conversion -->
                           <div class="row g-3 mt-2">
                             <!-- Prix par nuit -->
                             <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
                                  class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par nuit</small>
                               <span class="fw-medium">
-                                {{ getPricePerNight(
-                                  line.amount, 
-                                  getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')
-                                ) | currency:'TND' }}
+                                {{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
+                                </small>
                               </span>
                             </div>
                             
@@ -248,10 +258,10 @@
                                  class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par personne</small>
                               <span class="fw-medium">
-                                {{ getPricePerPerson(
-                                  line.amount, 
-                                  getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')
-                                ) | currency:'TND' }}
+                                {{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
+                                </small>
                               </span>
                             </div>
                             
@@ -260,10 +270,10 @@
                                  class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Coût au km</small>
                               <span class="fw-medium">
-                                {{ getCostPerKm(
-                                  line.amount, 
-                                  getFieldValue(line, 'kilometrage')
-                                ) | currency:'TND' }}/km
+                                {{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)
+                                </small>
                               </span>
                             </div>
                             

@@ -39,6 +39,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideKeycloakAngular } from './keycloak.config';
 import { includeBearerTokenInterceptor, KeycloakService } from 'keycloak-angular';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { CurrencyService } from '../services/currency.service';
 
 export const appConfig: ApplicationConfig = {
 providers: [
@@ -50,4 +51,5 @@ provideRouter(routes),
 provideAnimations() ,// ✅ enables Angular animations
 provideHttpClient(withInterceptors([includeBearerTokenInterceptor])
 ),
+CurrencyService, // ✅ AJOUT DU SERVICE
 ]};

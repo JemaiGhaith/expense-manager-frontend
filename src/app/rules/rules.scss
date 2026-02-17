@@ -1,0 +1,934 @@
+// Variables
+$primary-color: #de511a;
+$primary-light: rgba(222, 81, 26, 0.1);
+$success-light: rgba(40, 167, 69, 0.1);
+$warning-light: rgba(255, 193, 7, 0.1);
+$info-light: rgba(23, 162, 184, 0.1);
+
+// Styles des cartes de règles
+.rule-card {
+  transition: transform 0.2s, box-shadow 0.2s;
+  
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1) !important;
+  }
+  
+  &.fade-out {
+    opacity: 0.3;
+  }
+}
+
+// Timeline de workflow
+.workflow-timeline {
+  .workflow-step {
+    position: relative;
+    
+    .step-number {
+      width: 28px;
+      height: 28px;
+      background-color: $primary-light;
+      border: 2px solid $primary-color;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: $primary-color;
+      flex-shrink: 0;
+    }
+    
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 13px;
+      top: 35px;
+      width: 2px;
+      height: calc(100% - 10px);
+      background-color: #dee2e6;
+    }
+  }
+}
+
+// Cartes de catégories
+.category-card {
+  transition: all 0.3s;
+  
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 40px rgba(222, 81, 26, 0.15) !important;
+  }
+  
+  &.highlight {
+    border: 2px solid $primary-color;
+    animation: pulse 1s;
+  }
+}
+
+// Règles d'alertes
+.alert-rule-card {
+  border-left: 4px solid transparent;
+  
+  &:hover {
+    background-color: #f8f9fa;
+  }
+}
+
+// Animation pour les cartes highlightées
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(222, 81, 26, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0);
+  }
+}
+
+// Chatbot
+.chatbot-container {
+  position: fixed;
+  bottom: 100px;
+  right: 20px;
+  width: 350px;
+  z-index: 1050;
+  
+  .chatbot-window {
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    animation: slideIn 0.3s;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// Bouton chatbot
+.btn-chatbot {
+  z-index: 1040;
+  transition: transform 0.3s;
+  
+  &:hover {
+    transform: scale(1.1);
+  }
+}
+
+// Responsive
+@media (max-width: 768px) {
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    
+    .btn {
+      flex: 1 1 auto;
+      margin-bottom: 5px;
+    }
+  }
+  
+  .chatbot-container {
+    width: calc(100% - 40px);
+    right: 20px;
+  }
+}
+/* ================= MAIN SCSS ================= */
+.main-content {
+  margin-top: 80px; /* Hauteur du header fixed */
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+}
+
+.page-header {
+  h1 {
+    font-size: 2rem !important;
+    font-weight: 600 !important;
+    margin-bottom: 0.75rem !important;
+    color: #de511a !important;
+  }
+
+  .lead {
+    font-size: 1rem !important;
+    margin-bottom: 1rem !important;
+  }
+
+  .progress {
+    width: 80px;
+    height: 3px;
+    margin: 0 auto;
+  }
+}
+
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
+}
+
+.bg-primary-soft {
+  background-color: rgba(238, 73, 67, 0.1);
+  color: #ec5126;
+}
+
+.card {
+  border: none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08) !important;
+  }
+}
+
+.card-header {
+  border-bottom: none;
+  height: 90px;
+}
+
+.form-floating {
+  label { font-weight: 500; }
+
+  .form-select, .form-control {
+    border: 2px solid #e2e8f0;
+    background-color: #fff;
+    transition: all 0.3s ease;
+    height: calc(3.5rem + 2px);
+    padding-top: 1.625rem;
+    padding-bottom: 0.625rem;
+
+    &:focus {
+      border-color: #f15f16;
+      box-shadow: 0 0 0 0.25rem rgb(217, 96, 9);
+      background-color: #fff;
+    }
+
+    &:disabled, &[readonly] {
+      background-color: #f8fafc;
+    }
+  }
+}
+
+/* ================= EXPENSE CARDS ================= */
+.expense-line-card {
+  background: #ffffff;
+  transition: all 0.3s ease;
+  border-left: 4px solid #ec6323 !important;
+
+  &:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+  }
+
+  &.border-warning { border-left-color: #ffc107 !important; }
+  &.border-success { border-left-color: #198754 !important; }
+}
+
+/* ================= DROP ZONE ================= */
+.drop-zone {
+  border: 2px dashed #cbd5e0;
+  border-radius: 0.75rem;
+  background-color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &:hover {
+    border-color: #94a3b8;
+    background-color: #f1f5f9;
+  }
+
+  &.drag-over {
+    border-color: #e9471f;
+    background-color: rgba(228, 120, 31, 0.821);
+
+    i, p, small {
+      color: #e67707 !important;
+    }
+  }
+}
+
+/* ================= FILE PREVIEW ================= */
+.file-preview {
+  border-left: 3px solid #e0640c;
+  transition: all 0.3s ease;
+
+  &:hover { background-color: #f1f5f9; }
+
+  .btn-outline-secondary:hover {
+    background-color: #e85b2c;
+    border-color: #ea5c15;
+    color: white;
+  }
+}
+
+/* ================= TOTAL SECTION ================= */
+.total-section {
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+  border: 2px solid #e2e8f0;
+
+  .total-amount {
+    display: inline-block;
+    padding: 1rem 2rem;
+    background: white;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  }
+}
+
+/* ================= ACTION BUTTONS ================= */
+.action-buttons {
+  .btn {
+    padding: 0.75rem 2rem;
+    font-weight: 500;
+    transition: all 0.3s ease;
+
+    &:hover { transform: translateY(-1px); }
+
+    &.btn-primary {
+      background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
+      border: none;
+
+      &:hover:not(:disabled) {
+        box-shadow: 0 5px 15px rgba(237, 98, 29, 0.922);
+      }
+
+      &:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+    }
+  }
+}
+
+/* ================= ALERTS ================= */
+.alert {
+  border: none;
+  border-radius: 0.75rem;
+
+  &.alert-warning {
+    background-color: rgba(255, 193, 7, 0.1);
+    border-left: 4px solid #ffc107;
+  }
+
+  &.alert-info {
+    background-color: rgba(13, 110, 253, 0.08);
+    border-left: 4px solid #fd690d;
+  }
+}
+
+/* ================= NOTIFICATIONS DROPDOWN ================= */
+/* ================= NOTIFICATION DROPDOWN ONLY ================= */
+/* Target specifically the notification dropdown by its ID attribute */
+.dropdown-menu[aria-labelledby="notificationDropdown"] {
+  background-color: #ffffff !important; /* Force white background */
+  background-image: none !important; /* Remove any gradient */
+  
+  /* Fix the dropdown container */
+  &.shadow-lg.border-0.p-0 {
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+  
+  /* Style the dropdown-notifications section */
+  .dropdown-notifications {
+    background-color: #ffffff !important;
+    
+    /* Style each notification item */
+    .notification-item {
+      background-color: #ffffff !important; 
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      
+      &:hover {
+        background-color: #f8f9fa !important; /* Light gray on hover */
+        transform: translateX(2px);
+      }
+      
+      /* Keep your colored badges for different notification types */
+      .badge {
+        &.bg-danger { 
+          background-color: #dc3545 !important; /* Red for rejected */
+          color: #ffffff !important;
+        }
+        &.bg-warning { 
+          background-color: #ffc107 !important; /* Yellow for pending */
+          color: #212529 !important; /* Dark text for better contrast */
+        }
+        &.bg-success { 
+          background-color: #198754 !important; /* Green for approved */
+          color: #ffffff !important;
+        }
+        &.bg-info { 
+          background-color: #0dcaf0 !important; /* Blue for missing docs */
+          color: #ffffff !important;
+        }
+        
+        /* Feather icons inside badges */
+        i {
+          color: inherit !important; /* Inherit badge text color */
+        }
+      }
+    }
+    
+    /* Fix for empty state (no notifications) */
+    .text-center {
+      background-color: #ffffff !important;
+      
+      i, p {
+        background-color: transparent !important;
+      }
+    }
+  }
+  
+  /* Fix header */
+  .dropdown-header.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+  }
+  
+  /* Fix footer */
+  .dropdown-footer.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+    
+    /* Style the "View all notifications" button */
+    .btn-outline-primary {
+      border-color: #de511a !important;
+      color: #de511a !important;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        background-color: #de511a !important;
+        color: #ffffff !important;
+      }
+    }
+  }
+}
+
+/* Even more specific - only within header */
+#header .user-profile .dropdown:first-child .dropdown-menu[aria-labelledby="notificationDropdown"] {
+  /* This targets only the notification dropdown in user-profile */
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+/* ================= ANIMATIONS ================= */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.expense-line-card { animation: fadeIn 0.4s ease-out; }
+
+/* Custom scrollbar for expense lines */
+.expense-lines-container {
+  max-height: 600px;
+  overflow-y: auto;
+
+  &::-webkit-scrollbar { width: 6px; }
+  &::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+  &::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; &:hover { background: #64748b; } }
+}
+
+/* Feather icons support */
+.feather { width: 16px; height: 16px; vertical-align: text-bottom; }
+
+/* Table row hover effect */
+.table-hover tbody tr:hover { background-color: rgba(222, 81, 26, 0.05); }
+
+/* Badge customizations */
+.badge { font-weight: 500; }
+
+/* ================= FIN ================= */
+
+.logo {
+  display: flex;
+  align-items: center;
+}
+
+.logo .sitename {
+  white-space: nowrap;
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.nav-cta {
+  list-style: none;
+}
+.logout-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start; /* align at the top */
+  z-index: 99999;
+}
+
+.logout-popup {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px 25px;
+  width: 400px;       /* increased width */
+  max-width: 90%;
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25),
+              0 10px 10px rgba(0,0,0,0.22);
+  animation: popupFade 0.25s ease;
+  text-align: center;
+}
+
+.logout-popup p {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.logout-popup .popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.logout-popup .popup-actions button {
+  padding: 8px 18px;
+  font-size: 11px;
+  border-radius: 20px;
+}
+
+.logout-popup .popup-actions .ghost {
+  background: transparent;
+  border: 1px solid #FF4B2B;
+  color: #FF4B2B;
+}
+
+@keyframes popupFade {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}/* ===== DETAILS POPUP ===== */
+.details-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 99999;
+}
+
+.details-popup {
+  background: #ffffff;
+  width: 90%;
+  max-width: 1100px;
+  max-height: 85vh;
+  border-radius: 1rem;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.3s ease;
+}// Variables
+$primary-color: #de511a;
+$primary-light: rgba(222, 81, 26, 0.1);
+$success-light: rgba(40, 167, 69, 0.1);
+$warning-light: rgba(255, 193, 7, 0.1);
+$info-light: rgba(23, 162, 184, 0.1);
+
+// Styles des cartes de règles
+.rule-card {
+  transition: transform 0.2s, box-shadow 0.2s;
+  
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1) !important;
+  }
+  
+  &.fade-out {
+    opacity: 0.3;
+  }
+}
+
+// Timeline de workflow
+.workflow-timeline {
+  .workflow-step {
+    position: relative;
+    
+    .step-number {
+      width: 28px;
+      height: 28px;
+      background-color: $primary-light;
+      border: 2px solid $primary-color;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: $primary-color;
+      flex-shrink: 0;
+    }
+    
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 13px;
+      top: 35px;
+      width: 2px;
+      height: calc(100% - 10px);
+      background-color: #dee2e6;
+    }
+  }
+}
+
+// Cartes de catégories
+.category-card {
+  transition: all 0.3s;
+  animation: fadeIn 0.4s ease-out;
+  
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 40px rgba(222, 81, 26, 0.15) !important;
+  }
+  
+  &.highlight {
+    border: 2px solid $primary-color;
+    animation: pulse 1s;
+  }
+}
+
+// Règles d'alertes
+.alert-rule-card {
+  border-left: 4px solid transparent;
+  
+  &:hover {
+    background-color: #f8f9fa;
+  }
+}
+
+// Animation pour les cartes highlightées
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(222, 81, 26, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0);
+  }
+}
+
+// Animation d'apparition
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// Pagination
+.pagination {
+  .page-link {
+    color: $primary-color;
+    border: 1px solid #dee2e6;
+    transition: all 0.2s;
+    
+    &:hover {
+      background-color: rgba(222, 81, 26, 0.1);
+      border-color: $primary-color;
+      color: $primary-color;
+    }
+    
+    &:focus {
+      box-shadow: 0 0 0 0.2rem rgba(222, 81, 26, 0.25);
+    }
+  }
+  
+  .page-item.active .page-link {
+    background-color: $primary-color;
+    border-color: $primary-color;
+    color: white;
+    
+    &:hover {
+      background-color: darken($primary-color, 10%);
+    }
+  }
+  
+  .page-item.disabled .page-link {
+    color: #6c757d;
+    pointer-events: none;
+    background-color: #fff;
+    border-color: #dee2e6;
+  }
+}
+
+// Styles des filtres
+.form-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.25rem;
+}
+
+.form-control, .form-select {
+  border: 1px solid #e2e8f0;
+  
+  &:focus {
+    border-color: $primary-color;
+    box-shadow: 0 0 0 0.2rem rgba(222, 81, 26, 0.1);
+  }
+}
+
+// Badge pour les résultats
+.bg-primary-soft {
+  background-color: rgba(222, 81, 26, 0.1);
+}
+
+// Chatbot
+.chatbot-container {
+  position: fixed;
+  bottom: 100px;
+  right: 20px;
+  width: 350px;
+  z-index: 1050;
+  
+  .chatbot-window {
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    animation: slideIn 0.3s;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// Bouton chatbot
+.btn-chatbot {
+  z-index: 1040;
+  transition: transform 0.3s;
+  
+  &:hover {
+    transform: scale(1.1);
+  }
+}
+
+// Responsive
+@media (max-width: 768px) {
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    
+    .btn {
+      flex: 1 1 auto;
+      margin-bottom: 5px;
+    }
+  }
+  
+  .chatbot-container {
+    width: calc(100% - 40px);
+    right: 20px;
+  }
+}
+
+/* ================= MAIN SCSS ================= */
+.main-content {
+  margin-top: 80px;
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+}
+
+.page-header {
+  h1 {
+    font-size: 2rem !important;
+    font-weight: 600 !important;
+    margin-bottom: 0.75rem !important;
+    color: $primary-color !important;
+  }
+
+  .lead {
+    font-size: 1rem !important;
+    margin-bottom: 1rem !important;
+  }
+
+  .progress {
+    width: 80px;
+    height: 3px;
+    margin: 0 auto;
+  }
+}
+
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
+}
+
+.card {
+  border: none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08) !important;
+  }
+}
+
+.card-header {
+  border-bottom: none;
+  height: 90px;
+}
+
+/* ================= NOTIFICATION DROPDOWN ================= */
+.dropdown-menu[aria-labelledby="notificationDropdown"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  
+  &.shadow-lg.border-0.p-0 {
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+  
+  .dropdown-notifications {
+    background-color: #ffffff !important;
+    
+    .notification-item {
+      background-color: #ffffff !important; 
+      transition: background-color 0.2s ease, transform 0.15s ease;
+      cursor: pointer;
+      
+      &:hover {
+        background-color: #f8f9fa !important;
+        transform: translateX(2px);
+      }
+      
+      .badge {
+        &.bg-danger { 
+          background-color: #dc3545 !important;
+          color: #ffffff !important;
+        }
+        &.bg-warning { 
+          background-color: #ffc107 !important;
+          color: #212529 !important;
+        }
+        &.bg-success { 
+          background-color: #198754 !important;
+          color: #ffffff !important;
+        }
+        &.bg-info { 
+          background-color: #0dcaf0 !important;
+          color: #ffffff !important;
+        }
+        
+        i {
+          color: inherit !important;
+        }
+      }
+    }
+    
+    .text-center {
+      background-color: #ffffff !important;
+      
+      i, p {
+        background-color: transparent !important;
+      }
+    }
+  }
+  
+  .dropdown-header.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+  }
+  
+  .dropdown-footer.bg-light {
+    background-color: #f8f9fa !important;
+    background-image: none !important;
+    
+    .btn-outline-primary {
+      border-color: $primary-color !important;
+      color: $primary-color !important;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        background-color: $primary-color !important;
+        color: #ffffff !important;
+      }
+    }
+  }
+}
+
+/* ================= LOGOUT POPUP ================= */
+.logout-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  z-index: 99999;
+}
+
+.logout-popup {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px 25px;
+  width: 400px;
+  max-width: 90%;
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25),
+              0 10px 10px rgba(0,0,0,0.22);
+  animation: popupFade 0.25s ease;
+  text-align: center;
+}
+
+.logout-popup p {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.logout-popup .popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.logout-popup .popup-actions button {
+  padding: 8px 18px;
+  font-size: 11px;
+  border-radius: 20px;
+}
+
+.logout-popup .popup-actions .ghost {
+  background: transparent;
+  border: 1px solid #FF4B2B;
+  color: #FF4B2B;
+}
+
+@keyframes popupFade {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== FEATHER ICONS ===== */
+.feather {
+  width: 16px;
+  height: 16px;
+  vertical-align: text-bottom;
+}

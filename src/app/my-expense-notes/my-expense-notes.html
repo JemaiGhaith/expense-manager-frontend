@@ -13,7 +13,7 @@
         <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']" class="active">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
-        <li><a href="#rules">Règles de remboursement</a></li>
+        <li><a [routerLink]="['/rules']" >Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
@@ -80,7 +80,7 @@
         </ul>
       </div>
 
-      <!-- User Profile Dropdown -->
+      <!-- User Profile Dropdown (NOW WITH CURRENCY SELECTOR) -->
       <div class="dropdown">
         <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
                 type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
@@ -94,11 +94,13 @@
           </div>
           <div class="user-info d-none d-md-block text-start">
             <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
-            <small class="text-muted" style="font-size: 0.75rem;">Employé</small>
+            <div class="d-flex align-items-center gap-1">
+              <small class="text-muted" style="font-size: 0.7rem;">{{ currentCurrency?.code || 'TND' }} {{ currentCurrency?.symbol || 'DT' }}</small>
+            </div>
           </div>
           <i class="feather icon-chevron-down small"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown">
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown" style="min-width: 240px;">
           <li class="dropdown-header bg-light py-3 px-4">
             <div class="d-flex align-items-center">
               <div class="me-3">
@@ -114,6 +116,30 @@
             </div>
           </li>
           <li><hr class="dropdown-divider"></li>
+          
+          <!-- CURRENCY SELECTOR SECTION - MOVED INSIDE PROFILE DROPDOWN -->
+          <li class="px-3 py-2">
+            <h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6>
+            <div class="currency-list">
+              <div *ngFor="let currency of currencies" class="mb-1">
+                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" 
+                   (click)="changeCurrency(currency.code)" 
+                   [class.active]="currency.code === currentCurrency?.code"
+                   style="cursor: pointer; padding: 0.5rem 0.75rem;">
+                  <div class="d-flex align-items-center">
+                    <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+                    <span>{{ currency.name }}</span>
+                  </div>
+                  <span class="badge" 
+                        [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+                    {{ currency.code }}
+                  </span>
+                </a>
+              </div>
+            </div>
+          </li>
+          
+          <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
               <i class="feather icon-user me-2"></i> Mon profil
@@ -125,7 +151,7 @@
             </a>
           </li>
           <li>
-            <a class="dropdown-item d-flex align-items-center" href="#rules">
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']" >
               <i class="feather icon-info me-2"></i> Règles de remboursement
             </a>
           </li>
@@ -235,7 +261,7 @@
               <td>{{ note.projectName || getProjectName(note.projectId) }}</td>
               <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
               <td class="fw-bold" style="color: #de511a;">
-                {{ (note.totalAmount || getNoteTotal(note)) | currency:'TND' }}
+                {{ (note.totalAmount || getNoteTotal(note)) | currencyConvert:'TND' }}
               </td>
               <td>
                 <span [ngClass]="getStatusBadge(note.status)">
@@ -314,7 +340,6 @@
 </div>
 
 <!-- ===== DETAILS POPUP ===== -->
-<!-- ✅ SANS [categories] - DetailsPopup les charge lui-même -->
 <app-details-popup 
   [note]="selectedNoteForPopup"
   [show]="showDetailsPopup"

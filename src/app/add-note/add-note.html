@@ -4,17 +4,16 @@
     
     <!-- Logo -->
     <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
-
       <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
     </a>
 
     <!-- Navigation -->
     <nav id="navmenu" class="navmenu">
       <ul>
-        <li><a [routerLink]="['/employee-home']" >Accueil</a></li>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']" class="active">Ajouter une note de frais</a></li>
-        <li><a href="#rules">Règles de remboursement</a></li>
+        <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
@@ -81,7 +80,7 @@
         </ul>
       </div>
 
-      <!-- User Profile Dropdown -->
+      <!-- User Profile Dropdown (WITH CURRENCY SELECTOR) -->
       <div class="dropdown">
         <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
                 type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
@@ -95,11 +94,13 @@
           </div>
           <div class="user-info d-none d-md-block text-start">
             <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
-            <small class="text-muted" style="font-size: 0.75rem;">Employé</small>
+            <div class="d-flex align-items-center gap-1">
+              <small class="text-muted" style="font-size: 0.7rem;">{{ currentCurrency?.code || 'TND' }} {{ currentCurrency?.symbol || 'DT' }}</small>
+            </div>
           </div>
           <i class="feather icon-chevron-down small"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown">
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown" style="min-width: 240px;">
           <li class="dropdown-header bg-light py-3 px-4">
             <div class="d-flex align-items-center">
               <div class="me-3">
@@ -115,40 +116,58 @@
             </div>
           </li>
           <li><hr class="dropdown-divider"></li>
+          
+          <!-- CURRENCY SELECTOR SECTION - INSIDE PROFILE DROPDOWN -->
+          <li class="px-3 py-2">
+            <h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6>
+            <div class="currency-list">
+              <div *ngFor="let currency of currencies" class="mb-1">
+                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" 
+                   (click)="changeCurrency(currency.code)" 
+                   [class.active]="currency.code === currentCurrency?.code"
+                   style="cursor: pointer; padding: 0.5rem 0.75rem;">
+                  <div class="d-flex align-items-center">
+                    <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+                    <span>{{ currency.name }}</span>
+                  </div>
+                  <span class="badge" 
+                        [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+                    {{ currency.code }}
+                  </span>
+                </a>
+              </div>
+            </div>
+          </li>
+          
+          <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-user me-2"></i>
-              Mon profil
+              <i class="feather icon-user me-2"></i> Mon profil
             </a>
           </li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-settings me-2"></i>
-              Paramètres
+              <i class="feather icon-settings me-2"></i> Paramètres
             </a>
           </li>
           <li>
-            <a class="dropdown-item d-flex align-items-center" href="#rules">
-              <i class="feather icon-info me-2"></i>
-              Règles de remboursement
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']">
+              <i class="feather icon-info me-2"></i> Règles de remboursement
             </a>
           </li>
           <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
-              <i class="feather icon-log-out me-2"></i>
-              Déconnexion
+              <i class="feather icon-log-out me-2"></i> Déconnexion
             </a>
           </li>
         </ul>
       </div>
-
     </div>
-
   </div>
 </header>
 
-<!-- ===== ESPACE POUR HEADER FIXED ===== -->
+<!-- ===== MAIN CONTENT ===== -->
 <main class="main-content">
   <div class="container-lg py-5">
     
@@ -258,7 +277,7 @@
                         </label>
                         <div class="mt-1">
                           <small class="text-muted" *ngIf="line.get('categoryId')?.value">
-Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'symbol':'1.2-2' }}
+                            Plafond: {{ getCategoryPlafondInCurrentCurrency(line.get('categoryId')?.value) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                           </small>
                         </div>
                       </div>
@@ -276,18 +295,37 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       </div>
                     </div>
 
-
-                    <!-- MONTANT -->
-                    <div class="col-md-2">
-                      <div class="form-floating">
-                        <input type="number" class="form-control" [id]="'amount_' + i" formControlName="amount"
-                               step="0.01" min="0.01" placeholder="0.00"
-                               [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched">
-                        <label [for]="'amount_' + i">
-                          <i class="bi bi-currency-euro me-1"></i>Montant <span class="text-danger">*</span>
-                        </label>
-                      </div>
-                    </div>
+<!-- MONTANT AVEC BADGE À CÔTÉ DU LABEL -->
+<div class="col-md-3 col-lg-2 mb-2">
+  <div class="form-floating">
+    <input type="number" 
+           class="form-control form-control-sm" 
+           [id]="'amount_' + i" 
+           formControlName="amount"
+           step="0.01" 
+           min="0.01" 
+           placeholder="0.00"
+           [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
+           (input)="onAmountInput(i, $event)">
+    
+    <!-- LABEL AVEC BADGE INTÉGRÉ SUR LA MÊME LIGNE -->
+    <label [for]="'amount_' + i" class="small w-100">
+      <span class="d-flex align-items-center justify-content-between">
+        <span>Montant *</span>
+        <!-- TRÈS PETIT BADGE DE DEVISE À CÔTÉ DU LABEL -->
+        <span class="badge bg-light text-dark border rounded-pill ms-2" 
+              style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
+          {{ currentCurrency?.code || 'TND' }}
+        </span>
+      </span>
+    </label>
+    
+    <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" 
+         class="invalid-feedback small">
+      Montant invalide (minimum 0.01)
+    </div>
+  </div>
+</div>
 
                     <!-- DESCRIPTION -->
                     <div class="col-md-3">
@@ -309,140 +347,139 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       </button>
                     </div>
                   </div>
-<div class="invalid-feedback d-block"
-     *ngIf="line.get('expenseDate')?.errors?.['forbiddenDate']">
-  {{ line.get('expenseDate')?.errors?.['forbiddenDate'] }}
-</div>
+                  
+                  <div class="invalid-feedback d-block"
+                       *ngIf="line.get('expenseDate')?.errors?.['forbiddenDate']">
+                    {{ line.get('expenseDate')?.errors?.['forbiddenDate'] }}
+                  </div>
 
+                  <!-- =================================================== -->
+                  <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS     -->
+                  <!-- =================================================== -->
+                  <div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
+                    
+                    <!-- Récupérer les champs de la catégorie sélectionnée -->
+                    <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
+                      
+                      <!-- BOUCLE SUR LES CHAMPS DYNAMIQUES -->
+                      <div *ngFor="let field of fields" class="row g-3 mb-3">
+                        <div class="col-12">
+                          
+                          <!-- TEXTE -->
+                          <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
+                            <input type="text"
+                                   class="form-control"
+                                   [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName"
+                                   [placeholder]="field.fieldName"
+                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                            <label [for]="field.fieldName + '_' + i">
+                              <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
+                              <span class="text-danger" *ngIf="field.required">*</span>
+                            </label>
+                          </div>
+                          
+                          <!-- NOMBRE -->
+                          <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
+                            <input type="number"
+                                   class="form-control"
+                                   [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName"
+                                   [placeholder]="field.fieldName"
+                                   step="0.01"
+                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                            <label [for]="field.fieldName + '_' + i">
+                              <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
+                              <span class="text-danger" *ngIf="field.required">*</span>
+                            </label>
+                          </div>
+                          
+                          <!-- DATE -->
+                          <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
+                            <input type="date"
+                                   class="form-control"
+                                   [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName"
+                                   [placeholder]="field.fieldName"
+                                   [max]="maxDate"
+                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                            <label [for]="field.fieldName + '_' + i">
+                              <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
+                              <span class="text-danger" *ngIf="field.required">*</span>
+                            </label>
+                            
+                            <!-- Message d'erreur pour date invalide (week-end/jour férié) -->
+                            <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
+                                 class="invalid-feedback d-block">
+                              {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
+                            </div>
+                            
+                            <!-- Message d'erreur pour champ requis -->
+                            <div *ngIf="line.get(field.fieldName)?.errors?.['required'] && line.get(field.fieldName)?.touched 
+                                        && !line.get(field.fieldName)?.errors?.['forbiddenDate']" 
+                                 class="invalid-feedback d-block">
+                              Le champ {{ field.fieldName }} est requis
+                            </div>
+                          </div>
 
-<!-- =================================================== -->
-<!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS     -->
-<!-- =================================================== -->
-<div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
-  
-  <!-- ✅ Récupérer les champs de la catégorie sélectionnée -->
-  <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
-    
-    <!-- 🔥 BOUCLE SUR LES CHAMPS DYNAMIQUES -->
-    <div *ngFor="let field of fields" class="row g-3 mb-3">
-      <div class="col-12">
-        
-        <!-- 📝 TEXTE -->
-        <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
-          <input type="text"
-                 class="form-control"
-                 [id]="field.fieldName + '_' + i"
-                 [formControlName]="field.fieldName"
-                 [placeholder]="field.fieldName"
-                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-          <label [for]="field.fieldName + '_' + i">
-            <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
-            <span class="text-danger" *ngIf="field.required">*</span>
-          </label>
-        </div>
-        
-        <!-- 🔢 NOMBRE -->
-        <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
-          <input type="number"
-                 class="form-control"
-                 [id]="field.fieldName + '_' + i"
-                 [formControlName]="field.fieldName"
-                 [placeholder]="field.fieldName"
-                 step="0.01"
-                 [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-          <label [for]="field.fieldName + '_' + i">
-            <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
-            <span class="text-danger" *ngIf="field.required">*</span>
-          </label>
-        </div>
-        
-<!-- 📅 DATE -->
-<div *ngIf="field.fieldType === 'DATE'" class="form-floating">
-  <input type="date"
-         class="form-control"
-         [id]="field.fieldName + '_' + i"
-         [formControlName]="field.fieldName"
-         [placeholder]="field.fieldName"
-         [max]="maxDate"
-         [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-  <label [for]="field.fieldName + '_' + i">
-    <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
-    <span class="text-danger" *ngIf="field.required">*</span>
-  </label>
-  
-  <!-- Message d'erreur pour date invalide (week-end/jour férié) -->
-  <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
-       class="invalid-feedback d-block">
-    {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
-  </div>
-  
-  <!-- Message d'erreur pour champ requis -->
-  <div *ngIf="line.get(field.fieldName)?.errors?.['required'] && line.get(field.fieldName)?.touched 
-              && !line.get(field.fieldName)?.errors?.['forbiddenDate']" 
-       class="invalid-feedback d-block">
-    Le champ {{ field.fieldName }} est requis
-  </div>
-</div>
-
-<!-- Add this after the dynamic fields section to display range validation error -->
-<div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
-     class="alert alert-danger mt-2 p-2">
-  <i class="bi bi-exclamation-triangle-fill me-2"></i>
-  {{ line.errors?.['dateRangeInvalid'] }}
-</div>
-        
-        <!-- 📋 LISTE DÉROULANTE -->
-        <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
-          <select class="form-select"
-                  [id]="field.fieldName + '_' + i"
-                  [formControlName]="field.fieldName"
-                  [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-            <option value="" disabled selected>-- Sélectionnez --</option>
-            <option *ngFor="let option of categoryService.parseFieldOptions(field.fieldOptions)" 
-                    [value]="option">
-              {{ option }}
-            </option>
-          </select>
-          <label [for]="field.fieldName + '_' + i">
-            <i class="bi bi-menu-down me-1"></i>{{ field.fieldName }}
-            <span class="text-danger" *ngIf="field.required">*</span>
-          </label>
-        </div>
-        
-        <!-- 📄 ZONE DE TEXTE -->
-        <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
-          <textarea class="form-control"
-                    [id]="field.fieldName + '_' + i"
-                    [formControlName]="field.fieldName"
-                    [placeholder]="field.fieldName"
-                    rows="3"
-                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-          </textarea>
-          <label [for]="field.fieldName + '_' + i">
-            <i class="bi bi-text-paragraph me-1"></i>{{ field.fieldName }}
-            <span class="text-danger" *ngIf="field.required">*</span>
-          </label>
-        </div>
-        
-        <!-- ⚠️ Message d'erreur -->
-        <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
-             class="invalid-feedback d-block">
-          Le champ {{ field.fieldName }} est requis
-        </div>
-        
-      </div>
-    </div>
-    
-    <!-- ℹ️ Aucun champ -->
-    <div *ngIf="fields.length === 0" class="alert alert-info">
-      <i class="bi bi-info-circle me-2"></i>
-      Aucun champ spécifique défini pour cette catégorie.
-    </div>
-    
-  </ng-container>
-  
-</div>
-
+                          <!-- Display range validation error -->
+                          <div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
+                               class="alert alert-danger mt-2 p-2">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            {{ line.errors?.['dateRangeInvalid'] }}
+                          </div>
+                          
+                          <!-- LISTE DÉROULANTE -->
+                          <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
+                            <select class="form-select"
+                                    [id]="field.fieldName + '_' + i"
+                                    [formControlName]="field.fieldName"
+                                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                              <option value="" disabled selected>-- Sélectionnez --</option>
+                              <option *ngFor="let option of categoryService.parseFieldOptions(field.fieldOptions)" 
+                                      [value]="option">
+                                {{ option }}
+                              </option>
+                            </select>
+                            <label [for]="field.fieldName + '_' + i">
+                              <i class="bi bi-menu-down me-1"></i>{{ field.fieldName }}
+                              <span class="text-danger" *ngIf="field.required">*</span>
+                            </label>
+                          </div>
+                          
+                          <!-- ZONE DE TEXTE -->
+                          <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
+                            <textarea class="form-control"
+                                      [id]="field.fieldName + '_' + i"
+                                      [formControlName]="field.fieldName"
+                                      [placeholder]="field.fieldName"
+                                      rows="3"
+                                      [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                            </textarea>
+                            <label [for]="field.fieldName + '_' + i">
+                              <i class="bi bi-text-paragraph me-1"></i>{{ field.fieldName }}
+                              <span class="text-danger" *ngIf="field.required">*</span>
+                            </label>
+                          </div>
+                          
+                          <!-- Message d'erreur -->
+                          <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
+                               class="invalid-feedback d-block">
+                            Le champ {{ field.fieldName }} est requis
+                          </div>
+                          
+                        </div>
+                      </div>
+                      
+                      <!-- Aucun champ -->
+                      <div *ngIf="fields.length === 0" class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        Aucun champ spécifique défini pour cette catégorie.
+                      </div>
+                      
+                    </ng-container>
+                    
+                  </div>
 
                   <!-- JUSTIFICATIF -->
                   <div class="row mt-3">
@@ -475,12 +512,10 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                               </label>
                             </div>
                             
-                          <small class="text-danger"
-  *ngIf="!getLineFile(i) && expenseLines.at(i).touched">
-  Justificatif obligatoire
-</small>
-
-
+                            <small class="text-danger"
+                                   *ngIf="!getLineFile(i) && expenseLines.at(i).touched">
+                              Justificatif obligatoire
+                            </small>
                           </div>
                         </div>
 
@@ -511,23 +546,14 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                       <div>
                         <small class="fw-medium">Dépassement de plafond détecté</small><br>
                         <small>
-                         Montant: {{ line.get('amount')?.value | currency:'TND':'symbol':'1.2-2' }} > 
-Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'symbol':'1.2-2' }}
-
+                          Montant: {{ getDisplayAmountInCurrentCurrency(line.get('amount')?.value, i) | number:'1.2-2' }} {{ currentCurrency?.symbol }} > 
+                          Plafond: {{ getCategoryPlafondInCurrentCurrency(line.get('categoryId')?.value) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                         </small>
                       </div>
                     </div>
                   </div>
-
-
-             
-
                 </div>
               </div>
-
-
-              
-             
 
               <!-- BOUTON AJOUTER LIGNE -->
               <div class="text-center mb-5">
@@ -545,7 +571,7 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                   </div>
                   <div class="col-md-4 text-end">
                     <div class="total-amount">
-<span class="h2 text-primary fw-bold">{{ calculateTotalAmount() | currency:'TND':'symbol':'1.2-2' }}</span>
+                      <span class="h2 text-primary fw-bold">{{ calculateTotalAmountInCurrentCurrency() | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
                       <div class="text-muted small">TTC</div>
                     </div>
                   </div>
@@ -564,9 +590,8 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
                     </button>
                   </div>
                   <div>
-                
                     <button type="submit" class="btn btn-primary px-5" 
-                            [disabled]="!isFormValid " >
+                            [disabled]="!isFormValid || isSubmitting">
                       <span *ngIf="!isSubmitting">
                         <i class="bi bi-send-check me-2"></i>Soumettre la note
                       </span>
@@ -610,13 +635,13 @@ Plafond: {{ getCategoryPlafond(line.get('categoryId')?.value) | currency:'TND':'
   </div>
 
   <!-- GLOBAL LOGOUT POPUP -->
-<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
-  <div class="logout-popup">
-    <p>Voulez-vous vraiment vous déconnecter ?</p>
-    <div class="popup-actions">
-      <button class="ghost" (click)="cancelLogout()">Annuler</button>
-      <button (click)="confirmLogout()">Oui</button>
+  <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+    <div class="logout-popup">
+      <p>Voulez-vous vraiment vous déconnecter ?</p>
+      <div class="popup-actions">
+        <button class="ghost" (click)="cancelLogout()">Annuler</button>
+        <button (click)="confirmLogout()">Oui</button>
+      </div>
     </div>
   </div>
-</div>
 </main>

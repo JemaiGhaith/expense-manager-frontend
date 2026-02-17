@@ -12,6 +12,8 @@ import { Component, inject, OnInit } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
+import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { Currency, CurrencyService } from '../../services/currency.service';
 
 // ====================
 // INTERFACES
@@ -57,7 +59,7 @@ export interface ExpenseNote {
   templateUrl: './add-note.html',
   styleUrls: ['./add-note.scss'],
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink]
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe]
 })
 export class AddNote implements OnInit {
 
@@ -82,6 +84,16 @@ export class AddNote implements OnInit {
   projects: Project[] = [];
   categories: Category[] = [];
 
+  // Currency properties
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+
+  // Store original amounts in base currency (TND) for each line
+  private originalAmountsInTND: Map<number, number> = new Map();
+
+  // Flag to prevent conversion loops
+  private isUpdatingAmount = false;
+
   private readonly TUNISIA_HOLIDAYS = [
     '01-01', '14-01', '20-03', '09-04', '01-05',
     '25-07', '13-08', '15-10', '17-12'
@@ -93,7 +105,8 @@ export class AddNote implements OnInit {
     public ui: UiStateService,
     private expenseApi: ExpenseApiService,
     public categoryService: CategoryService,
-    private userApiService: UserApiService
+    private userApiService: UserApiService,
+    private currencyService: CurrencyService
   ) {
     const today = new Date();
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
@@ -114,6 +127,195 @@ export class AddNote implements OnInit {
     this.loadProjects();
     this.loadCategories();
     this.loadMyNotesForNotifications();
+  }
+
+  // ====================
+  // CURRENCY METHODS
+  // ====================
+  initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      const oldCurrency = this.currentCurrency;
+      this.currentCurrency = currency;
+      
+      // Update amounts when currency changes
+      if (oldCurrency && oldCurrency.code !== currency.code) {
+        this.updateAmountsForCurrencyChange();
+      }
+    });
+    
+    // Charger la préférence utilisateur
+    if (this.currentEmployeeId) {
+      this.currencyService.loadUserPreference(this.currentEmployeeId);
+    }
+  }
+
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    if (this.currentEmployeeId) {
+      this.currencyService.saveUserPreference(this.currentEmployeeId, currencyCode);
+    }
+  }
+
+  /**
+   * Convert amount from TND to current currency for display
+   */
+  convertFromTNDToCurrent(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  /**
+   * Convert amount from current currency to TND for storage
+   */
+  convertFromCurrentToTND(amountInCurrent: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
+      return amountInCurrent;
+    }
+    return this.currencyService.convertAmount(amountInCurrent, this.currentCurrency.code, 'TND');
+  }
+
+  /**
+   * Handle amount input changes
+   */
+  onAmountInput(lineIndex: number, event: Event): void {
+    if (this.isUpdatingAmount) return;
+    
+    const input = event.target as HTMLInputElement;
+    const displayAmount = parseFloat(input.value);
+    
+    if (isNaN(displayAmount)) return;
+    
+    // Convert the displayed amount to TND for storage
+    const amountInTND = this.convertFromCurrentToTND(displayAmount);
+    
+    // Store the original TND amount
+    this.originalAmountsInTND.set(lineIndex, amountInTND);
+  }
+
+  /**
+   * Update displayed amounts when currency changes
+   */
+/**
+ * Update displayed amounts when currency changes
+ */
+updateAmountsForCurrencyChange(): void {
+  this.isUpdatingAmount = true;
+  
+  this.expenseLines.controls.forEach((line, index) => {
+    const lineGroup = line as FormGroup;
+    const currentDisplayValue = lineGroup.get('amount')?.value;
+    
+    if (currentDisplayValue) {
+      // Get the stored TND amount or convert current display value
+      let amountInTND = this.originalAmountsInTND.get(index);
+      
+      if (!amountInTND) {
+        // If no stored TND amount, assume current display is in previous currency
+        // and convert it to TND
+        const previousCurrency = this.currentCurrency?.code || 'TND';
+        amountInTND = this.currencyService.convertAmount(
+          currentDisplayValue, 
+          previousCurrency, 
+          'TND'
+        );
+        this.originalAmountsInTND.set(index, amountInTND);
+      }
+      
+      // Convert TND to new current currency for display
+      let newDisplayAmount = this.convertFromTNDToCurrent(amountInTND);
+      
+      // ARRONDIR SELON LES DÉCIMALES DE LA DEVISE (COMME DANS LE TOTAL)
+      if (this.currentCurrency) {
+        const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+        newDisplayAmount = Math.round(newDisplayAmount * factor) / factor;
+      }
+      
+      // Update the form control without triggering validation events
+      lineGroup.get('amount')?.setValue(newDisplayAmount, { emitEvent: false });
+    }
+  });
+  
+  this.isUpdatingAmount = false;
+}
+  /**
+ * Formater le montant pour l'affichage avec les décimales de la devise
+ */
+getFormattedAmount(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || amount === 0) {
+    return '0.00';
+  }
+  
+  if (!this.currentCurrency) {
+    return amount.toFixed(2);
+  }
+  
+  return amount.toFixed(this.currentCurrency.decimalPlaces);
+}
+/**
+ * Récupère le montant original en TND pour une ligne
+ */
+getOriginalAmountInTND(lineIndex: number): number {
+  return this.originalAmountsInTND.get(lineIndex) || 0;
+}
+  /**
+   * Get category plafond in current currency
+   */
+  getCategoryPlafondInCurrentCurrency(categoryId: number): number {
+    const plafondInTND = this.getCategoryPlafond(categoryId);
+    return this.convertFromTNDToCurrent(plafondInTND);
+  }
+
+  /**
+   * Get display amount in current currency
+   */
+  getDisplayAmountInCurrentCurrency(displayAmount: number, lineIndex: number): number {
+    const amountInTND = this.originalAmountsInTND.get(lineIndex);
+    if (amountInTND) {
+      return this.convertFromTNDToCurrent(amountInTND);
+    }
+    return displayAmount;
+  }
+
+  /**
+   * Calculate total amount in current currency for display
+   */
+  calculateTotalAmountInCurrentCurrency(): number {
+    let total = 0;
+    this.expenseLines.controls.forEach((line, index) => {
+      const lineGroup = line as FormGroup;
+      const displayAmount = lineGroup.get('amount')?.value;
+      
+      if (displayAmount) {
+        const amountInCurrent = this.getDisplayAmountInCurrentCurrency(displayAmount, index);
+        total += amountInCurrent;
+      }
+    });
+    return total;
+  }
+
+  /**
+   * Calculate total amount in TND for backend storage
+   */
+  calculateTotalAmountInTND(): number {
+    let total = 0;
+    this.expenseLines.controls.forEach((line, index) => {
+      const lineGroup = line as FormGroup;
+      const displayAmount = lineGroup.get('amount')?.value;
+      
+      if (displayAmount) {
+        // Get stored TND amount or convert
+        let amountInTND = this.originalAmountsInTND.get(index);
+        if (!amountInTND) {
+          amountInTND = this.convertFromCurrentToTND(displayAmount);
+          this.originalAmountsInTND.set(index, amountInTND);
+        }
+        total += amountInTND;
+      }
+    });
+    return total;
   }
 
   // ====================
@@ -219,9 +421,13 @@ export class AddNote implements OnInit {
         }
       }
       this.employeeName = this.authService.getFullName() || 'Utilisateur';
+      
+      // Initialize currency after employeeId is set
+      this.initializeCurrency();
     } catch {
       this.currentEmployeeId = 'unknown';
       this.employeeName = 'Utilisateur';
+      this.initializeCurrency();
     }
   }
 
@@ -511,6 +717,7 @@ export class AddNote implements OnInit {
       this.expenseLines.removeAt(index);
       this.isDragOverArray.splice(index, 1);
       this.lineFiles.delete(index);
+      this.originalAmountsInTND.delete(index);
     }
   }
 
@@ -673,6 +880,7 @@ export class AddNote implements OnInit {
         fileName: file.name,
         fileType: file.type
       })),
+      originalAmountsInTND: Array.from(this.originalAmountsInTND.entries()),
       savedAt: new Date().toISOString()
     };
     localStorage.setItem('expenseNoteDraft', JSON.stringify(draftData));
@@ -683,13 +891,7 @@ export class AddNote implements OnInit {
   // CALCULS ET VALIDATIONS
   // ====================
   calculateTotalAmount(): number {
-    return this.expenseLines.controls.reduce((total: number, line: AbstractControl) => {
-      if (line instanceof FormGroup) {
-        const amount = line.get('amount')?.value;
-        return total + (amount ? parseFloat(amount) : 0);
-      }
-      return total;
-    }, 0);
+    return this.calculateTotalAmountInTND(); // Pour la compatibilité
   }
 
   getCategoryPlafond(categoryId: number | null): number {
@@ -704,8 +906,12 @@ export class AddNote implements OnInit {
     const categoryId = line.get('categoryId')?.value;
     const amount = line.get('amount')?.value;
     if (!categoryId || !amount) return false;
-    const plafond = this.getCategoryPlafond(categoryId);
-    return amount > plafond;
+    
+    // Convert amount to TND for comparison with plafond
+    const amountInTND = this.originalAmountsInTND.get(lineIndex) || this.convertFromCurrentToTND(amount);
+    const plafondInTND = this.getCategoryPlafond(categoryId);
+    
+    return amountInTND > plafondInTND;
   }
 
   isLineValid(lineIndex: number): boolean {
@@ -799,20 +1005,29 @@ export class AddNote implements OnInit {
       employeeId: this.currentEmployeeId,
       projectId: +this.expenseNoteForm.get('projectId')?.value,
       status: ExpenseStatus.EN_ATTENTE,
-      totalAmount: this.calculateTotalAmount(),
+      totalAmount: this.calculateTotalAmountInTND(),
       noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
     };
 
-    const lines = this.expenseLines.controls.map((l: AbstractControl) => {
+    const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
       const line = l as FormGroup;
       const categoryId = +line.get('categoryId')?.value;
       const fields = this.getCategoryFields(categoryId);
+      
+      // Get amount in TND
+      let amountInTND = this.originalAmountsInTND.get(index);
+      if (!amountInTND) {
+        const displayAmount = line.get('amount')?.value;
+        amountInTND = this.convertFromCurrentToTND(displayAmount);
+        this.originalAmountsInTND.set(index, amountInTND);
+      }
 
       const lineData: any = {
         categoryId: categoryId,
-        amount: +line.get('amount')?.value,
+        amount: amountInTND,
         expenseDate: line.get('expenseDate')?.value,
-        description: line.get('description')?.value || ''
+        description: line.get('description')?.value || '',
+        originalCurrency: this.currentCurrency?.code || 'TND'
       };
 
       fields.forEach(field => {
@@ -850,6 +1065,7 @@ export class AddNote implements OnInit {
 
     this.lineFiles.clear();
     this.isDragOverArray = [false];
+    this.originalAmountsInTND.clear();
   }
 
   // ====================

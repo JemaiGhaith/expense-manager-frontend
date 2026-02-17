@@ -12,6 +12,7 @@ import { EmployeeHome } from './employee-home/employee-home';
 import { CategoryListComponent } from './Dashboard/demo/pages/categories/category-list/category-list';
 import { ProjectListComponent } from './Dashboard/demo/pages/projects/project-list/project-list';
 import { DepartmentListComponent } from './Dashboard/demo/pages/departments/department-list/department-list';
+import { Rules } from './rules/rules';
 
 export const routes: Routes = [
   {
@@ -52,6 +53,10 @@ export const routes: Routes = [
   {
     path: 'forbidden',
     component: ForbiddenComponent,
+  },
+    {
+    path: 'rules',
+    component: Rules,
   },
     {
     path: 'category-list',
