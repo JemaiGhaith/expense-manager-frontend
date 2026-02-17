@@ -1,0 +1,242 @@
+<app-navigation
+  class="pcoded-navbar menupos-fixed menu-light"
+  [ngClass]="{
+    'navbar-collapsed': navCollapsed,
+    'mob-open': navCollapsedMob
+  }"
+  (NavCollapsedMob)="navMobClick()"
+></app-navigation>
+
+<app-nav-bar
+  class="navbar pcoded-header navbar-expand-lg navbar-light header-blue headerPos-fixed"
+  (NavCollapse)="navCollapsed = !navCollapsed"
+  (NavCollapsedMob)="navMobClick()"
+></app-nav-bar>
+
+<div class="pcoded-main-container">
+  <div class="pcoded-wrapper">
+    <div class="pcoded-content">
+      <div class="pcoded-inner-content">
+        <div class="main-body">
+          <div class="page-wrapper">
+            
+            <div class="container-fluid py-4">
+              
+              <!-- Header -->
+              <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                  <h1 class="h3 mb-1 fw-semibold admin-title">
+                    <i class="feather icon-shield me-2"></i>
+                    Profil Administrateur
+                  </h1>
+                  <p class="text-muted small mb-0">
+                    Gérez vos informations personnelles
+                  </p>
+                </div>
+                <button class="btn btn-outline-secondary" (click)="goBack()">
+                  <i class="feather icon-arrow-left me-2"></i>Retour
+                </button>
+              </div>
+
+              <!-- Loading -->
+              <div *ngIf="loading" class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="text-muted mt-3">Chargement de votre profil...</p>
+              </div>
+
+              <!-- Error -->
+              <div *ngIf="error && !loading" class="alert alert-danger">
+                <i class="feather icon-alert-triangle me-2"></i>
+                {{ error }}
+              </div>
+
+              <!-- Success -->
+              <div *ngIf="success && !loading" class="alert alert-success">
+                <i class="feather icon-check-circle me-2"></i>
+                {{ success }}
+              </div>
+
+              <!-- Profil -->
+              <div *ngIf="!loading && profile" class="row">
+                <div class="col-md-4">
+                  <!-- Carte d'identité -->
+                  <div class="card mb-4">
+                    <div class="card-body text-center">
+                      <div class="profile-avatar mb-3" style="background: linear-gradient(135deg, #dc3545, #c82333);">
+                        <span>{{ getInitials() }}</span>
+                      </div>
+                      <h4 class="mb-1">{{ profile.firstName }} {{ profile.lastName }}</h4>
+                      <p class="text-muted mb-2">&#64;{{ profile.username }}</p>
+                      
+                      <!-- Badge Admin -->
+                      <span class="badge bg-danger mb-3">Administrateur</span>
+
+                      <!-- Statuts -->
+                      <div class="status-indicators">
+                        <span class="badge" [ngClass]="profile.enabled ? 'bg-success' : 'bg-secondary'">
+                          {{ profile.enabled ? 'Compte actif' : 'Compte inactif' }}
+                        </span>
+                        <span class="badge" [ngClass]="profile.emailVerified ? 'bg-success' : 'bg-warning'">
+                          {{ profile.emailVerified ? 'Email vérifié' : 'Email non vérifié' }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="card">
+                    <div class="card-body">
+                      <h6 class="card-title">Actions</h6>
+                      <button class="btn btn-primary w-100" (click)="toggleEditMode()" *ngIf="!editMode">
+                        <i class="feather icon-edit-2 me-2"></i>Modifier mon profil
+                      </button>
+                      <button class="btn btn-outline-secondary w-100" (click)="cancelEdit()" *ngIf="editMode">
+                        <i class="feather icon-x me-2"></i>Annuler
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-8">
+                  <div class="card">
+                    <div class="card-header">
+                      <h5 class="mb-0">
+                        {{ !editMode ? 'Informations personnelles' : 'Modifier mes informations' }}
+                      </h5>
+                    </div>
+                    <div class="card-body">
+                      
+                      <form [formGroup]="profileForm" (ngSubmit)="onSubmit()">
+                        
+                        <div class="mb-3">
+                          <label class="form-label">Nom d'utilisateur</label>
+                          <input type="text" class="form-control" formControlName="username" readonly>
+                        </div>
+
+                        <div class="row">
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Prénom <span class="text-danger">*</span></label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   [class.is-invalid]="hasError('firstName')"
+                                   formControlName="firstName"
+                                   [readonly]="!editMode">
+                            <div class="invalid-feedback" *ngIf="hasError('firstName')">
+                              {{ getErrorMessage('firstName') }}
+                            </div>
+                          </div>
+
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Nom <span class="text-danger">*</span></label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   [class.is-invalid]="hasError('lastName')"
+                                   formControlName="lastName"
+                                   [readonly]="!editMode">
+                            <div class="invalid-feedback" *ngIf="hasError('lastName')">
+                              {{ getErrorMessage('lastName') }}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="mb-3">
+                          <label class="form-label">Email <span class="text-danger">*</span></label>
+                          <input type="email" 
+                                 class="form-control" 
+                                 [class.is-invalid]="hasError('email')"
+                                 formControlName="email"
+                                 [readonly]="!editMode">
+                          <div class="invalid-feedback" *ngIf="hasError('email')">
+                            {{ getErrorMessage('email') }}
+                          </div>
+                        </div>
+
+                        <div class="row">
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Téléphone</label>
+                            <input type="tel" 
+                                   class="form-control" 
+                                   formControlName="phone"
+                                   [readonly]="!editMode">
+                          </div>
+
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Localisation</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   formControlName="location"
+                                   [readonly]="!editMode">
+                          </div>
+                        </div>
+
+                        <div class="mb-3">
+                          <label class="form-label">Département</label>
+                          <input type="text" 
+                                 class="form-control" 
+                                 [value]="getDepartmentName()"
+                                 readonly>
+                        </div>
+
+                        <div class="row">
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Statut du compte</label>
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" 
+                                     type="checkbox" 
+                                     formControlName="enabled"
+                                     [disabled]="true">
+                              <label class="form-check-label">
+                                {{ profileForm.get('enabled')?.value ? 'Activé' : 'Désactivé' }}
+                              </label>
+                            </div>
+                          </div>
+
+                          <div class="col-md-6 mb-3">
+                            <label class="form-label">Email vérifié</label>
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" 
+                                     type="checkbox" 
+                                     formControlName="emailVerified"
+                                     [disabled]="true">
+                              <label class="form-check-label">
+                                {{ profileForm.get('emailVerified')?.value ? 'Vérifié' : 'Non vérifié' }}
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Bouton d'action en mode édition -->
+                        <div class="mt-4" *ngIf="editMode">
+                          <hr>
+                          <div class="d-flex justify-content-end gap-2">
+                            <button type="button" class="btn btn-outline-secondary" 
+                                    (click)="cancelEdit()" [disabled]="submitting">
+                              <i class="feather icon-x me-2"></i>Annuler
+                            </button>
+                            <button type="submit" class="btn btn-primary" [disabled]="submitting">
+                              <span *ngIf="submitting">
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                Enregistrement...
+                              </span>
+                              <span *ngIf="!submitting">
+                                <i class="feather icon-save me-2"></i>Enregistrer
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-footer [ngClass]="{ 'navbar-collapsed': navCollapsed }"></app-footer>

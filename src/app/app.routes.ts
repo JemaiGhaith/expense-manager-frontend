@@ -12,6 +12,9 @@ import { EmployeeHome } from './employee-home/employee-home';
 import { CategoryListComponent } from './Dashboard/demo/pages/categories/category-list/category-list';
 import { ProjectListComponent } from './Dashboard/demo/pages/projects/project-list/project-list';
 import { DepartmentListComponent } from './Dashboard/demo/pages/departments/department-list/department-list';
+import { AdminProfileComponent } from './Dashboard/demo/pages/admin-profile/admin-profile';
+import { ManagerProfileComponent } from './profiles/manager-profile/manager-profile';
+
 
 export const routes: Routes = [
   {
@@ -66,6 +69,7 @@ export const routes: Routes = [
     path: 'department-list',
     component: DepartmentListComponent,
   },
+   
   {
     path: 'dashboard',
     canActivate: [canActivateAuthRole],
@@ -74,5 +78,18 @@ export const routes: Routes = [
       import('./Dashboard/dashboard-routing-wrapper.module')
         .then(m => m.DashboardRoutingModule)
   },
+  {
+  path: 'admin-profile',
+  component: AdminProfileComponent,
+  canActivate: [canActivateAuthRole],
+  data: { role: 'ADMIN' }
+},
+{
+  path: 'manager-profile',
+  component: ManagerProfileComponent,
+  canActivate: [canActivateAuthRole],
+  data: { role: 'MANAGER' }
+},
+
   { path: '**', redirectTo: '' }
 ];

@@ -338,5 +338,15 @@
     </div> <!-- ✅ FERMETURE CORRECTE de pcoded-content -->
   </div> <!-- ✅ FERMETURE CORRECTE de pcoded-wrapper -->
 </div> <!-- ✅ FERMETURE CORRECTE de pcoded-main-container -->
+<!-- ✅ MODAL DE SUCCÈS -->
+<!-- ✅ MODAL DE SUCCÈS AVEC #successModal -->
+<app-success-modal
+  #successModal
+  *ngIf="showSuccessModal"
+  [message]="'Utilisateur créé avec succès'"
+  [userData]="createdUserData"
+  (close)="closeSuccessModal()"
+  (sendEmail)="sendCredentialsEmail($event)">
+</app-success-modal>
 
 <app-footer [ngClass]="{ 'navbar-collapsed': navCollapsed }"></app-footer>

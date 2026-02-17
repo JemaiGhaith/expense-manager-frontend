@@ -35,6 +35,18 @@ export interface UserUpdateDTO {
   // Le mot de passe est optionnel en mise à jour
   password?: string;
 }
+export interface EmailCredentialsDTO {
+  to: string;
+  username: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role?: string;
+  departmentName?: string;
+  loginUrl?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -150,4 +162,16 @@ deleteUser(id: string): Observable<any> {
     }
   });
 }
+
+//=====================EMAIL==================================================
+sendCredentialsEmail(credentials: EmailCredentialsDTO): Observable<any> {
+  const token = localStorage.getItem('kc_token');
+  return this.http.post(`${this.BASE_URL}/email/send-credentials`, credentials, {
+    headers: {
+      Authorization: `Bearer ${token || ''}`,
+      'Content-Type': 'application/json'
+    }
+  });
+}
+
 }

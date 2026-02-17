@@ -37,32 +37,119 @@ export const NavigationItems: NavigationItem[] = [
     ]
   },
 
+  // ===== GESTION DES UTILISATEURS =====
   {
-    id: 'ui-component',
-    title: 'Ui Component',
+    id: 'users-management',
+    title: 'Gestion des utilisateurs',
     type: 'group',
     icon: 'icon-group',
     children: [
       {
-        id: 'basic',
-        title: 'Component',
+        id: 'users',
+        title: 'Utilisateurs',
         type: 'collapse',
-        icon: 'feather icon-box',
+        icon: 'feather icon-users',
         classes: 'nav-item pcoded-hasmenu',
         children: [
-          { id: 'button', title: 'Button', type: 'item', url: '/dashboard/component/button', classes: 'nav-item' },
-          { id: 'badges', title: 'Badges', type: 'item', url: '/dashboard/component/badges', classes: 'nav-item' },
-          { id: 'breadcrumb-pagination', title: 'Breadcrumb & Pagination', type: 'item', url: '/dashboard/component/breadcrumb-paging', classes: 'nav-item' },
-          { id: 'collapse', title: 'Collapse', type: 'item', url: '/dashboard/component/collapse', classes: 'nav-item' },
-          { id: 'tabs-pills', title: 'Tabs & Pills', type: 'item', url: '/dashboard/component/tabs-pills', classes: 'nav-item' },
-          { id: 'typography', title: 'Typography', type: 'item', url: '/dashboard/component/typography', classes: 'nav-item' }
+          {
+            id: 'list-users',
+            title: 'Liste des utilisateurs',
+            type: 'item',
+            url: '/dashboard/users',
+            icon: 'feather icon-list',
+            classes: 'nav-item',
+            breadcrumbs: true
+          },
+          {
+            id: 'add-users',
+            title: 'Ajouter un utilisateur',
+            type: 'item',
+            url: '/dashboard/add-users',
+            icon: 'feather icon-user-plus',
+            classes: 'nav-item',
+            breadcrumbs: true
+          }
         ]
       }
     ]
   },
 
+  // ===== GESTION DES DÉPARTEMENTS =====
   {
-    id: 'Authentication',
+    id: 'departments-management',
+    title: 'Gestion des départements',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'departments',
+        title: 'Départements',
+        type: 'item',
+        url: '/dashboard/departments',
+        icon: 'feather icon-grid',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
+
+  // ===== GESTION DES CATÉGORIES =====
+  {
+    id: 'categories-management',
+    title: 'Gestion des catégories',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'categories',
+        title: 'Catégories',
+        type: 'item',
+        url: '/dashboard/categories',
+        icon: 'feather icon-tag',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
+{
+    id: 'admin-profile',
+    title: 'Profile',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'admin-profile',
+        title: 'Profile',
+        type: 'item',
+        url: '/dashboard/admin-profile',
+        icon: 'feather icon-tag',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
+  // ===== GESTION DES PROJETS =====
+  {
+    id: 'projects-management',
+    title: 'Gestion des projets',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'projects',
+        title: 'Projets',
+        type: 'item',
+        url: '/dashboard/projects',
+        icon: 'feather icon-briefcase',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
+
+  // ===== AUTHENTIFICATION =====
+  {
+    id: 'authentication',
     title: 'Authentication',
     type: 'group',
     icon: 'icon-group',
@@ -87,86 +174,8 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-  {
-  id: 'users',
-  title: 'Users',
-  type: 'group',
-  icon: 'icon-group',
-  children: [
-    {
-      id: 'list-users',
-      title: 'List Users',
-      type: 'item',
-      url: '/dashboard/users',
-      icon: 'feather icon-users',
-      classes: 'nav-item',
-      breadcrumbs: true
-    },
-    {
-      id: 'add-users',
-      title: 'Ajouter utilisateur',
-      type: 'item',
-      url: '/dashboard/add-users',
-      icon: 'feather icon-users',
-      classes: 'nav-item',
-      breadcrumbs: true
-    } 
-  ]
-},
 
-{
-  id: 'categories',
-  title: 'Categories',
-  type: 'group',
-  icon: 'icon-group',
-  children: [
-    {
-      id: 'list-categories',
-      title: 'List Categories',
-      type: 'item',
-      url: '/dashboard/categories',
-      icon: 'feather icon-tag',
-      classes: 'nav-item',
-      breadcrumbs: true
-    }
-  ]
-},
-
-{
-  id: 'projects',
-  title: 'Projects',
-  type: 'group',
-  icon: 'icon-group',
-  children: [
-    {
-      id: 'list-projects',
-      title: 'Gestion des projets',
-      type: 'item',
-      url: '/dashboard/projects',
-      icon: 'feather icon-tag',
-      classes: 'nav-item',
-      breadcrumbs: true
-    }
-  ]
-},
-{
-  id: 'departments',
-  title: 'Departments',
-  type: 'group',
-  icon: 'icon-group',
-  children: [
-    {
-      id: 'list-departments',
-      title: 'Gestion des départements',
-      type: 'item',
-      url: '/dashboard/departments',
-      icon: 'feather icon-tag',
-      classes: 'nav-item',
-      breadcrumbs: true
-    }
-  ]
-},
-
+  // ===== CHART =====
   {
     id: 'chart',
     title: 'Chart',
@@ -184,17 +193,33 @@ export const NavigationItems: NavigationItem[] = [
     ]
   },
 
+  // ===== FORMS & TABLES =====
   {
-    id: 'forms & tables',
+    id: 'forms-tables',
     title: 'Forms & Tables',
     type: 'group',
     icon: 'icon-group',
     children: [
-      { id: 'forms', title: 'Basic Forms', type: 'item', url: '/dashboard/forms', icon: 'feather icon-file-text', classes: 'nav-item' },
-      { id: 'tables', title: 'Tables', type: 'item', url: '/dashboard/tables', icon: 'feather icon-server', classes: 'nav-item' }
+      { 
+        id: 'forms', 
+        title: 'Basic Forms', 
+        type: 'item', 
+        url: '/dashboard/forms', 
+        icon: 'feather icon-file-text', 
+        classes: 'nav-item' 
+      },
+      { 
+        id: 'tables', 
+        title: 'Tables', 
+        type: 'item', 
+        url: '/dashboard/tables', 
+        icon: 'feather icon-server', 
+        classes: 'nav-item' 
+      }
     ]
   },
 
+  // ===== OTHER =====
   {
     id: 'other',
     title: 'Other',
@@ -216,15 +241,36 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-menu',
         classes: 'nav-item pcoded-hasmenu',
         children: [
-          { id: 'menu-level-2.1', title: 'Menu Level 2.1', type: 'item', url: '/dashboard/menu/2.1', external: true, classes: 'nav-item' },
+          { 
+            id: 'menu-level-2-1', 
+            title: 'Menu Level 2.1', 
+            type: 'item', 
+            url: '/dashboard/menu/2.1', 
+            external: true, 
+            classes: 'nav-item' 
+          },
           {
-            id: 'menu-level-2.2',
+            id: 'menu-level-2-2',
             title: 'Menu Level 2.2',
             type: 'collapse',
             classes: 'nav-item pcoded-hasmenu',
             children: [
-              { id: 'menu-level-2.2.1', title: 'Menu Level 2.2.1', type: 'item', url: '/dashboard/menu/2.2.1', external: true, classes: 'nav-item' },
-              { id: 'menu-level-2.2.2', title: 'Menu Level 2.2.2', type: 'item', url: '/dashboard/menu/2.2.2', external: true, classes: 'nav-item' }
+              { 
+                id: 'menu-level-2-2-1', 
+                title: 'Menu Level 2.2.1', 
+                type: 'item', 
+                url: '/dashboard/menu/2.2.1', 
+                external: true, 
+                classes: 'nav-item' 
+              },
+              { 
+                id: 'menu-level-2-2-2', 
+                title: 'Menu Level 2.2.2', 
+                type: 'item', 
+                url: '/dashboard/menu/2.2.2', 
+                external: true, 
+                classes: 'nav-item' 
+              }
             ]
           }
         ]
