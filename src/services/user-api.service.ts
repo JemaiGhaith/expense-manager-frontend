@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 // ✅ AMÉLIORER L'INTERFACE pour inclure departmentId
 export interface UserDto {
   enabled: boolean;
+  emailVerified :boolean;
   id?: string;
   firstName: string;
   lastName: string;
