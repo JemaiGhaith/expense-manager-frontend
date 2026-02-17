@@ -642,71 +642,6 @@ getOriginalAmountInTND(lineIndex: number): number {
     
     return this.expenseDateValidator;
   }
-
-  createExpenseLine(categoryId?: number): FormGroup {
-    const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
-
-    // Champs de base
-    const groupConfig: any = {
-      categoryId: [categoryId || '', Validators.required],
-      amount: ['', [Validators.required, Validators.min(0.01)]],
-      expenseDate: [today, [Validators.required, this.expenseDateValidator]],
-      description: ['', [Validators.required]]
-    };
-
-    // Ajouter dynamiquement les champs de la catégorie
-    if (categoryId) {
-      const fields = this.getCategoryFields(categoryId);
-      fields.forEach(field => {
-        if (field.fieldType === 'DATE') {
-          const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
-          groupConfig[field.fieldName] = [
-            null,
-            field.required ? [Validators.required, dateValidator] : [dateValidator]
-          ];
-        } else {
-          groupConfig[field.fieldName] = [
-            null,
-            field.required ? Validators.required : []
-          ];
-        }
-      });
-    }
-
-    const group = this.fb.group(groupConfig);
-
-    // Ajouter le validateur de plage de dates si nécessaire
-    if (categoryId) {
-      const fields = this.getCategoryFields(categoryId);
-      const hasStartDate = fields.some(f => 
-        f.fieldType === 'DATE' && 
-        (f.fieldName.toLowerCase().includes('debut') || 
-         f.fieldName.toLowerCase().includes('depart') ||
-         f.fieldName.toLowerCase().includes('arrivee') ||
-         f.fieldName.toLowerCase().includes('start'))
-      );
-      const hasEndDate = fields.some(f => 
-        f.fieldType === 'DATE' && 
-        (f.fieldName.toLowerCase().includes('fin') || 
-         f.fieldName.toLowerCase().includes('retour') ||
-         f.fieldName.toLowerCase().includes('end'))
-      );
-      
-      if (hasStartDate && hasEndDate) {
-        const existingValidators = group.validator ? [group.validator] : [];
-        group.setValidators([...existingValidators, this.dateRangeValidator]);
-      }
-    }
-
-    // Écouter les changements de catégorie
-    setTimeout(() => {
-      const index = this.expenseLines.length - 1;
-      this.setupCategoryListener(index);
-    });
-
-    return group;
-  }
-
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
     this.isDragOverArray.push(false);
@@ -721,52 +656,133 @@ getOriginalAmountInTND(lineIndex: number): number {
     }
   }
 
-  setupCategoryListener(lineIndex: number): void {
-    const line = this.expenseLines.at(lineIndex);
-    if (line) {
-      line.get('categoryId')?.valueChanges.subscribe(categoryId => {
-        if (categoryId) {
-          this.onCategoryChange(lineIndex);
-        }
-      });
-    }
-  }
-
-  onCategoryChange(lineIndex: number): void {
-    const line = this.expenseLines.at(lineIndex) as FormGroup;
-    const categoryId = line.get('categoryId')?.value;
-    if (!categoryId) return;
-
-    const fields = this.getCategoryFields(categoryId);
-    const currentValues = line.value;
-
-    // Reconstruire le groupe
-    const newGroupConfig: any = {
-      categoryId: [categoryId, Validators.required],
-      amount: [currentValues.amount || '', [Validators.required, Validators.min(0.01)]],
-      expenseDate: [currentValues.expenseDate || formatDate(new Date(), 'yyyy-MM-dd', 'en'),
-                    [Validators.required, this.expenseDateValidator]],
-      description: [currentValues.description || '', [Validators.required]]
-    };
-
-    fields.forEach(field => {
-      if (field.fieldType === 'DATE') {
-        const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
-        newGroupConfig[field.fieldName] = [
-          currentValues[field.fieldName] || null,
-          field.required ? [Validators.required, dateValidator] : [dateValidator]
-        ];
-      } else {
-        newGroupConfig[field.fieldName] = [
-          currentValues[field.fieldName] || null,
-          field.required ? Validators.required : []
-        ];
+ /**
+ * Setup category listener with proper validation
+ */
+setupCategoryListener(lineIndex: number): void {
+  const line = this.expenseLines.at(lineIndex);
+  if (line) {
+    line.get('categoryId')?.valueChanges.subscribe(categoryId => {
+      if (categoryId) {
+        this.onCategoryChange(lineIndex);
       }
     });
+  }
+}
 
-    const newGroup = this.fb.group(newGroupConfig);
+/**
+ * Handle category change - update existing form group instead of recreating
+ */
+onCategoryChange(lineIndex: number): void {
+  const line = this.expenseLines.at(lineIndex) as FormGroup;
+  const categoryId = line.get('categoryId')?.value;
+  if (!categoryId) return;
 
-    // Ajouter le validateur de plage de dates si nécessaire
+  const fields = this.getCategoryFields(categoryId);
+  const currentValues = { ...line.value };
+
+  // Remove old dynamic fields that are no longer needed
+  Object.keys(line.controls).forEach(key => {
+    if (!['categoryId', 'amount', 'expenseDate', 'description'].includes(key)) {
+      line.removeControl(key);
+    }
+  });
+
+  // Add new dynamic fields
+  fields.forEach(field => {
+    const validators = [];
+    if (field.required) {
+      validators.push(Validators.required);
+    }
+    
+    if (field.fieldType === 'DATE') {
+      const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
+      if (dateValidator) {
+        validators.push(dateValidator);
+      }
+    }
+    
+    if (field.fieldType === 'NUMBER') {
+      validators.push(Validators.min(0));
+    }
+
+    line.addControl(
+      field.fieldName,
+      this.fb.control(currentValues[field.fieldName] || null, validators)
+    );
+  });
+
+  // Add date range validator if needed
+  const hasStartDate = fields.some(f => 
+    f.fieldType === 'DATE' && 
+    (f.fieldName.toLowerCase().includes('debut') || 
+     f.fieldName.toLowerCase().includes('depart') ||
+     f.fieldName.toLowerCase().includes('arrivee') ||
+     f.fieldName.toLowerCase().includes('start'))
+  );
+  const hasEndDate = fields.some(f => 
+    f.fieldType === 'DATE' && 
+    (f.fieldName.toLowerCase().includes('fin') || 
+     f.fieldName.toLowerCase().includes('retour') ||
+     f.fieldName.toLowerCase().includes('end'))
+  );
+
+  if (hasStartDate && hasEndDate) {
+    line.setValidators(this.dateRangeValidator);
+  } else {
+    line.setValidators(null);
+  }
+
+  // Trigger validation
+  line.updateValueAndValidity({ emitEvent: true });
+  
+  // Mark controls as touched if they were touched before
+  setTimeout(() => {
+    Object.keys(currentValues).forEach(key => {
+      const control = line.get(key);
+      if (control && currentValues[key] !== null && currentValues[key] !== undefined && currentValues[key] !== '') {
+        control.markAsTouched();
+      }
+    });
+  });
+}
+
+/**
+ * Create a new expense line
+ */
+createExpenseLine(categoryId?: number): FormGroup {
+  const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
+
+  const groupConfig: any = {
+    categoryId: [categoryId || '', Validators.required],
+    amount: ['', [Validators.required, Validators.min(0.01)]],
+    expenseDate: [today, [Validators.required, this.expenseDateValidator]],
+    description: ['', [Validators.required]]
+  };
+
+  if (categoryId) {
+    const fields = this.getCategoryFields(categoryId);
+    fields.forEach(field => {
+      const validators = [];
+      if (field.required) {
+        validators.push(Validators.required);
+      }
+      
+      if (field.fieldType === 'DATE') {
+        const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
+        if (dateValidator) {
+          validators.push(dateValidator);
+        }
+      }
+      
+      if (field.fieldType === 'NUMBER') {
+        validators.push(Validators.min(0));
+      }
+
+      groupConfig[field.fieldName] = [null, validators];
+    });
+
+    // Add date range validator if needed
     const hasStartDate = fields.some(f => 
       f.fieldType === 'DATE' && 
       (f.fieldName.toLowerCase().includes('debut') || 
@@ -780,14 +796,22 @@ getOriginalAmountInTND(lineIndex: number): number {
        f.fieldName.toLowerCase().includes('retour') ||
        f.fieldName.toLowerCase().includes('end'))
     );
-
+    
     if (hasStartDate && hasEndDate) {
-      const existingValidators = newGroup.validator ? [newGroup.validator] : [];
-      newGroup.setValidators([...existingValidators, this.dateRangeValidator]);
+      groupConfig.validator = this.dateRangeValidator;
     }
-
-    this.expenseLines.setControl(lineIndex, newGroup);
   }
+
+  const group = this.fb.group(groupConfig);
+
+  // Setup listener after creation
+  setTimeout(() => {
+    const index = this.expenseLines.length - 1;
+    this.setupCategoryListener(index);
+  });
+
+  return group;
+}
 
   // ====================
   // FILE METHODS
