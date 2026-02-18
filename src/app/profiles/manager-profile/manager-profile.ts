@@ -68,9 +68,10 @@ departmentName: string = '';
     private router: Router
   ) {
     this.profileForm = this.fb.group({
+       username: [{ value: '', disabled: true }], 
       firstName: ['', Validators.required],
       lastName: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
+      email: [{ value: '', disabled: true }],
       phone: [''],
       location: ['']
     });
@@ -89,6 +90,7 @@ departmentName: string = '';
     next: (profile) => {
       this.profile = profile;
       this.profileForm.patchValue({
+        username: profile.username,
         firstName: profile.firstName,
         lastName: profile.lastName,
         email: profile.email,
@@ -114,6 +116,7 @@ departmentName: string = '';
   cancelEdit(): void {
     if (this.profile) {
       this.profileForm.patchValue({
+        username: this.profile.username,
         firstName: this.profile.firstName,
         lastName: this.profile.lastName,
         email: this.profile.email,
