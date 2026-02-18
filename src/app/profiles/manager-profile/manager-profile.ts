@@ -1,15 +1,36 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { AuthService } from '../../../services/auth.service';
 import { UserProfile, ProfileService } from '../../../services/profile.service';
 import { Router } from '@angular/router';
-
+import { CardComponent } from '../../Dashboard/theme/shared/components/card/card.component';
+import { NgScrollbarModule } from 'ngx-scrollbar';
+import { NavLeftComponent } from '../../Dashboard/theme/layout/admin/nav-bar/nav-left/nav-left.component';
+import { NavRightComponent } from '../../Dashboard/theme/layout/admin/nav-bar/nav-right/nav-right.component';
+import { NavGroupComponent } from '../../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
+import { SharedModule } from '../../Dashboard/theme/shared/shared.module';
+import { PasswordModalComponent } from '../../Dashboard/demo/pages/password-modal/password-modal'; // ✅ AJOUTER
+import { SuccessModalComponent } from '../../Dashboard/demo/pages/succes-modal/succes-modal'; // ✅ AJOUTER
+import { RouterModule } from '@angular/router';
 
 @Component({
   selector: 'app-manager-profile',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [
+    RouterModule,
+    CommonModule, 
+    ReactiveFormsModule, 
+    FormsModule,
+    NgScrollbarModule,
+    NavGroupComponent,
+    CardComponent,
+    SharedModule,
+    NavLeftComponent,
+    NavRightComponent,
+    PasswordModalComponent, // ✅ AJOUTER
+    SuccessModalComponent    // ✅ AJOUTER
+  ],
   templateUrl: './manager-profile.html',
   styleUrls: ['./manager-profile.scss']
 })
@@ -21,6 +42,24 @@ export class ManagerProfileComponent implements OnInit {
   error = '';
   success = '';
   editMode = false;
+
+  // public props
+  menuClass: boolean;
+  collapseStyle: string;
+  windowWidth: number;
+departmentName: string = '';
+  NavCollapse = output();
+  NavCollapsedMob = output();
+
+  ui = { showLogoutConfirm: false };
+
+  // ✅ Propriétés pour les modals
+  showSuccessModal = false;
+  successMessage = '';
+  successDetails = '';
+
+  showPasswordModal = false;
+  passwordError = '';
 
   constructor(
     private fb: FormBuilder,
@@ -35,33 +74,39 @@ export class ManagerProfileComponent implements OnInit {
       phone: [''],
       location: ['']
     });
+    this.menuClass = false;
+    this.collapseStyle = 'none';
+    this.windowWidth = window.innerWidth;
   }
 
   ngOnInit(): void {
     this.loadProfile();
   }
 
-  loadProfile(): void {
-    this.loading = true;
-    this.profileService.getMyProfile().subscribe({
-      next: (profile) => {
-        this.profile = profile;
-        this.profileForm.patchValue({
-          firstName: profile.firstName,
-          lastName: profile.lastName,
-          email: profile.email,
-          phone: profile.phone || '',
-          location: profile.location || ''
-        });
-        this.loading = false;
-      },
-      error: (err) => {
-        this.error = 'Impossible de charger votre profil';
-        this.loading = false;
-      }
-    });
-  }
-
+ loadProfile(): void {
+  this.loading = true;
+  this.profileService.getMyProfile().subscribe({
+    next: (profile) => {
+      this.profile = profile;
+      this.profileForm.patchValue({
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        email: profile.email,
+        phone: profile.phone || '',
+        location: profile.location || ''
+      });
+      
+      // ✅ Récupérer le nom du département
+      this.departmentName = profile.departmentName || 'Non assigné';
+      
+      this.loading = false;
+    },
+    error: (err) => {
+      this.error = 'Impossible de charger votre profil';
+      this.loading = false;
+    }
+  });
+}
   toggleEditMode(): void {
     this.editMode = !this.editMode;
   }
@@ -79,27 +124,131 @@ export class ManagerProfileComponent implements OnInit {
     this.editMode = false;
   }
 
+  // ✅ Mise à jour du profil avec filtre des champs sensibles
   onSubmit(): void {
-    if (this.profileForm.invalid) return;
+    if (this.profileForm.invalid) {
+      this.profileForm.markAllAsTouched();
+      return;
+    }
     
     this.submitting = true;
-    this.profileService.updateProfile(this.profileForm.value).subscribe({
-      next: () => {
-        this.success = 'Profil mis à jour';
-        this.loadProfile();
-        setTimeout(() => {
-          this.editMode = false;
-          this.success = '';
-        }, 2000);
-      },
-      error: () => {
-        this.error = 'Erreur de mise à jour';
+    this.error = '';
+
+    const formValue = this.profileForm.value;
+    
+    // ✅ CONSTRUIRE L'OBJET AVEC UNIQUEMENT LES CHAMPS MODIFIABLES
+    const updateData: any = {
+      firstName: formValue.firstName,
+      lastName: formValue.lastName,
+      email: formValue.email,
+    };
+
+    // Ajouter phone et location seulement s'ils existent
+    if (formValue.phone) {
+      updateData.phone = formValue.phone;
+    }
+    if (formValue.location) {
+      updateData.location = formValue.location;
+    }
+
+    // ✅ NE PAS INCLURE enabled, emailVerified, username, departmentId, roles
+    
+    console.log('📤 Données envoyées:', updateData);
+
+    this.profileService.updateMyProfile(updateData).subscribe({
+      next: (response) => {
         this.submitting = false;
+        this.editMode = false;
+        this.loadProfile();
+        
+        // ✅ Afficher le modal de succès
+        this.successMessage = 'Profil mis à jour avec succès';
+        this.successDetails = 'Vos informations personnelles ont été modifiées.';
+        this.showSuccessModal = true;
+      },
+      error: (err) => {
+        this.submitting = false;
+        this.error = err.error?.error || 'Erreur lors de la mise à jour';
+        
+        // ✅ Afficher l'erreur
+        this.successMessage = 'Erreur';
+        this.successDetails = this.error;
+        this.showSuccessModal = true;
       }
     });
   }
 
+  // ✅ Gestion du changement de mot de passe
+  openPasswordModal(): void {
+    this.showPasswordModal = true;
+    this.passwordError = '';
+  }
+
+  onPasswordChange(passwordData: {currentPassword: string, newPassword: string}): void {
+    this.profileService.changePassword({
+      currentPassword: passwordData.currentPassword,
+      newPassword: passwordData.newPassword,
+      confirmPassword: passwordData.newPassword
+    }).subscribe({
+      next: () => {
+        this.showPasswordModal = false;
+        this.passwordError = '';
+        this.successMessage = 'Mot de passe modifié avec succès';
+        this.successDetails = 'Votre mot de passe a été changé.';
+        this.showSuccessModal = true;
+      },
+      error: (err) => {
+        this.passwordError = err.error?.error || 'Erreur lors du changement de mot de passe';
+      }
+    });
+  }
+
+  closePasswordModal(): void {
+    this.showPasswordModal = false;
+    this.passwordError = '';
+  }
+
+  closeSuccessModal(): void {
+    this.showSuccessModal = false;
+    this.successMessage = '';
+    this.successDetails = '';
+  }
+
   goBack(): void {
     this.router.navigate(['/manager-home']);
+  }
+  
+  logout(): void {
+    this.ui.showLogoutConfirm = true;
+  }
+
+  cancelLogout(): void {
+    this.ui.showLogoutConfirm = false;
+  }
+
+  async confirmLogout(): Promise<void> {
+    this.ui.showLogoutConfirm = false;
+    await this.authService.logout();
+  }
+
+  navMob(): void {}
+
+  fireOutClick(): void {}
+
+  toggleMobOption() {
+    this.menuClass = !this.menuClass;
+    this.collapseStyle = this.menuClass ? 'block' : 'none';
+  }
+
+  navCollapse() {
+    if (this.windowWidth >= 992) {
+      this.NavCollapse.emit();
+    }
+  }
+
+  navCollapseMob() {
+    if (this.windowWidth < 992) {
+      this.NavCollapsedMob.emit();
+    }
   }
 }

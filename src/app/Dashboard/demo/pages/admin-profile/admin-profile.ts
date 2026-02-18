@@ -4,14 +4,15 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } 
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../../services/auth.service';
 import { DepartmentAdminService } from '../../../../../services/department-admin.service';
-import { UserProfile, ProfileService } from '../../../../../services/profile.service';
+import { UserProfile, ProfileService, PasswordChangeRequest } from '../../../../../services/profile.service';
 import { DepartmentResponse } from '../../../../model/department.model';
 import { Footer } from '../../../theme/layout/admin/footer/footer';
 import { NavBarComponent } from '../../../theme/layout/admin/nav-bar/nav-bar.component';
 import { NavigationComponent } from '../../../theme/layout/admin/navigation/navigation.component';
 import { CardComponent } from '../../../theme/shared/components/card/card.component';
 import { LayoutStateService } from '../../../theme/shared/service/layout-state.service';
-
+import { PasswordModalComponent } from '../password-modal/password-modal';
+import { SuccessModalComponent } from '../succes-modal/succes-modal';
 
 @Component({
   selector: 'app-admin-profile',
@@ -23,21 +24,25 @@ import { LayoutStateService } from '../../../theme/shared/service/layout-state.s
     CardComponent,
     NavBarComponent,
     NavigationComponent,
-    Footer
+    Footer,
+    SuccessModalComponent,
+    PasswordModalComponent
   ],
   templateUrl: './admin-profile.html',
   styleUrls: ['./admin-profile.scss']
 })
 export class AdminProfileComponent implements OnInit {
-    private layoutState = inject(LayoutStateService);
+  private layoutState = inject(LayoutStateService);
   
   // ==================== NAVBAR PROPS ====================
   navCollapsed!: boolean;
   navCollapsedMob: boolean;
   windowWidth: number;
+  
   profileForm: FormGroup;
   profile: UserProfile | null = null;
   departments: DepartmentResponse[] = [];
+  userId: string | null = null;
   
   loading = false;
   submitting = false;
@@ -45,6 +50,14 @@ export class AdminProfileComponent implements OnInit {
   success = '';
   
   editMode = false;
+  
+  // Modals
+  showSuccessModal = false;
+  successMessage = '';
+  successDetails = '';
+  
+  showPasswordModal = false;
+  passwordError = '';
 
   constructor(
     private fb: FormBuilder,
@@ -54,11 +67,16 @@ export class AdminProfileComponent implements OnInit {
     private router: Router
   ) {
     this.profileForm = this.createForm();
-      this.windowWidth = window.innerWidth;
+    this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
   }
 
   ngOnInit(): void {
+    this.userId = this.profileService.getUserIdFromToken();
+    if (!this.userId) {
+      this.error = 'Impossible de récupérer votre identifiant';
+      return;
+    }
     this.loadProfile();
     this.loadDepartments();
   }
@@ -79,11 +97,27 @@ export class AdminProfileComponent implements OnInit {
   }
 
   loadProfile(): void {
+    if (!this.userId) return;
+    
     this.loading = true;
     this.profileService.getMyProfile().subscribe({
       next: (profile) => {
+        console.log('✅ Profil chargé:', profile);
         this.profile = profile;
-        this.populateForm(profile);
+        
+        this.profileForm.patchValue({
+          username: profile.username,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          phone: profile.phone || '',
+          location: profile.location || '',
+          departmentId: profile.departmentId ? Number(profile.departmentId) : null,
+          enabled: profile.enabled,
+          emailVerified: profile.emailVerified,
+          roles: profile.roles
+        });
+        
         this.loading = false;
       },
       error: (err) => {
@@ -105,35 +139,27 @@ export class AdminProfileComponent implements OnInit {
     });
   }
 
-  private populateForm(profile: UserProfile): void {
-    this.profileForm.patchValue({
-      username: profile.username,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      email: profile.email,
-      phone: profile.phone || '',
-      location: profile.location || '',
-      departmentId: profile.departmentId ? Number(profile.departmentId) : null,
-      enabled: profile.enabled,
-      emailVerified: profile.emailVerified,
-      roles: profile.roles
-    });
-  }
-
   toggleEditMode(): void {
     this.editMode = !this.editMode;
     this.error = '';
-    this.success = '';
   }
 
   cancelEdit(): void {
     if (this.profile) {
-      this.populateForm(this.profile);
+      this.profileForm.patchValue({
+        firstName: this.profile.firstName,
+        lastName: this.profile.lastName,
+        email: this.profile.email,
+        phone: this.profile.phone || '',
+        location: this.profile.location || ''
+      });
     }
     this.editMode = false;
   }
 
   onSubmit(): void {
+    if (!this.userId) return;
+    
     if (this.profileForm.invalid) {
       this.profileForm.markAllAsTouched();
       this.error = 'Veuillez corriger les erreurs';
@@ -142,49 +168,89 @@ export class AdminProfileComponent implements OnInit {
 
     this.submitting = true;
     this.error = '';
-    this.success = '';
 
     const formValue = this.profileForm.value;
     
-    const updateData: any = {};
-    
-    if (formValue.firstName !== this.profile?.firstName) {
-      updateData.firstName = formValue.firstName;
-    }
-    if (formValue.lastName !== this.profile?.lastName) {
-      updateData.lastName = formValue.lastName;
-    }
-    if (formValue.email !== this.profile?.email) {
-      updateData.email = formValue.email;
-    }
-    if (formValue.phone !== this.profile?.phone) {
+    // ✅ CONSTRUIRE L'OBJET AVEC UNIQUEMENT LES CHAMPS MODIFIABLES
+    const updateData: any = {
+      firstName: formValue.firstName,
+      lastName: formValue.lastName,
+      email: formValue.email,
+    };
+
+    // Ajouter phone et location seulement s'ils existent
+    if (formValue.phone) {
       updateData.phone = formValue.phone;
     }
-    if (formValue.location !== this.profile?.location) {
+    if (formValue.location) {
       updateData.location = formValue.location;
     }
 
-    if (Object.keys(updateData).length === 0) {
-      this.editMode = false;
-      this.submitting = false;
-      return;
-    }
-
-    this.profileService.updateProfile(updateData).subscribe({
-      next: () => {
+    // ✅ NE PAS INCLURE enabled, emailVerified, username, departmentId, roles
+    
+    console.log('📤 Données envoyées:', updateData);
+    
+    this.profileService.updateMyProfile(updateData).subscribe({
+      next: (response) => {
         this.submitting = false;
-        this.success = 'Profil mis à jour avec succès';
+        this.editMode = false;
         this.loadProfile();
-        setTimeout(() => {
-          this.editMode = false;
-          this.success = '';
-        }, 2000);
+        
+        // ✅ Afficher le modal de succès
+        this.successMessage = 'Profil mis à jour avec succès';
+        this.successDetails = 'Vos informations personnelles ont été modifiées.';
+        this.showSuccessModal = true;
       },
       error: (err) => {
         this.submitting = false;
         this.error = err.error?.error || 'Erreur lors de la mise à jour';
+        
+        // ✅ Afficher l'erreur dans le modal d'erreur ou directement
+        this.successMessage = 'Erreur';
+        this.successDetails = this.error;
+        this.showSuccessModal = true; // Ou utilisez un modal d'erreur si vous en avez un
       }
     });
+  }
+
+  // ✅ Gestion du changement de mot de passe
+  openPasswordModal(): void {
+    this.showPasswordModal = true;
+    this.passwordError = '';
+  }
+
+ // Dans la méthode onPasswordChange()
+onPasswordChange(passwordData: {currentPassword: string, newPassword: string}): void {
+  if (!this.userId) return;
+  
+  this.profileService.changePassword({
+    currentPassword: passwordData.currentPassword,
+    newPassword: passwordData.newPassword,
+    confirmPassword: passwordData.newPassword
+  }).subscribe({
+    next: () => {
+      this.showPasswordModal = false;
+      this.passwordError = ''; // ✅ Réinitialiser l'erreur
+      this.successMessage = 'Mot de passe modifié avec succès';
+      this.successDetails = 'Votre mot de passe a été changé.';
+      this.showSuccessModal = true;
+    },
+    error: (err) => {
+      this.passwordError = err.error?.error || 'Erreur lors du changement de mot de passe';
+      this.submitting = false; // ✅ Important: réinitialiser l'état de soumission
+    }
+  });
+}
+
+  closePasswordModal(): void {
+    this.showPasswordModal = false;
+    this.passwordError = '';
+  }
+
+  closeSuccessModal(): void {
+    this.showSuccessModal = false;
+    this.successMessage = '';
+    this.successDetails = '';
   }
 
   getInitials(): string {
@@ -224,7 +290,7 @@ export class AdminProfileComponent implements OnInit {
     return '';
   }
 
-    // ==================== NAVBAR METHODS ====================
+  // ==================== NAVBAR METHODS ====================
   
   navMobClick(): void {
     this.layoutState.toggleNavCollapsedMob();

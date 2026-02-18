@@ -4,16 +4,15 @@
     
     <!-- Logo -->
     <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
-
       <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
     </a>
 
     <!-- Navigation -->
     <nav id="navmenu" class="navmenu">
       <ul>
-        <li><a [routerLink]="['/employee-home']" >Accueil</a></li>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
-        <li><a [routerLink]="['/add-note']" class="active">Ajouter une note de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
         <li><a href="#rules">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
@@ -116,7 +115,7 @@
           </li>
           <li><hr class="dropdown-divider"></li>
           <li>
-            <a class="dropdown-item d-flex align-items-center" href="#">
+            <a class="dropdown-item d-flex align-items-center active" routerLink="/employee-profile">
               <i class="feather icon-user me-2"></i>
               Mon profil
             </a>

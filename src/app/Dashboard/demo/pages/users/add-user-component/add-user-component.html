@@ -107,6 +107,7 @@
                                 id="password"
                                 formControlName="password"
                                 placeholder="********"
+                                 autocomplete="new-password"
                               />
                               <div class="invalid-feedback" *ngIf="hasError('password')">
                                 {{ getErrorMessage('password') }}
@@ -131,6 +132,7 @@
                                 id="confirmPassword"
                                 formControlName="confirmPassword"
                                 placeholder="********"
+                                 autocomplete="new-password"
                               />
                               <div class="invalid-feedback" *ngIf="hasError('confirmPassword')">
                                 {{ getErrorMessage('confirmPassword') }}

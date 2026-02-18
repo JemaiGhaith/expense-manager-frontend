@@ -26,8 +26,12 @@
             <i class="feather icon-chevron-down ms-1 small"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-            <li><a class="dropdown-item" href="#"><i class="feather icon-user me-2"></i> Mon profil</a></li>
-            <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+ <li>
+        <a class="dropdown-item" routerLink="/manager-profile">
+          <i class="feather icon-user me-2"></i> Mon profil
+        </a>
+      </li>
+                  <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
           </ul>
@@ -71,6 +75,23 @@
               <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
                 <i class="feather icon-mail me-3 text-info"></i>
                 <span>Contact</span>
+              </a>
+            </div>
+          </li>
+          <!-- Dans la sidebar, après Documentation et avant Support -->
+<!-- ===== SECTION MON COMPTE ===== -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+            <div class="nav-group ps-3">
+              <!-- BOUTON PROFIL (actif) -->
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/manager-profile" routerLinkActive="active">
+                <i class="feather icon-user me-3 text-primary"></i>
+                <span>Mon Profil</span>
+              </a>
+              <!-- BOUTON PARAMÈTRES -->
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()">
+                <i class="feather icon-settings me-3 text-primary"></i>
+                <span>Paramètres</span>
               </a>
             </div>
           </li>

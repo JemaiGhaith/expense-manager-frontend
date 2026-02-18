@@ -14,6 +14,7 @@ import { ProjectListComponent } from './Dashboard/demo/pages/projects/project-li
 import { DepartmentListComponent } from './Dashboard/demo/pages/departments/department-list/department-list';
 import { AdminProfileComponent } from './Dashboard/demo/pages/admin-profile/admin-profile';
 import { ManagerProfileComponent } from './profiles/manager-profile/manager-profile';
+import { EmployeeProfileComponent } from './profiles/employee-profile/employee-profile';
 
 
 export const routes: Routes = [
@@ -90,6 +91,11 @@ export const routes: Routes = [
   canActivate: [canActivateAuthRole],
   data: { role: 'MANAGER' }
 },
-
+{
+  path: 'employee-profile',
+  component: EmployeeProfileComponent,
+  canActivate: [canActivateAuthRole],
+  data: { role: 'EMPLOYEE' }
+},
   { path: '**', redirectTo: '' }
 ];
