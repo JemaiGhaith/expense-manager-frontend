@@ -24,26 +24,25 @@
 <div class="container-fluid py-4">
 
   <!-- HEADER avec statistiques -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h3 mb-1 fw-semibold admin-title">
-        <i class="feather icon-briefcase me-2"></i>
-        Projets
-      </h1>
-      <p class="text-muted small mb-0">
-        {{ totalProjects }} projet(s) · 
-        <span class="text-success">{{ activeProjects }} en cours</span> · 
-        <span class="text-warning">{{ inactiveProjects }} inactifs</span> · 
-        <span class="text-secondary">{{ closedProjects }} clôturés</span> · 
-        {{ totalBudget | currency:'TND':'symbol':'1.0-0' }} budget total
-      </p>
-    </div>
-    <button class="btn-admin-primary" (click)="openAddProject()">
-      <i class="feather icon-plus-circle me-2"></i>
-      Nouveau projet
-    </button>
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-1 fw-semibold admin-title">
+      <i class="feather icon-briefcase me-2"></i>
+      Projets
+    </h1>
+    <p class="text-muted small mb-0">
+      {{ totalProjects }} projet(s) · 
+      <span class="text-success">{{ activeProjects }} en cours</span> · 
+      <span class="text-warning">{{ inactiveProjects }} inactifs</span> · 
+      <span class="text-secondary">{{ closedProjects }} clôturés</span> · 
+      {{ formatCurrency(totalBudget) }}
+    </p>
   </div>
-
+  <button class="btn-admin-primary" (click)="openAddProject()">
+    <i class="feather icon-plus-circle me-2"></i>
+    Nouveau projet
+  </button>
+</div>
   <!-- ===== STATISTIQUES CARDS HORIZONTALES ===== -->
   <div class="row g-3 mb-4">
     <div class="col-md-3">
@@ -323,12 +322,12 @@
                             {{ getDepartmentName(project.departmentId) }}
                           </div>
                         </div>
-                        <div class="info-item">
-                          <div class="info-label">Budget</div>
-                          <div class="info-value budget-value">
-                            {{ formatCurrency(project.budget) }}
-                          </div>
-                        </div>
+<div class="info-item">
+  <div class="info-label">Budget</div>
+  <div class="info-value budget-value">
+    {{ formatCurrency(project.budget) }}
+  </div>
+</div>
                       </div>
 
                       <!-- Dates -->

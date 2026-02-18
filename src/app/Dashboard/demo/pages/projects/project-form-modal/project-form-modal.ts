@@ -5,6 +5,7 @@ import { DepartmentAdminService } from '../../../../../../services/department-ad
 import { ProjectAdminService } from '../../../../../../services/project-admin.service';
 import { DepartmentResponse } from '../../../../../model/department.model';
 import { ProjectResponse, ProjectStatus, ProjectRequest } from '../../../../../model/project.model';
+import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 
 
 @Component({
@@ -20,7 +21,11 @@ export class ProjectFormModalComponent implements OnInit {
   
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<ProjectResponse>();
-
+  
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+  displayBudget: number | null = null; // Pour l'affichage du budget
+  
   // Formulaire
   projectForm: FormGroup;
   
@@ -36,26 +41,116 @@ export class ProjectFormModalComponent implements OnInit {
     { value: ProjectStatus.CLOTURE, label: 'Clôturé' }
   ];
 
-  // 🔴 NOUVEAU - Départements depuis la base de données
+  // Départements depuis la base de données
   departments: DepartmentResponse[] = [];
   loadingDepartments: boolean = false;
 
   constructor(
     private fb: FormBuilder,
     private projectAdminService: ProjectAdminService,
-    private departmentAdminService: DepartmentAdminService // 🔴 AJOUTER
+    private departmentAdminService: DepartmentAdminService,
+    private currencyService: CurrencyService
   ) {
     this.projectForm = this.createForm();
   }
 
   ngOnInit(): void {
-    this.loadActiveDepartments(); // 🔴 CHARGER les départements actifs
+    this.initializeCurrency();
+    this.loadActiveDepartments();
     if (this.editMode && this.project) {
       this.populateForm();
     }
   }
 
-  // 🔴 NOUVEAU - Charger les départements actifs
+  // ==================== MÉTHODES DE DEVISE ====================
+  
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      const oldCurrency = this.currentCurrency;
+      this.currentCurrency = currency;
+      
+      // Mettre à jour l'affichage quand la devise change
+      if (oldCurrency && oldCurrency.code !== currency.code) {
+        this.updateDisplayBudget();
+      }
+    });
+    
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.saveUserPreference(employeeId, currencyCode);
+    }
+  }
+
+  getConvertedAmount(amount: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+      return amount;
+    }
+    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+  }
+
+  // ✅ CORRIGÉ - Vérification de type correcte
+  updateDisplayBudget(): void {
+    const budgetValue = this.projectForm.get('budget')?.value;
+    
+    // Vérifier si la valeur existe et n'est pas une chaîne vide
+    if (budgetValue !== null && budgetValue !== undefined && budgetValue !== '') {
+      const numericValue = typeof budgetValue === 'string' ? parseFloat(budgetValue) : budgetValue;
+      if (!isNaN(numericValue)) {
+        const converted = this.getConvertedAmount(numericValue);
+        if (this.currentCurrency) {
+          const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+          this.displayBudget = Math.round(converted * factor) / factor;
+        } else {
+          this.displayBudget = converted;
+        }
+      } else {
+        this.displayBudget = null;
+      }
+    } else {
+      this.displayBudget = null;
+    }
+  }
+
+  // ✅ CORRIGÉ - Vérification de type correcte
+  onBudgetChange(): void {
+    // Vérifier si displayBudget a une valeur valide
+    if (this.displayBudget !== null && this.displayBudget !== undefined && !isNaN(this.displayBudget)) {
+      // Arrondir d'abord la valeur affichée
+      let roundedDisplay = this.displayBudget;
+      if (this.currentCurrency) {
+        const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+        roundedDisplay = Math.round(this.displayBudget * factor) / factor;
+        this.displayBudget = roundedDisplay;
+      }
+      
+      // Convertir de la devise d'affichage vers TND pour le stockage
+      if (this.currentCurrency && this.currentCurrency.code !== 'TND') {
+        const budgetInTND = this.currencyService.convertAmount(
+          roundedDisplay, 
+          this.currentCurrency.code, 
+          'TND'
+        );
+        this.projectForm.patchValue({ budget: budgetInTND });
+      } else {
+        this.projectForm.patchValue({ budget: roundedDisplay });
+      }
+    } else {
+      this.projectForm.patchValue({ budget: null });
+      this.displayBudget = null;
+    }
+  }
+
+  // ==================== DÉPARTEMENTS ====================
+  
   loadActiveDepartments(): void {
     this.loadingDepartments = true;
     this.departmentAdminService.getActiveDepartments().subscribe({
@@ -108,6 +203,11 @@ export class ProjectFormModalComponent implements OnInit {
         budget: this.project.budget,
         startDate: this.project.startDate,
         endDate: this.project.endDate
+      });
+      
+      // Mettre à jour l'affichage du budget après avoir patché
+      setTimeout(() => {
+        this.updateDisplayBudget();
       });
     }
   }
@@ -210,7 +310,6 @@ export class ProjectFormModalComponent implements OnInit {
     return 'La date de fin doit être postérieure à la date de début';
   }
 
-  // 🔴 NOUVEAU - Obtenir le nom du département par son ID
   getDepartmentName(departmentId: number): string {
     const dept = this.departments.find(d => d.id === departmentId);
     return dept ? `${dept.code} - ${dept.name}` : 'Département inconnu';

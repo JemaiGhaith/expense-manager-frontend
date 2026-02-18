@@ -10,6 +10,7 @@ import { NavBarComponent } from '../../../../theme/layout/admin/nav-bar/nav-bar.
 import { NavigationComponent } from '../../../../theme/layout/admin/navigation/navigation.component';
 import { BreadcrumbComponent } from '../../../ui-element/breadcrumb/breadcrumb.component';
 import { LayoutStateService } from '../../../../theme/shared/service/layout-state.service';
+import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 
 // ==================== INTERFACE DATE RANGE ====================
 interface DateRange {
@@ -84,16 +85,20 @@ export class CategoryListComponent implements OnInit {
   // Popup form
   showFormPopup: boolean = false;
   editMode: boolean = false;
-  
+    currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+
   constructor(
     private categoryService: CategoryService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private currencyService: CurrencyService // AJOUTER
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
   }
 
   ngOnInit(): void {
+    this.initializeCurrency(); // AJOUTER
     this.loadCategories();
   }
 
@@ -365,7 +370,49 @@ deleteCategory(): void {
       }
     });
   }
+// AJOUTER LES MÉTHODES DE DEVISE
+private initializeCurrency(): void {
+  this.currencies = this.currencyService.getCurrencies();
+  this.currencyService.currentCurrency$.subscribe(currency => {
+    this.currentCurrency = currency;
+  });
+  
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    this.currencyService.loadUserPreference(employeeId);
+  }
+}
 
+changeCurrency(currencyCode: string): void {
+  this.currencyService.setCurrentCurrency(currencyCode);
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    this.currencyService.saveUserPreference(employeeId, currencyCode);
+  }
+}
+
+getConvertedAmount(amount: number): number {
+  if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+    return amount;
+  }
+  return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+}
+
+formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+  if (amount === null || amount === undefined) {
+    amount = 0;
+  }
+  
+  if (showSymbol) {
+    const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
+    return this.currencyService.formatAmount(amount, currency, 'TND');
+  }
+  
+  return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+    minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+    maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+  }).format(amount);
+}
   // ==================== UTILITAIRES ====================
   
   getTotalFieldsCount(category: Category): number {

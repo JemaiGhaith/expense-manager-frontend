@@ -1,4 +1,67 @@
 <ul class="navbar-nav ms-auto">
+  
+<!-- CURRENCY SELECTOR - VERSION CORRIGÉE AVEC FOND BLANC TRANSPARENT -->
+<li class="nav-item me-2">
+  <div class="dropdown" ngbDropdown placement="auto">
+    <a ngbDropdownToggle href="javascript:" class="nav-link" 
+       style="background: transparent !important; border: none !important; color: white !important;">
+      <div class="d-flex align-items-center">
+        <!-- CHANGEMENT : bg-white au lieu de bg-light, avec opacité réduite -->
+        <div class="bg-white rounded-circle p-1 d-flex align-items-center justify-content-center me-1" 
+             style="width: 30px; height: 30px; background-color: rgba(255, 255, 255, 0.2) !important; 
+                    transition: background-color 0.2s ease;">
+          <i class="bi bi-currency-exchange" style="font-size: 1rem; color: white !important;"></i>
+        </div>
+        <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem; color: white !important;">
+          {{ currentCurrency?.code || 'TND' }}
+        </span>
+        <i class="bi bi-chevron-down ms-1 small" style="color: white !important;"></i>
+      </div>
+    </a>
+    
+    <!-- Ajout de styles inline pour le hover -->
+    <style>
+      .currency-selector-toggle:hover .rounded-circle,
+      .currency-selector-toggle:focus .rounded-circle,
+      .currency-selector-toggle:active .rounded-circle {
+        background-color: rgba(255, 255, 255, 0.3) !important;
+      }
+      .currency-selector-toggle {
+        background: transparent !important;
+        border: none !important;
+        color: white !important;
+      }
+      .currency-selector-toggle:hover,
+      .currency-selector-toggle:focus,
+      .currency-selector-toggle:active {
+        background: transparent !important;
+        border: none !important;
+        color: white !important;
+      }
+    </style>
+    
+    <div ngbDropdownMenu class="dropdown-menu dropdown-menu-end p-2" style="min-width: 200px;">
+      <h6 class="dropdown-header text-muted small fw-bold px-3">Devise préférée</h6>
+      <div *ngFor="let currency of currencies" class="mb-1">
+        <a class="dropdown-item d-flex align-items-center justify-content-between rounded px-3 py-2" 
+           (click)="changeCurrency(currency.code)" 
+           [class.active]="currency.code === currentCurrency?.code"
+           style="cursor: pointer;">
+          <div class="d-flex align-items-center">
+            <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+            <span>{{ currency.name }}</span>
+          </div>
+          <span class="badge" 
+                [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+            {{ currency.code }}
+          </span>
+        </a>
+      </div>
+    </div>
+  </div>
+</li>
+
+  <!-- NOTIFICATIONS -->
   <li>
     <div class="dropdown" ngbDropdown placement="auto">
       <a ngbDropdownToggle href="javascript:">
@@ -72,6 +135,8 @@
       </div>
     </div>
   </li>
+
+  <!-- MAIL -->
   <li (click)="this.visibleUserList = !this.visibleUserList">
     <div class="dropdown">
       <a href="javascript:" class="displayChatbox dropdown-toggle">
@@ -80,73 +145,75 @@
       </a>
     </div>
   </li>
-<li>
-  <div class="dropdown drp-user" ngbDropdown placement="auto">
-    <a href="javascript:" ngbDropdownToggle>
-      <img
-        src="assets/images/user/avatar-1.jpg"
-        class="img-radius wid-40"
-        alt="User-Profile-Image"
-      />
-    </a>
 
-    <div class="dropdown-menu dropdown-menu-end profile-notification" ngbDropdownMenu>
-      <div class="pro-head">
+  <!-- USER PROFILE -->
+  <li>
+    <div class="dropdown drp-user" ngbDropdown placement="auto">
+      <a href="javascript:" ngbDropdownToggle>
         <img
           src="assets/images/user/avatar-1.jpg"
-          class="img-radius"
+          class="img-radius wid-40"
           alt="User-Profile-Image"
         />
-        <span>John Doe</span>
+      </a>
 
-        <!-- 🔹 Logout icon -->
-        <a
-          href="javascript:"
-          class="dud-logout"
-          title="Logout"
-          (click)="logout()"
-        >
-          <i class="feather icon-log-out"></i>
-        </a>
-      </div>
+      <div class="dropdown-menu dropdown-menu-end profile-notification" ngbDropdownMenu>
+        <div class="pro-head">
+          <img
+            src="assets/images/user/avatar-1.jpg"
+            class="img-radius"
+            alt="User-Profile-Image"
+          />
+          <span>John Doe</span>
 
-      <ul class="pro-body">
-        <li>
-          <a href="javascript:" class="dropdown-item">
-            <i class="feather icon-user"></i>
-            Profile
-          </a>
-        </li>
-
-        <li>
-          <a href="javascript:" class="dropdown-item">
-            <i class="feather icon-mail"></i>
-            My Messages
-          </a>
-        </li>
-
-        <li>
-          <a href="javascript:" class="dropdown-item">
-            <i class="feather icon-lock"></i>
-            Lock Screen
-          </a>
-        </li>
-
-        <!-- 🔹 Logout item -->
-        <li>
+          <!-- 🔹 Logout icon -->
           <a
             href="javascript:"
-            class="dropdown-item"
+            class="dud-logout"
+            title="Logout"
             (click)="logout()"
           >
             <i class="feather icon-log-out"></i>
-            Logout
           </a>
-        </li>
-      </ul>
+        </div>
+
+        <ul class="pro-body">
+          <li>
+            <a href="javascript:" class="dropdown-item">
+              <i class="feather icon-user"></i>
+              Profile
+            </a>
+          </li>
+
+          <li>
+            <a href="javascript:" class="dropdown-item">
+              <i class="feather icon-mail"></i>
+              My Messages
+            </a>
+          </li>
+
+          <li>
+            <a href="javascript:" class="dropdown-item">
+              <i class="feather icon-lock"></i>
+              Lock Screen
+            </a>
+          </li>
+
+          <!-- 🔹 Logout item -->
+          <li>
+            <a
+              href="javascript:"
+              class="dropdown-item"
+              (click)="logout()"
+            >
+              <i class="feather icon-log-out"></i>
+              Logout
+            </a>
+          </li>
+        </ul>
+      </div>
     </div>
-  </div>
-</li>
+  </li>
 
 </ul>
 
@@ -176,7 +243,6 @@
     <app-chat-msg (ChatToggle)="this.chatMessage = !this.chatMessage" [friendId]="friendId" />
   </section>
 }
-<!-- your existing nav-right content -->
 
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">

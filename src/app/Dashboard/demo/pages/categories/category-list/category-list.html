@@ -196,13 +196,13 @@
                   <i class="feather icon-x" (click)="showInactive = false; onFilterChange()"></i>
                 </span>
                 
-                <span *ngIf="plafondMin !== null || plafondMax !== null" class="filter-tag">
-                  <i class="feather icon-dollar-sign"></i>
-                  {{ plafondMin !== null ? (plafondMin | currency:'TND':'symbol':'1.0-0') : '0' }} 
-                  → 
-                  {{ plafondMax !== null ? (plafondMax | currency:'TND':'symbol':'1.0-0') : '∞' }}
-                  <i class="feather icon-x" (click)="plafondMin = null; plafondMax = null; onFilterChange()"></i>
-                </span>
+<span *ngIf="plafondMin !== null || plafondMax !== null" class="filter-tag">
+  <i class="feather icon-dollar-sign"></i>
+  {{ plafondMin !== null ? (getConvertedAmount(plafondMin) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '0' }} 
+  → 
+  {{ plafondMax !== null ? (getConvertedAmount(plafondMax) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '∞' }}
+  <i class="feather icon-x" (click)="plafondMin = null; plafondMax = null; onFilterChange()"></i>
+</span>
                 
                 <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
                   <i class="feather icon-x-circle"></i>
@@ -280,12 +280,16 @@
                       </p>
 
                       <!-- Informations plafond -->
-                      <div class="category-plafond">
-                        <div class="plafond-item">
-                          <i class="feather icon-dollar-sign"></i>
-                          <span>Plafond: {{ category.plafond ? (category.plafond | currency:'TND':'symbol':'1.2-2') : 'Non défini' }}</span>
-                        </div>
-                      </div>
+<!-- Dans les cartes des catégories, pour le plafond -->
+<div class="category-plafond">
+  <div class="plafond-item">
+    <i class="feather icon-dollar-sign"></i>
+    <span>
+      Plafond: 
+      {{ category.plafond ? (getConvertedAmount(category.plafond) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : 'Non défini' }}
+    </span>
+  </div>
+</div>
 
                       <!-- Statistiques champs -->
                       <div class="category-stats">

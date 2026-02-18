@@ -16,7 +16,9 @@ import { UiStateService } from '../../services/ui-state.service';
 import { ExpenseLine, Project } from '../add-note/add-note';
 import { UserApiService } from '../../services/user-api.service';
 import { DetailsPopup } from '../details-popup/details-popup';
-import { CategoryService } from '../../services/category.service'; // ✅ AJOUTER
+import { CategoryService } from '../../services/category.service';
+import { CurrencyService, Currency } from '../../services/currency.service';
+import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 
 @Component({
   selector: 'app-expense-notes',
@@ -32,7 +34,8 @@ import { CategoryService } from '../../services/category.service'; // ✅ AJOUTE
     SharedModule,
     NavLeftComponent,
     NavRightComponent,
-    DetailsPopup
+    DetailsPopup,
+    CurrencyConvertPipe
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
@@ -42,9 +45,8 @@ export class ExpenseNotes implements OnInit {
   private authService = inject(AuthService);
   public expenseApi = inject(ExpenseApiService);
   public ui = inject(UiStateService);
-  
-  // ✅ AJOUTER CategoryService
   public categoryService = inject(CategoryService);
+  private currencyService = inject(CurrencyService);
   
   expenseNotes: ExpenseNote[] = [];
   allNotes: ExpenseNote[] = [];
@@ -53,6 +55,17 @@ export class ExpenseNotes implements OnInit {
   categories: Category[] = [];
   projects: Project[] = [];
   users: Record<string, string> = {};
+
+  // ✅ Propriétés pour les devises - avec valeur par défaut
+  currencies: Currency[] = [];
+  currentCurrency: Currency = this.currencyService?.getCurrencies()?.find(c => c.code === 'TND') || {
+    code: 'TND',
+    symbol: 'DT',
+    name: 'Dinar Tunisien',
+    rate: 3.38,
+    decimalPlaces: 3,
+    locale: 'fr-TN'
+  };
 
   loading = true;
   error = false;
@@ -85,47 +98,105 @@ export class ExpenseNotes implements OnInit {
   ) {}
   
   async ngOnInit(): Promise<void> {
-    // ✅ CHARGER LES CATÉGORIES AVEC CategoryService (comme dans AddNote)
+    await this.initializeUserData();
     await this.loadCategories();
     await this.loadProjects();
     this.loadNotes();
   }
 
-  // ✅ NOUVELLE VERSION - Utilise CategoryService (comme dans AddNote)
- // ✅ NOUVELLE VERSION - Sans utiliser 'fields'
-loadCategories(): Promise<void> {
-  return new Promise((resolve) => {
-    console.log('📥 ExpenseNotes - Chargement des catégories...');
-    this.categoryService.getActiveCategoriesForEmployees().subscribe({
-      next: (data) => {
-        this.categories = data;
-        console.log('✅ ExpenseNotes - Catégories chargées:', this.categories.length);
-        
-        // 🔥 DEBUG - Sans utiliser 'fields' (qui n'existe pas dans l'ancien modèle)
-        this.categories.forEach(cat => {
-          console.log(`📌 ${cat.name} (${cat.id})`);
-        });
-        
-        resolve();
-      },
-      error: (err) => {
-        console.error('❌ ExpenseNotes - Erreur chargement catégories:', err);
-        // Fallback: utiliser l'ancienne méthode
-        this.expenseApi.getCategories().subscribe({
-          next: (data) => {
-            this.categories = data;
-            console.log('⚠️ ExpenseNotes - Catégories chargées (fallback):', this.categories.length);
-            resolve();
-          },
-          error: (err2) => {
-            console.error('❌ ExpenseNotes - Erreur chargement catégories (fallback):', err2);
-            resolve();
-          }
-        });
-      }
+  // ✅ Initialiser les données utilisateur et devise
+  private async initializeUserData(): Promise<void> {
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.initializeCurrency();
+    }
+  }
+
+  // ✅ MÉTHODES DE DEVISE
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    
+    // Définir TND comme devise par défaut
+    const tnd = this.currencies.find(c => c.code === 'TND');
+    if (tnd) {
+      this.currentCurrency = tnd;
+    }
+    
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
     });
-  });
-}
+    
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.saveUserPreference(employeeId, currencyCode);
+    }
+  }
+
+  getConvertedAmount(amount: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+      return amount;
+    }
+    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+  }
+
+  // ✅ VERSION CORRIGÉE - gère null → undefined
+  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+    if (amount === null || amount === undefined) {
+      amount = 0;
+    }
+    
+    if (showSymbol) {
+      // Convertir null en undefined
+      const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
+      return this.currencyService.formatAmount(amount, currency, 'TND');
+    }
+    
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(amount);
+  }
+
+  getConvertedTotalAmount(notes: ExpenseNote[]): number {
+    const total = notes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
+    return this.getConvertedAmount(total);
+  }
+
+  // ✅ CHARGEMENT DES CATÉGORIES
+  loadCategories(): Promise<void> {
+    return new Promise((resolve) => {
+      console.log('📥 ExpenseNotes - Chargement des catégories...');
+      this.categoryService.getActiveCategoriesForEmployees().subscribe({
+        next: (data) => {
+          this.categories = data;
+          console.log('✅ ExpenseNotes - Catégories chargées:', this.categories.length);
+          resolve();
+        },
+        error: (err) => {
+          console.error('❌ ExpenseNotes - Erreur chargement catégories:', err);
+          this.expenseApi.getCategories().subscribe({
+            next: (data) => {
+              this.categories = data;
+              console.log('⚠️ ExpenseNotes - Catégories chargées (fallback):', this.categories.length);
+              resolve();
+            },
+            error: (err2) => {
+              console.error('❌ ExpenseNotes - Erreur chargement catégories (fallback):', err2);
+              resolve();
+            }
+          });
+        }
+      });
+    });
+  }
 
   getEmployeeName(id: string): void {
     if (!id) return;
@@ -260,7 +331,6 @@ loadCategories(): Promise<void> {
     return category?.name || `Catégorie #${categoryId}`;
   }
 
-  // ✅ NOUVEAU - Récupérer la couleur de la catégorie (comme dans DetailsPopup)
   getCategoryColorClass(categoryId: number): string {
     const category = this.categories.find(c => c.id === categoryId);
     if (!category) return 'bg-secondary';
@@ -415,14 +485,9 @@ loadCategories(): Promise<void> {
     });
   }
 
- // ============ GESTION DES FICHIERS ============
   // ====================
-  // GESTION DES FICHIERS - VERSION FINALE AVEC SERVICE
+  // GESTION DES FICHIERS
   // ====================
-
-  /**
-   * Prévisualisation unifiée - Délègue tout au service
-   */
   async previewFile(filename: string): Promise<void> {
     if (!filename) {
       this.showError('Aucun fichier disponible');
@@ -439,11 +504,9 @@ loadCategories(): Promise<void> {
 
     try {
       if (this.expenseApi.isPreviewable(filename)) {
-        // ✅ PDF/Images -> Utilise openFile() du service avec fetch + token
         await this.expenseApi.openFile(employeeId, filename);
         console.log('📂 Fichier ouvert avec succès');
       } else {
-        // ✅ Autres fichiers -> Téléchargement via downloadFile()
         await this.downloadJustificatif(filename);
       }
     } catch (error) {
@@ -454,9 +517,6 @@ loadCategories(): Promise<void> {
     }
   }
 
-  /**
-   * Téléchargement - Utilise downloadFile() du service
-   */
   downloadJustificatif(filename: string): Promise<void> {
     return new Promise((resolve, reject) => {
       if (!filename || !this.selectedNote) {
@@ -473,15 +533,11 @@ loadCategories(): Promise<void> {
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          
-          // ✅ Utilise getFileName() du service
           a.download = this.expenseApi.getFileName(filename);
-          
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
           window.URL.revokeObjectURL(url);
-          
           this.downloadingFile = null;
           this.showSuccess(`Fichier ${filename} téléchargé`);
           resolve();
@@ -527,7 +583,7 @@ loadCategories(): Promise<void> {
     const pending = this.filteredNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length;
     const validated = this.filteredNotes.filter(n => n.status === ExpenseStatus.VALIDEE).length;
     const rejected = this.filteredNotes.filter(n => n.status === ExpenseStatus.REFUSEE).length;
-    const totalAmount = this.filteredNotes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
+    const totalAmount = this.getConvertedTotalAmount(this.filteredNotes);
     
     return { total, pending, validated, rejected, totalAmount };
   }

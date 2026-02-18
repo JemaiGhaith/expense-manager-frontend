@@ -56,28 +56,38 @@
                   </div>
                 </div>
 
-                <!-- Plafond de remboursement -->
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold">
-                    Plafond de remboursement
-                  </label>
-                  <div class="input-group">
-                    <span class="input-group-text">TND</span>
-                    <input type="number"
-                           class="form-control"
-                           [class.is-invalid]="fieldErrors['plafond']"
-                           [(ngModel)]="formData.plafond"
-                           name="plafond"
-                           step="0.01"
-                           min="0"
-                           placeholder="0.00">
-                  </div>
-                  <div *ngIf="fieldErrors['plafond']" class="invalid-feedback d-block">
-                    {{ fieldErrors['plafond'] }}
-                  </div>
-                  <small class="text-muted">Laissez vide pour aucun plafond</small>
-                </div>
-
+<!-- Plafond de remboursement - VERSION CORRIGÉE -->
+<div class="col-md-6">
+  <label class="form-label fw-semibold">
+    Plafond de remboursement
+  </label>
+  <div class="input-group">
+    <span class="input-group-text">{{ currentCurrency?.symbol || 'TND' }}</span>
+    
+    <!-- ✅ AJOUTER step dynamique -->
+    <input type="number"
+           class="form-control"
+           [class.is-invalid]="fieldErrors['plafond']"
+           [(ngModel)]="displayPlafond"
+           (ngModelChange)="onPlafondChange()"
+           name="displayPlafond"
+           [step]="currentCurrency?.code === 'TND' ? '0.001' : '0.01'"
+           [min]="0"
+           placeholder="0.00">
+  </div>
+  
+  <!-- ✅ Afficher la valeur stockée en TND pour référence -->
+  <div *ngIf="currentCurrency?.code !== 'TND' && formData.plafond !== undefined && formData.plafond !== null" 
+       class="mt-1 small text-muted">
+    <i class="feather icon-info me-1"></i>
+    Stocké en TND: {{ formData.plafond | number:'1.2-2' }} TND
+  </div>
+  
+  <div *ngIf="fieldErrors['plafond']" class="invalid-feedback d-block">
+    {{ fieldErrors['plafond'] }}
+  </div>
+  <small class="text-muted">Laissez vide pour aucun plafond</small>
+</div>
                 <!-- Description -->
                 <div class="col-12">
                   <label class="form-label fw-semibold">Description</label>

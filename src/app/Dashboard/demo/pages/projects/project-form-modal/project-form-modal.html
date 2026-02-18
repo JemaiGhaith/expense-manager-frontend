@@ -119,73 +119,85 @@
           </div>
 
           <!-- Budget et Dates -->
-          <div class="card border-0 bg-light mb-4">
-            <div class="card-body">
-              <h6 class="fw-semibold mb-3">
-                <i class="feather icon-dollar-sign me-2" style="color: #de511a;"></i>
-                Budget et période
-              </h6>
-              
-              <div class="row g-3">
-                <!-- Budget -->
-                <div class="col-md-4">
-                  <label class="form-label fw-semibold">
-                    Budget alloué
-                  </label>
-                  <div class="input-group">
-                    <span class="input-group-text">TND</span>
-                    <input type="number" 
-                           class="form-control" 
-                           [class.is-invalid]="hasError('budget')"
-                           formControlName="budget"
-                           step="0.01" 
-                           min="0"
-                           placeholder="0.00">
-                  </div>
-                  <div *ngIf="hasError('budget')" class="invalid-feedback d-block">
-                    {{ getErrorMessage('budget') }}
-                  </div>
-                  <small class="text-muted">Laissez vide pour aucun budget défini</small>
-                </div>
-                
-                <!-- Date début -->
-                <div class="col-md-4">
-                  <label class="form-label fw-semibold">
-                    Date de début
-                  </label>
-                  <input type="date" 
-                         class="form-control"
-                         [class.is-invalid]="hasError('startDate')"
-                         formControlName="startDate">
-                  <div *ngIf="hasError('startDate')" class="invalid-feedback">
-                    {{ getErrorMessage('startDate') }}
-                  </div>
-                </div>
-                
-                <!-- Date fin -->
-                <div class="col-md-4">
-                  <label class="form-label fw-semibold">
-                    Date de fin prévisionnelle
-                  </label>
-                  <input type="date" 
-                         class="form-control"
-                         [class.is-invalid]="hasError('endDate')"
-                         formControlName="endDate">
-                  <div *ngIf="hasError('endDate')" class="invalid-feedback">
-                    {{ getErrorMessage('endDate') }}
-                  </div>
-                </div>
-                
-                <!-- Message d'erreur des dates -->
-                <div *ngIf="hasDateRangeError()" class="col-12">
-                  <div class="alert alert-warning py-2 mb-0">
-                    <i class="feather icon-alert-circle me-1"></i>
-                    {{ getDateRangeErrorMessage() }}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <!-- Budget et Dates -->
+<div class="card border-0 bg-light mb-4">
+  <div class="card-body">
+    <h6 class="fw-semibold mb-3">
+      <i class="feather icon-dollar-sign me-2" style="color: #de511a;"></i>
+      Budget et période
+    </h6>
+    
+    <div class="row g-3">
+      <!-- Budget AVEC DEVISE -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">
+          Budget alloué
+        </label>
+        <div class="input-group">
+          <span class="input-group-text">{{ currentCurrency?.symbol || 'TND' }}</span>
+          <input type="number" 
+                 class="form-control" 
+                 [class.is-invalid]="hasError('budget')"
+                 [(ngModel)]="displayBudget"
+                 (ngModelChange)="onBudgetChange()"
+                 name="displayBudget"
+                 [step]="currentCurrency?.code === 'TND' ? '0.001' : '0.01'"
+                 min="0"
+                 placeholder="0.00"
+                 [ngModelOptions]="{standalone: true}">
+        </div>
+        
+        <!-- ✅ Afficher l'équivalent en TND -->
+        <div *ngIf="currentCurrency?.code !== 'TND' && projectForm.get('budget')?.value" 
+             class="mt-1 small text-muted">
+          <i class="feather icon-info me-1"></i>
+          Stocké en TND: {{ projectForm.get('budget')?.value | number:'1.2-2' }} TND
+        </div>
+        
+        <div *ngIf="hasError('budget')" class="invalid-feedback d-block">
+          {{ getErrorMessage('budget') }}
+        </div>
+        <small class="text-muted">Laissez vide pour aucun budget défini</small>
+      </div>
+      
+      <!-- Date début -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">
+          Date de début
+        </label>
+        <input type="date" 
+               class="form-control"
+               [class.is-invalid]="hasError('startDate')"
+               formControlName="startDate">
+        <div *ngIf="hasError('startDate')" class="invalid-feedback">
+          {{ getErrorMessage('startDate') }}
+        </div>
+      </div>
+      
+      <!-- Date fin -->
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">
+          Date de fin prévisionnelle
+        </label>
+        <input type="date" 
+               class="form-control"
+               [class.is-invalid]="hasError('endDate')"
+               formControlName="endDate">
+        <div *ngIf="hasError('endDate')" class="invalid-feedback">
+          {{ getErrorMessage('endDate') }}
+        </div>
+      </div>
+      
+      <!-- Message d'erreur des dates -->
+      <div *ngIf="hasDateRangeError()" class="col-12">
+        <div class="alert alert-warning py-2 mb-0">
+          <i class="feather icon-alert-circle me-1"></i>
+          {{ getDateRangeErrorMessage() }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
           <!-- Boutons d'action -->
           <div class="d-flex justify-content-end gap-2">

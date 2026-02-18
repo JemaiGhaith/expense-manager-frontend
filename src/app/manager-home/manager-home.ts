@@ -1,10 +1,10 @@
-import { Component, inject, OnInit, output, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, output, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model'; // ⚠️ Enlever Category d'ici !
+import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
 import { CardComponent } from '../Dashboard/theme/shared/components/card/card.component';
@@ -22,8 +22,10 @@ import { BaseChartDirective } from 'ng2-charts';
 // Import du composant de détails
 import { DetailsPopup } from '../details-popup/details-popup';
 
-// ✅ IMPORTER CategoryService
+// ✅ IMPORTER CategoryService, CurrencyService et CurrencyConvertPipe
 import { CategoryService, Category } from '../../services/category.service';
+import { CurrencyService, Currency } from '../../services/currency.service';
+import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 
 // Enregistrer tous les composants de Chart.js
 Chart.register(...registerables);
@@ -43,7 +45,8 @@ Chart.register(...registerables);
     NavLeftComponent,
     NavRightComponent,
     BaseChartDirective,
-    DetailsPopup
+    DetailsPopup,
+    CurrencyConvertPipe
   ],
   templateUrl: './manager-home.html',
   styleUrl: './manager-home.scss',
@@ -51,16 +54,22 @@ Chart.register(...registerables);
 export class ManagerHome implements OnInit {
 
   private authService = inject(AuthService);
-  private categoryService = inject(CategoryService); // ✅ AJOUTÉ
+  private cdr = inject(ChangeDetectorRef);
+  private categoryService = inject(CategoryService);
+  private currencyService = inject(CurrencyService);
 
   expenseNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
   
-  // ✅ Utiliser Category DU SERVICE (avec fields)
+  // ✅ Catégories avec fields
   categories: Category[] = [];
   expenseLines: ExpenseLine[] = [];
   projects: any[] = [];
   users: Record<string, string> = {};
+
+  // ✅ Propriétés pour les devises
+  currencies: Currency[] = [];
+  currentCurrency!: Currency;
 
   // ============ POPUP RELATED PROPERTIES ============
   showDetailsPopup = false;
@@ -96,15 +105,16 @@ export class ManagerHome implements OnInit {
   // ============ PROPRIÉTÉS POUR LES CHARTS ============
   @ViewChild(BaseChartDirective) chart: BaseChartDirective | undefined;
   
-  // Données pour le graphique par catégorie de dépense
+  // Données pour le graphique par catégorie de dépense - AVEC convertedAmount
   expenseCategoryData: { [key: string]: { 
     name: string; 
     count: number; 
     totalAmount: number;
     average: number;
+    convertedAmount: number; // ✅ AJOUTÉ
   } } = {};
   
-  // Configuration du Pie Chart pour les catégories de dépenses
+  // Configuration du Pie Chart
   public pieChartOptions: ChartConfiguration['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -151,7 +161,7 @@ export class ManagerHome implements OnInit {
   };
   public pieChartType: ChartType = 'pie';
 
-  // Configuration du Bar Chart pour les montants par catégorie
+  // Configuration du Bar Chart
   public barChartOptions: ChartConfiguration['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -160,7 +170,8 @@ export class ManagerHome implements OnInit {
       tooltip: {
         callbacks: {
           label: (context: any) => {
-            return `Montant: ${context.raw.toLocaleString('fr-FR', { style: 'currency', currency: 'TND' })}`;
+            const value = context.raw || 0;
+            return `Montant: ${this.formatAmount(value)}`;
           }
         }
       }
@@ -169,9 +180,7 @@ export class ManagerHome implements OnInit {
       y: {
         beginAtZero: true,
         ticks: {
-          callback: (value: any) => {
-            return value.toLocaleString('fr-FR') + ' TND';
-          }
+          callback: (value: any) => this.formatAmount(value, false)
         }
       }
     }
@@ -182,7 +191,7 @@ export class ManagerHome implements OnInit {
     labels: [],
     datasets: [{
       data: [],
-      label: 'Montant total (TND)',
+      label: 'Montant total',
       backgroundColor: 'rgba(222, 81, 26, 0.7)',
       borderColor: 'rgba(222, 81, 26, 1)',
       borderWidth: 1,
@@ -216,7 +225,19 @@ export class ManagerHome implements OnInit {
             const value = context.raw || 0;
             const total = context.dataset.data?.reduce((a: number, b: number) => a + b, 0) || 0;
             const percentage = Math.round((value / total) * 100);
-            return `${label}: ${value} notes (${percentage}%)`;
+            
+            let status: ExpenseStatus;
+            if (label === 'En attente') status = ExpenseStatus.EN_ATTENTE;
+            else if (label === 'Validées') status = ExpenseStatus.VALIDEE;
+            else if (label === 'Refusées') status = ExpenseStatus.REFUSEE;
+            else if (label === 'Remboursées') status = ExpenseStatus.REMBOURSEE;
+            else return `${label}: ${value} notes (${percentage}%)`;
+            
+            const amount = this.getConvertedTotalAmountByStatus(status);
+            return [
+              `${label}: ${value} notes (${percentage}%)`,
+              `Montant: ${this.formatAmount(amount)}`
+            ];
           }
         }
       }
@@ -229,10 +250,10 @@ export class ManagerHome implements OnInit {
     datasets: [{
       data: [0, 0, 0, 0],
       backgroundColor: [
-        'rgba(255, 193, 7, 0.8)',   // En attente
-        'rgba(25, 135, 84, 0.8)',   // Validées
-        'rgba(220, 53, 69, 0.8)',   // Refusées
-        'rgba(13, 202, 240, 0.8)'   // Remboursées
+        'rgba(255, 193, 7, 0.8)',
+        'rgba(25, 135, 84, 0.8)',
+        'rgba(220, 53, 69, 0.8)',
+        'rgba(13, 202, 240, 0.8)'
       ],
       hoverBackgroundColor: [
         'rgb(255, 193, 7)',
@@ -246,23 +267,88 @@ export class ManagerHome implements OnInit {
     }]
   };
   public doughnutChartType: ChartType = 'doughnut';
-  // ============ FIN DES PROPRIÉTÉS ============
+
+  // ============ MÉTHODES DE DEVISE ============
+
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+      
+      // Recalculer les montants convertis pour chaque catégorie
+      if (this.expenseCategoryData && Object.keys(this.expenseCategoryData).length > 0) {
+        Object.keys(this.expenseCategoryData).forEach(key => {
+          const data = this.expenseCategoryData[key];
+          data.convertedAmount = this.getConvertedAmount(data.totalAmount);
+        });
+      }
+      
+      this.updateCharts();
+      this.cdr.detectChanges();
+    });
+    
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.saveUserPreference(employeeId, currencyCode);
+    }
+  }
+
+  getConvertedAmount(amount: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+      return amount;
+    }
+    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+  }
+
+  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+    if (amount === null || amount === undefined) {
+      amount = 0;
+    }
+    
+    if (showSymbol) {
+      return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
+    }
+    
+    return new Intl.NumberFormat(this.currentCurrency.locale, {
+      minimumFractionDigits: this.currentCurrency.decimalPlaces,
+      maximumFractionDigits: this.currentCurrency.decimalPlaces
+    }).format(amount);
+  }
+
+  getConvertedTotalAmount(notes: ExpenseNote[]): number {
+    const totalInTND = this.getTotalAmount(notes);
+    return this.getConvertedAmount(totalInTND);
+  }
+
+  getConvertedTotalAmountByStatus(status: ExpenseStatus): number {
+    const amountInTND = this.getTotalAmountByStatus(status);
+    return this.getConvertedAmount(amountInTND);
+  }
+
+  // ============ LIFECYCLE ============
 
   ngOnInit(): void {
+    this.initializeCurrency();
     this.loadAllData();
   }
 
-  // ✅ NOUVELLE VERSION - Utilise CategoryService (comme AddNote)
+  // ============ CHARGEMENT DES DONNÉES ============
+
   loadAllData(): void {
     this.loading = true;
     
-    // 1. Charger les catégories avec CategoryService
     this.categoryService.getActiveCategoriesForEmployees().pipe(
       switchMap(categories => {
         this.categories = categories;
         console.log('✅ ManagerHome - Catégories chargées:', this.categories.length);
-        
-        // 2. Charger les projets
         return this.expenseService.getProjects().pipe(
           catchError(err => {
             console.error('Failed to fetch projects:', err);
@@ -273,14 +359,11 @@ export class ManagerHome implements OnInit {
       switchMap(projects => {
         this.projects = projects;
         console.log('Projects loaded:', projects);
-        
-        // 3. Charger toutes les notes de frais
         return this.expenseService.getAllExpenseNotes();
       }),
       switchMap(notes => {
         console.log('Expense notes fetched:', notes);
 
-        // Pour chaque note, charger l'utilisateur et les lignes de dépense
         const noteObservables = notes.map(note =>
           forkJoin({
             user: this.userService.getUserById(note.employeeId).pipe(
@@ -310,8 +393,6 @@ export class ManagerHome implements OnInit {
     ).subscribe({
       next: (updatedNotes) => {
         this.expenseNotes = updatedNotes;
-        
-        // Récupérer toutes les lignes de dépense
         this.expenseLines = this.expenseNotes.flatMap(note => 
           (note as any).expenseLines || []
         );
@@ -334,13 +415,11 @@ export class ManagerHome implements OnInit {
     });
   }
 
-  // ✅ Fallback si la nouvelle méthode échoue
   private loadAllDataFallback(): void {
     console.log('⚠️ ManagerHome - Utilisation du fallback...');
     
     this.expenseService.getCategories().pipe(
       switchMap(categories => {
-        // Convertir les anciennes catégories vers le nouveau format
         this.categories = categories.map(c => ({
           ...c,
           active: true,
@@ -389,7 +468,8 @@ export class ManagerHome implements OnInit {
     });
   }
 
-  // ============ ANALYSE DES DÉPENSES PAR CATÉGORIE ============
+  // ============ ANALYSE DES DÉPENSES - AVEC convertedAmount ============
+
   analyzeExpensesByCategory(): void {
     this.expenseCategoryData = {};
     
@@ -399,7 +479,8 @@ export class ManagerHome implements OnInit {
           name: category.name,
           count: 0,
           totalAmount: 0,
-          average: 0
+          average: 0,
+          convertedAmount: 0
         };
       }
     });
@@ -408,7 +489,8 @@ export class ManagerHome implements OnInit {
       name: 'Non catégorisé',
       count: 0,
       totalAmount: 0,
-      average: 0
+      average: 0,
+      convertedAmount: 0
     };
     
     this.expenseLines.forEach(line => {
@@ -420,7 +502,8 @@ export class ManagerHome implements OnInit {
           name: categoryName,
           count: 0,
           totalAmount: 0,
-          average: 0
+          average: 0,
+          convertedAmount: 0
         };
       }
       
@@ -431,6 +514,7 @@ export class ManagerHome implements OnInit {
     Object.keys(this.expenseCategoryData).forEach(key => {
       const data = this.expenseCategoryData[key];
       data.average = data.count > 0 ? data.totalAmount / data.count : 0;
+      data.convertedAmount = this.getConvertedAmount(data.totalAmount);
     });
     
     Object.keys(this.expenseCategoryData).forEach(key => {
@@ -443,6 +527,7 @@ export class ManagerHome implements OnInit {
   }
 
   // ============ MÉTHODES POUR LES GRAPHIQUES ============
+
   getCategoryName(categoryId?: number): string {
     if (!categoryId) return 'Non catégorisé';
     const category = this.categories.find(c => c.id === categoryId);
@@ -450,6 +535,12 @@ export class ManagerHome implements OnInit {
   }
 
   updateCharts(): void {
+    this.updatePieChart();
+    this.updateBarChart();
+    this.updateStatusChart();
+  }
+
+  updatePieChart(): void {
     const categoryArray = Object.keys(this.expenseCategoryData)
       .map(key => ({
         id: key,
@@ -457,19 +548,55 @@ export class ManagerHome implements OnInit {
       }))
       .sort((a, b) => b.totalAmount - a.totalAmount);
 
-    this.pieChartLabels = categoryArray.map(cat => cat.name);
-    this.pieChartData.labels = categoryArray.map(cat => cat.name);
-    this.pieChartData.datasets[0].data = categoryArray.map(cat => cat.count);
+    this.pieChartLabels = [...categoryArray.map(cat => cat.name)];
+    this.pieChartData.labels = [...categoryArray.map(cat => cat.name)];
+    this.pieChartData.datasets[0].data = [...categoryArray.map(cat => cat.count)];
+  }
 
-    this.barChartLabels = categoryArray.map(cat => cat.name);
-    this.barChartData.labels = categoryArray.map(cat => cat.name);
-    this.barChartData.datasets[0].data = categoryArray.map(cat => cat.totalAmount);
+  updateBarChart(): void {
+    const categoryArray = Object.keys(this.expenseCategoryData)
+      .map(key => ({
+        id: key,
+        ...this.expenseCategoryData[key]
+      }))
+      .sort((a, b) => b.totalAmount - a.totalAmount);
+
+    this.barChartLabels = [...categoryArray.map(cat => cat.name)];
+    this.barChartData.labels = [...categoryArray.map(cat => cat.name)];
+    
+    // ✅ Utiliser les montants convertis
+    const convertedData = categoryArray.map(cat => cat.convertedAmount);
+    this.barChartData.datasets[0].data = [...convertedData];
+    this.barChartData.datasets[0].label = `Montant total (${this.currentCurrency?.symbol || 'TND'})`;
+
+    // ✅ Recréer les options pour forcer la mise à jour de l'axe Y
+    this.barChartOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (context: any) => {
+              const value = context.raw || 0;
+              return `Montant: ${this.formatAmount(value)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: any) => this.formatAmount(value, false)
+          }
+        }
+      }
+    };
 
     if (this.chart) {
       this.chart.update();
     }
-
-    this.updateStatusChart();
   }
 
   updateStatusChart(): void {
@@ -485,12 +612,51 @@ export class ManagerHome implements OnInit {
       reimbursedCount
     ];
     
+    // Mettre à jour les options du doughnut chart pour les tooltips
+    this.doughnutChartOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: {
+            font: { size: 11 },
+            padding: 15
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: (context: any) => {
+              const label = context.label || '';
+              const value = context.raw || 0;
+              const total = context.dataset.data?.reduce((a: number, b: number) => a + b, 0) || 0;
+              const percentage = Math.round((value / total) * 100);
+              
+              let status: ExpenseStatus;
+              if (label === 'En attente') status = ExpenseStatus.EN_ATTENTE;
+              else if (label === 'Validées') status = ExpenseStatus.VALIDEE;
+              else if (label === 'Refusées') status = ExpenseStatus.REFUSEE;
+              else if (label === 'Remboursées') status = ExpenseStatus.REMBOURSEE;
+              else return `${label}: ${value} notes (${percentage}%)`;
+              
+              const amount = this.getConvertedTotalAmountByStatus(status);
+              return [
+                `${label}: ${value} notes (${percentage}%)`,
+                `Montant: ${this.formatAmount(amount)}`
+              ];
+            }
+          }
+        }
+      }
+    };
+    
     if (this.chart) {
       this.chart.update();
     }
   }
 
-  // ============ POPUP AND NOTE MANAGEMENT METHODS ============
+  // ============ POPUP AND NOTE MANAGEMENT ============
+
   selectNote(note: ExpenseNote): void {
     this.selectedNote = note;
     this.showDetailsPopup = true;
@@ -573,6 +739,7 @@ export class ManagerHome implements OnInit {
   }
 
   // ============ MÉTHODES UTILITAIRES ============
+
   getStatusStats(): { 
     pending: number, 
     validated: number, 
@@ -625,7 +792,6 @@ export class ManagerHome implements OnInit {
     }
   }
 
-  // ✅ CORRIGÉ - Accepte undefined
   getStatusText(status?: ExpenseStatus): string {
     if (!status) return 'Inconnu';
     
@@ -638,7 +804,6 @@ export class ManagerHome implements OnInit {
     }
   }
 
-  // ✅ CORRIGÉ - Accepte undefined
   getStatusClass(status?: ExpenseStatus): string {
     if (!status) return 'badge bg-secondary';
     
@@ -652,6 +817,7 @@ export class ManagerHome implements OnInit {
   }
 
   // ============ MÉTHODES POUR LES CATÉGORIES ============
+
   getCategoryTotal(categoryId: string): number {
     return this.expenseCategoryData[categoryId]?.totalAmount || 0;
   }
@@ -692,19 +858,21 @@ export class ManagerHome implements OnInit {
     return total > 0 ? ((categoryTotal / total) * 100).toFixed(1) + '%' : '0%';
   }
 
-  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number}> {
+  getSortedCategories(): Array<{id: string, name: string, count: number, totalAmount: number, average: number, convertedAmount: number}> {
     return Object.keys(this.expenseCategoryData)
       .map(key => ({
         id: key,
         name: this.expenseCategoryData[key].name,
         count: this.expenseCategoryData[key].count,
         totalAmount: this.expenseCategoryData[key].totalAmount,
-        average: this.expenseCategoryData[key].average
+        average: this.expenseCategoryData[key].average,
+        convertedAmount: this.expenseCategoryData[key].convertedAmount
       }))
       .sort((a, b) => b.totalAmount - a.totalAmount);
   }
 
   // ============ MÉTHODES POUR LES NOTES ============
+
   getPendingCount(notes: ExpenseNote[]): number {
     return notes.filter(note => note.status === ExpenseStatus.EN_ATTENTE).length;
   }
@@ -751,11 +919,7 @@ export class ManagerHome implements OnInit {
   }
 
   // ============ GESTION DES FICHIERS ============
-   // ============ GESTION DES FICHIERS - VERSION FINALE AVEC SERVICE ============
 
-  /**
-   * Prévisualisation unifiée - Délègue tout au service
-   */
   async previewFile(filename: string): Promise<void> {
     if (!filename) {
       this.showError('Aucun fichier disponible');
@@ -772,11 +936,9 @@ export class ManagerHome implements OnInit {
 
     try {
       if (this.expenseService.isPreviewable(filename)) {
-        // ✅ PDF/Images -> Utilise openFile() du service avec fetch + token
         await this.expenseService.openFile(employeeId, filename);
         console.log('📂 Fichier ouvert avec succès');
       } else {
-        // ✅ Autres fichiers -> Téléchargement via downloadFile()
         this.downloadJustificatif(filename);
       }
     } catch (error) {
@@ -787,9 +949,6 @@ export class ManagerHome implements OnInit {
     }
   }
 
-  /**
-   * Téléchargement - Utilise downloadFile() du service
-   */
   downloadJustificatif(filename: string): void {
     if (!filename || !this.selectedNote) {
       this.showError('Aucun fichier disponible');
@@ -804,15 +963,11 @@ export class ManagerHome implements OnInit {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        
-        // ✅ Utilise getFileName() du service
         a.download = this.expenseService.getFileName(filename);
-        
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-        
         this.downloadingFile = null;
         this.showSuccess(`Fichier ${filename} téléchargé`);
       },
@@ -848,6 +1003,7 @@ export class ManagerHome implements OnInit {
   }
 
   // ============ UTILITAIRES UI ============
+
   private showSuccess(message: string): void {
     alert(`✅ ${message}`);
   }

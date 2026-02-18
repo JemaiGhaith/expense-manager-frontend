@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CategoryService, Category, CategoryField, CategoryRequest, ColumnInfo } from '../../../../../../services/category.service';
+import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 
 @Component({
   selector: 'app-category-form-popup',
@@ -17,6 +18,10 @@ export class CategoryFormPopupComponent implements OnInit {
   
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<Category>();
+  // ✅ AJOUTER LES PROPRIÉTÉS DE DEVISE
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+  displayPlafond: number | null = null;
 
   // Données du formulaire
   formData: CategoryRequest = {
@@ -60,13 +65,68 @@ export class CategoryFormPopupComponent implements OnInit {
   error = '';
   fieldErrors: { [key: string]: string } = {};
 
-  constructor(public categoryService: CategoryService) {}
+  constructor(public categoryService: CategoryService,private currencyService: CurrencyService
+) {}
 
   ngOnInit(): void {
+    this.initializeCurrency(); // AJOUTER
     this.initializeForm();
     this.loadAvailableColumnsWithType();
   }
+ // ✅ AJOUTER LES MÉTHODES DE DEVISE
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+    });
+    
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
 
+changeCurrency(currencyCode: string): void {
+  this.currencyService.setCurrentCurrency(currencyCode);
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    this.currencyService.saveUserPreference(employeeId, currencyCode);
+  }
+  
+  // ✅ Mettre à jour l'affichage quand la devise change
+  this.updateDisplayPlafond();
+  
+  // ✅ Forcer la détection de changement
+  setTimeout(() => {
+    if (this.displayPlafond !== null && this.displayPlafond !== undefined) {
+      const factor = Math.pow(10, this.currentCurrency?.decimalPlaces || 2);
+      this.displayPlafond = Math.round(this.displayPlafond * factor) / factor;
+    }
+  });
+}
+
+  getConvertedAmount(amount: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+      return amount;
+    }
+    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+  }
+
+  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+    if (amount === null || amount === undefined) {
+      amount = 0;
+    }
+    
+    if (showSymbol) {
+      const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
+      return this.currencyService.formatAmount(amount, currency, 'TND');
+    }
+    
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(amount);
+  }
   // ✅ Charger les colonnes existantes AVEC LEUR TYPE
   loadAvailableColumnsWithType(): void {
     this.loading = true;
@@ -341,29 +401,77 @@ export class CategoryFormPopupComponent implements OnInit {
   }
 
   initializeForm(): void {
-    if (this.editMode && this.category) {
-      this.formData = {
-        name: this.category.name,
-        plafond: this.category.plafond,
-        description: this.category.description || '',
-        active: this.category.active,
-        fields: this.category.fields ? [...this.category.fields] : []
-      };
-      this.fields = this.category.fields ? [...this.category.fields] : [];
-      
-      // ✅ Marquer les champs existants APRÈS chargement des colonnes
-      setTimeout(() => {
-        this.fields.forEach(field => {
-          if (this.availableColumns.some(c => c.columnName === field.fieldName)) {
-            field.isExisting = true;
-          }
-        });
+  if (this.editMode && this.category) {
+    this.formData = {
+      name: this.category.name,
+      plafond: this.category.plafond, // ✅ Garde la valeur en TND
+      description: this.category.description || '',
+      active: this.category.active,
+      fields: this.category.fields ? [...this.category.fields] : []
+    };
+    this.fields = this.category.fields ? [...this.category.fields] : [];
+    
+    // ✅ Initialiser l'affichage avec la valeur convertie
+    this.updateDisplayPlafond();
+    
+    // Marquer les champs existants APRÈS chargement des colonnes
+    setTimeout(() => {
+      this.fields.forEach(field => {
+        if (this.availableColumns.some(c => c.columnName === field.fieldName)) {
+          field.isExisting = true;
+        }
       });
-    } else {
-      this.formData = this.categoryService.createEmptyCategory();
-      this.fields = [];
-    }
+    });
+  } else {
+    this.formData = this.categoryService.createEmptyCategory();
+    this.fields = [];
+    this.displayPlafond = null; // ✅ Initialiser à null
   }
+}
+
+// ✅ AJOUTER CETTE MÉTHODE
+// ✅ MODIFIER CETTE MÉTHODE POUR ARRONDIR
+updateDisplayPlafond(): void {
+  if (this.formData.plafond !== undefined && this.formData.plafond !== null) {
+    // Convertir et ARRONDIR selon les décimales de la devise
+    const converted = this.getConvertedAmount(this.formData.plafond);
+    if (this.currentCurrency) {
+      const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+      this.displayPlafond = Math.round(converted * factor) / factor;
+    } else {
+      this.displayPlafond = converted;
+    }
+  } else {
+    this.displayPlafond = null;
+  }
+}
+// ✅ AJOUTER CETTE MÉTHODE
+// ✅ MODIFIER CETTE MÉTHODE
+onPlafondChange(): void {
+  if (this.displayPlafond !== null && this.displayPlafond !== undefined) {
+    // ARRONDIR d'abord la valeur affichée
+    let roundedDisplay = this.displayPlafond;
+    if (this.currentCurrency) {
+      const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+      roundedDisplay = Math.round(this.displayPlafond * factor) / factor;
+      // Mettre à jour l'affichage avec la valeur arrondie
+      this.displayPlafond = roundedDisplay;
+    }
+    
+    // Convertir de la devise d'affichage vers TND pour le stockage
+    if (this.currentCurrency && this.currentCurrency.code !== 'TND') {
+      this.formData.plafond = this.currencyService.convertAmount(
+        roundedDisplay, 
+        this.currentCurrency.code, 
+        'TND'
+      );
+    } else {
+      this.formData.plafond = roundedDisplay;
+    }
+  } else {
+    this.formData.plafond = undefined;
+  }
+}
 
   // ====================
   // GESTION DES CHAMPS
@@ -430,33 +538,33 @@ export class CategoryFormPopupComponent implements OnInit {
   // ====================
   
   validateForm(): boolean {
-    this.fieldErrors = {};
-    
-    if (!this.formData.name || this.formData.name.trim() === '') {
-      this.fieldErrors['name'] = 'Le nom de la catégorie est requis';
-      return false;
-    }
-    
-    if (this.formData.plafond && this.formData.plafond < 0) {
-      this.fieldErrors['plafond'] = 'Le plafond ne peut pas être négatif';
-      return false;
-    }
-    
-    for (let i = 0; i < this.fields.length; i++) {
-      const field = this.fields[i];
-      if (!field.fieldName || field.fieldName.trim() === '') {
-        this.fieldErrors[`field_${i}_name`] = 'Le nom du champ est requis';
-        return false;
-      }
-      if (field.fieldType === 'SELECT' && !field.fieldOptions) {
-        this.fieldErrors[`field_${i}_options`] = 'Les options sont requises pour un champ SELECT';
-        return false;
-      }
-    }
-    
-    return true;
+  this.fieldErrors = {};
+  
+  if (!this.formData.name || this.formData.name.trim() === '') {
+    this.fieldErrors['name'] = 'Le nom de la catégorie est requis';
+    return false;
   }
-
+  
+  // ✅ Utiliser formData.plafond pour la validation
+  if (this.formData.plafond !== undefined && this.formData.plafond !== null && this.formData.plafond < 0) {
+    this.fieldErrors['plafond'] = 'Le plafond ne peut pas être négatif';
+    return false;
+  }
+  
+  for (let i = 0; i < this.fields.length; i++) {
+    const field = this.fields[i];
+    if (!field.fieldName || field.fieldName.trim() === '') {
+      this.fieldErrors[`field_${i}_name`] = 'Le nom du champ est requis';
+      return false;
+    }
+    if (field.fieldType === 'SELECT' && !field.fieldOptions) {
+      this.fieldErrors[`field_${i}_options`] = 'Les options sont requises pour un champ SELECT';
+      return false;
+    }
+  }
+  
+  return true;
+}
   onSubmit(): void {
     if (!this.validateForm()) {
       return;
