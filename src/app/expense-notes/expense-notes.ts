@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, HostListener, inject, OnInit } from '@angular/core';
 import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
@@ -13,12 +13,15 @@ import { NavLeftComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-le
 import { NavRightComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-right/nav-right.component';
 import { SharedModule } from '../Dashboard/theme/shared/shared.module';
 import { UiStateService } from '../../services/ui-state.service';
-import { ExpenseLine, Project } from '../add-note/add-note';
-import { UserApiService } from '../../services/user-api.service';
+import { UserApiService, UserDto } from '../../services/user-api.service';
 import { DetailsPopup } from '../details-popup/details-popup';
 import { CategoryService } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { DepartmentAdminService } from '../../services/department-admin.service';
+import { ProjectAdminService } from '../../services/project-admin.service';
+import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../model/project.model';
+import { DepartmentResponse } from '../model/department.model';
 
 @Component({
   selector: 'app-expense-notes',
@@ -35,7 +38,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
     NavLeftComponent,
     NavRightComponent,
     DetailsPopup,
-    CurrencyConvertPipe
+    CurrencyConvertPipe,
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
@@ -47,16 +50,26 @@ export class ExpenseNotes implements OnInit {
   public ui = inject(UiStateService);
   public categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
+  private departmentService = inject(DepartmentAdminService);
+  private projectService = inject(ProjectAdminService);
   
   expenseNotes: ExpenseNote[] = [];
   allNotes: ExpenseNote[] = [];
   filteredNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
   categories: Category[] = [];
-  projects: Project[] = [];
+  projects: ProjectResponse[] = [];
   users: Record<string, string> = {};
+  departments: DepartmentResponse[] = [];
+  
+  // Cache pour les départements (ID -> Nom)
+  private departmentNameCache: Map<number, string> = new Map();
+  private departmentLoadingMap: Map<number, boolean> = new Map();
+  
+  // Données utilisateur pour le popup
+  userDetails: Record<string, UserDto> = {};
 
-  // ✅ Propriétés pour les devises - avec valeur par défaut
+  // ✅ Propriétés pour les devises
   currencies: Currency[] = [];
   currentCurrency: Currency = this.currencyService?.getCurrencies()?.find(c => c.code === 'TND') || {
     code: 'TND',
@@ -92,6 +105,26 @@ export class ExpenseNotes implements OnInit {
   // Details popup control
   showDetailsPopup = false;
   
+  // User details popup
+  showUserDetailsPopup = false;
+  selectedUser: UserDto | null = null;
+  loadingUserDetails = false;
+  
+  // Project details popup
+  showProjectDetailsPopup = false;
+  selectedProject: ProjectResponse | null = null;
+  
+  // Department details popup - AJOUTÉ
+  showDepartmentDetailsPopup = false;
+  selectedDepartment: DepartmentResponse | null = null;
+  loadingDepartmentDetails = false;
+  
+  // Propriété pour le template
+  isCurrentUserManager: boolean = true;
+  
+  // Constantes
+  projectStatusLabels = ProjectStatusLabels;
+  
   constructor(
     private keycloak: KeycloakService,
     private userService: UserApiService,
@@ -100,23 +133,404 @@ export class ExpenseNotes implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.initializeUserData();
     await this.loadCategories();
+    await this.loadDepartments();
     await this.loadProjects();
     this.loadNotes();
   }
 
-  // ✅ Initialiser les données utilisateur et devise
-  private async initializeUserData(): Promise<void> {
-    const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.initializeCurrency();
+  // ==================== MÉTHODES POUR LES DÉPARTEMENTS ====================
+
+  /**
+   * Charge tous les départements et initialise le cache
+   */
+  private async loadDepartments(): Promise<void> {
+    try {
+      this.departments = await this.departmentService.getAllDepartments().toPromise() || [];
+      
+      // Initialiser le cache des noms de départements
+      this.departments.forEach(dept => {
+        this.departmentNameCache.set(dept.id, dept.name);
+      });
+      
+      console.log('✅ Départements chargés:', this.departments.length);
+    } catch (error) {
+      console.error('❌ Erreur chargement départements:', error);
+      this.departments = [];
     }
   }
 
-  // ✅ MÉTHODES DE DEVISE
+  /**
+   * Obtient le nom du département à partir de son ID
+   */
+  getDepartmentName(departmentId: number | string | null | undefined): string {
+    if (!departmentId && departmentId !== 0) {
+      return 'Non assigné';
+    }
+
+    const id = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+
+    if (this.departmentNameCache.has(id)) {
+      return this.departmentNameCache.get(id)!;
+    }
+
+    const department = this.departments.find(d => d.id === id);
+    if (department) {
+      this.departmentNameCache.set(id, department.name);
+      return department.name;
+    }
+
+    if (!this.departmentLoadingMap.get(id)) {
+      this.loadDepartmentById(id);
+    }
+
+    return `Département #${id}`;
+  }
+
+  /**
+   * Charge un département spécifique depuis l'API
+   */
+  private loadDepartmentById(id: number): void {
+    if (this.departmentLoadingMap.get(id)) {
+      return;
+    }
+
+    this.departmentLoadingMap.set(id, true);
+
+    this.departmentService.getDepartmentById(id).subscribe({
+      next: (department) => {
+        if (department) {
+          this.departmentNameCache.set(id, department.name);
+          
+          if (!this.departments.find(d => d.id === id)) {
+            this.departments.push(department);
+          }
+        } else {
+          this.departmentNameCache.set(id, `Département #${id}`);
+        }
+        this.departmentLoadingMap.set(id, false);
+      },
+      error: (err) => {
+        console.error(`❌ Erreur chargement département ${id}:`, err);
+        this.departmentNameCache.set(id, `Département #${id}`);
+        this.departmentLoadingMap.set(id, false);
+      }
+    });
+  }
+
+  /**
+   * Voir les détails d'un département - OUVRE LE POPUP
+   */
+  viewDepartmentDetails(departmentId: number | undefined): void {
+    if (!departmentId) return;
+    
+    console.log('🔍 Voir détails du département:', departmentId);
+    
+    this.loadingDepartmentDetails = true;
+    
+    // Chercher d'abord dans la liste existante
+    const existingDept = this.departments.find(d => d.id === departmentId);
+    
+    if (existingDept) {
+      this.selectedDepartment = existingDept;
+      this.showDepartmentDetailsPopup = true;
+      this.loadingDepartmentDetails = false;
+      document.body.style.overflow = 'hidden';
+    } else {
+      // Charger depuis l'API si pas trouvé
+      this.departmentService.getDepartmentById(departmentId).subscribe({
+        next: (department) => {
+          this.selectedDepartment = department;
+          this.showDepartmentDetailsPopup = true;
+          this.loadingDepartmentDetails = false;
+          document.body.style.overflow = 'hidden';
+          
+          // Ajouter au cache
+          if (!this.departments.find(d => d.id === department.id)) {
+            this.departments.push(department);
+          }
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement détails département:', err);
+          this.loadingDepartmentDetails = false;
+        }
+      });
+    }
+  }
+
+  /**
+   * Ferme le popup des détails du département
+   */
+  closeDepartmentDetailsPopup(): void {
+    this.showDepartmentDetailsPopup = false;
+    this.selectedDepartment = null;
+    document.body.style.overflow = 'auto';
+  }
+
+  /**
+   * Formate une date pour l'affichage
+   */
+  formatDate(date: string | null | undefined): string {
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString('fr-TN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  /**
+   * Obtient la couleur d'un département
+   */
+  getDepartmentColor(departmentId: number | undefined): string {
+    if (!departmentId) return '#6c757d';
+    
+    const colors = [
+      '#4299e1', '#48bb78', '#ed8936', '#9f7aea', 
+      '#f56565', '#667eea', '#38b2ac', '#ed64a6'
+    ];
+    
+    return colors[departmentId % colors.length];
+  }
+
+  // ==================== MÉTHODES POUR LES PROJETS ====================
+
+  viewProjectDetails(projectId: number): void {
+    if (!projectId) return;
+    
+    const project = this.projects.find(p => p.id === projectId);
+    if (project) {
+      this.selectedProject = project;
+      this.showProjectDetailsPopup = true;
+      document.body.style.overflow = 'hidden';
+    } else {
+      this.loadProjectById(projectId);
+    }
+  }
+
+  private loadProjectById(projectId: number): void {
+    this.projectService.getProjectById(projectId).subscribe({
+      next: (project) => {
+        this.selectedProject = project;
+        this.showProjectDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projet:', err);
+      }
+    });
+  }
+
+  closeProjectDetailsPopup(): void {
+    this.showProjectDetailsPopup = false;
+    this.selectedProject = null;
+    document.body.style.overflow = 'auto';
+  }
+
+  getProjectStatusClass(status: ProjectStatus | null | undefined): string {
+    switch (status) {
+      case ProjectStatus.ACTIF:
+        return 'badge-project-active';
+      case ProjectStatus.INACTIF:
+        return 'badge-project-inactive';
+      case ProjectStatus.CLOTURE:
+        return 'badge-project-closed';
+      default:
+        return 'badge bg-secondary';
+    }
+  }
+
+  getProjectStatusIcon(status: ProjectStatus | null | undefined): string {
+    switch (status) {
+      case ProjectStatus.ACTIF:
+        return 'icon-play';
+      case ProjectStatus.INACTIF:
+        return 'icon-pause';
+      case ProjectStatus.CLOTURE:
+        return 'icon-check-circle';
+      default:
+        return 'icon-help-circle';
+    }
+  }
+
+  getProjectStatusLabel(status: ProjectStatus | null | undefined): string {
+    if (!status) return 'Inconnu';
+    return this.projectStatusLabels[status] || status;
+  }
+
+  getProjectStatusColor(status: ProjectStatus | null | undefined): string {
+    switch (status) {
+      case ProjectStatus.ACTIF:
+        return 'linear-gradient(135deg, #28a745 0%, #8bc34a 100%)';
+      case ProjectStatus.INACTIF:
+        return 'linear-gradient(135deg, #ffc107 0%, #ff9800 100%)';
+      case ProjectStatus.CLOTURE:
+        return 'linear-gradient(135deg, #6c757d 0%, #495057 100%)';
+      default:
+        return 'linear-gradient(135deg, #de511a 0%, #fcc58b 100%)';
+    }
+  }
+
+  // ==================== MÉTHODES POUR LES UTILISATEURS ====================
+
+  getProjectName(projectId: number): string {
+    const project = this.projects.find(p => p.id === projectId);
+    return project?.name || `Projet #${projectId}`;
+  }
+
+  getEmployeeName(id: string): void {
+    if (!id) return;
+    if (this.users[id]) return;
+
+    this.userService.getUserById(id).subscribe({
+      next: (user) => {
+        this.users[id] = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username || `#${id}`;
+        this.userDetails[id] = user;
+      },
+      error: (err) => {
+        console.error('Erreur fetching user:', err);
+        this.users[id] = `#${id}`;
+      }
+    });
+  }
+
+  getSelectedEmployeeName(): string {
+    if (!this.selectedNote?.employeeId) {
+      return 'Chargement…';
+    }
+    return this.users[this.selectedNote.employeeId] || 'Chargement…';
+  }
+
+  openUserDetailsPopup(employeeId: string): void {
+    if (!employeeId) return;
+    
+    this.loadingUserDetails = true;
+    
+    if (this.userDetails[employeeId]) {
+      this.selectedUser = this.userDetails[employeeId];
+      this.showUserDetailsPopup = true;
+      this.loadingUserDetails = false;
+      document.body.style.overflow = 'hidden';
+      return;
+    }
+    
+    this.userService.getUserById(employeeId).subscribe({
+      next: (user) => {
+        this.userDetails[employeeId] = user;
+        this.selectedUser = user;
+        this.showUserDetailsPopup = true;
+        this.loadingUserDetails = false;
+        document.body.style.overflow = 'hidden';
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement détails utilisateur:', err);
+        this.loadingUserDetails = false;
+        this.selectedUser = {
+          id: employeeId,
+          username: this.users[employeeId] || `Employé #${employeeId}`,
+          email: '',
+          enabled: true,
+          firstName: '',
+          lastName: '',
+          emailVerified: false,
+          roles: []
+        } as UserDto;
+        this.showUserDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      }
+    });
+  }
+
+  closeUserDetailsPopup(): void {
+    this.showUserDetailsPopup = false;
+    this.selectedUser = null;
+    document.body.style.overflow = 'auto';
+  }
+
+  getInitials(user: UserDto): string {
+    if (!user) return 'U';
+    
+    if (user.firstName && user.lastName) {
+      return (user.firstName[0] + user.lastName[0]).toUpperCase();
+    }
+    if (user.firstName) {
+      return user.firstName.substring(0, 2).toUpperCase();
+    }
+    if (user.username) {
+      return user.username.substring(0, 2).toUpperCase();
+    }
+    return 'U';
+  }
+
+  getUserColor(user: UserDto): string {
+    const colors = ['#de511a', '#2c3e50', '#27ae60', '#e67e22', '#3498db', '#9b59b6', '#e74c3c'];
+    const index = (user?.id?.length || 0) % colors.length;
+    return colors[index];
+  }
+
+  isAdmin(user: UserDto): boolean {
+    return user?.roles?.some(r => r.toUpperCase() === 'ADMIN') || false;
+  }
+
+  isUserManager(user: UserDto): boolean {
+    return user?.roles?.some(r => r.toUpperCase() === 'MANAGER') && !this.isAdmin(user) || false;
+  }
+
+  getRoleDisplay(user: UserDto): string {
+    if (this.isAdmin(user)) return 'Administrateur';
+    if (this.isUserManager(user)) return 'Manager';
+    return 'Employé';
+  }
+
+  copyToClipboard(text: string | number | undefined): void {
+    if (!text) return;
+    
+    const textString = text.toString();
+    navigator.clipboard.writeText(textString).then(() => {
+      const btn = event?.target as HTMLElement;
+      const originalHtml = btn?.innerHTML;
+      
+      if (btn) {
+        btn.innerHTML = '<i class="feather icon-check"></i>';
+        setTimeout(() => {
+          btn.innerHTML = originalHtml || '<i class="feather icon-copy"></i>';
+        }, 1500);
+      }
+      
+      console.log('✅ Copié :', textString);
+    }).catch(err => {
+      console.error('❌ Erreur copie:', err);
+    });
+  }
+
+  // ==================== MÉTHODES POUR LES CATÉGORIES ====================
+
+  getCategoryName(categoryId: number): string {
+    const category = this.categories.find(c => c.id === categoryId);
+    return category?.name || `Catégorie #${categoryId}`;
+  }
+
+  getCategoryColorClass(categoryId: number): string {
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category) return 'bg-secondary';
+    
+    const name = category.name.toLowerCase();
+    
+    if (name.includes('transport')) return 'bg-info';
+    if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
+    if (name.includes('restauration')) return 'bg-warning text-dark';
+    if (name.includes('carburant')) return 'bg-secondary';
+    if (name.includes('divers')) return 'bg-primary';
+    
+    return 'bg-secondary';
+  }
+
+  // ==================== MÉTHODES POUR LES DEVISES ====================
+
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
     
-    // Définir TND comme devise par défaut
     const tnd = this.currencies.find(c => c.code === 'TND');
     if (tnd) {
       this.currentCurrency = tnd;
@@ -147,14 +561,12 @@ export class ExpenseNotes implements OnInit {
     return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
   }
 
-  // ✅ VERSION CORRIGÉE - gère null → undefined
   formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
     if (amount === null || amount === undefined) {
       amount = 0;
     }
     
     if (showSymbol) {
-      // Convertir null en undefined
       const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
       return this.currencyService.formatAmount(amount, currency, 'TND');
     }
@@ -170,7 +582,15 @@ export class ExpenseNotes implements OnInit {
     return this.getConvertedAmount(total);
   }
 
-  // ✅ CHARGEMENT DES CATÉGORIES
+  // ==================== MÉTHODES DE CHARGEMENT ====================
+
+  private async initializeUserData(): Promise<void> {
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.initializeCurrency();
+    }
+  }
+
   loadCategories(): Promise<void> {
     return new Promise((resolve) => {
       console.log('📥 ExpenseNotes - Chargement des catégories...');
@@ -198,26 +618,20 @@ export class ExpenseNotes implements OnInit {
     });
   }
 
-  getEmployeeName(id: string): void {
-    if (!id) return;
-    if (this.users[id]) return;
-
-    this.userService.getUserById(id).subscribe({
-      next: (user) => {
-        this.users[id] = `${user.firstName} ${user.lastName}`;
-      },
-      error: (err) => {
-        console.error('Erreur fetching user:', err);
-        this.users[id] = `#${id}`;
-      }
+  loadProjects(): Promise<void> {
+    return new Promise((resolve) => {
+      this.projectService.getAllProjects().subscribe({
+        next: (data: ProjectResponse[]) => {
+          this.projects = data;
+          console.log('Projects loaded:', data.length);
+          resolve();
+        },
+        error: (err) => {
+          console.error('Erreur chargement projets:', err);
+          resolve();
+        }
+      });
     });
-  }
-
-  getSelectedEmployeeName(): string {
-    if (!this.selectedNote?.employeeId) {
-      return 'Chargement…';
-    }
-    return this.users[this.selectedNote.employeeId] || 'Chargement…';
   }
 
   loadNotes(): void {
@@ -243,26 +657,9 @@ export class ExpenseNotes implements OnInit {
       }
     });
   }
-  
-  loadProjects(): Promise<void> {
-    return new Promise((resolve) => {
-      this.expenseApi.getProjects().subscribe({
-        next: (data) => {
-          this.projects = data;
-          console.log('Projects loaded for admin:', data.length);
-          resolve();
-        },
-        error: (err) => {
-          console.error('Erreur chargement projets admin:', err);
-          resolve();
-        }
-      });
-    });
-  }
 
-  // ====================
-  // FILTRES
-  // ====================
+  // ==================== MÉTHODES DE FILTRAGE ====================
+
   get filteredNotesGetter(): ExpenseNote[] {
     let filtered = [...this.allNotes];
     
@@ -321,34 +718,16 @@ export class ExpenseNotes implements OnInit {
     this.applyFilters();
   }
 
-  getProjectName(projectId: number): string {
-    const project = this.projects.find(p => p.id === projectId);
-    return project?.name || `Projet #${projectId}`;
-  }
-  
-  getCategoryName(categoryId: number): string {
-    const category = this.categories.find(c => c.id === categoryId);
-    return category?.name || `Catégorie #${categoryId}`;
+  clearFilters(): void {
+    this.statusFilter = 'ALL';
+    this.searchTerm = '';
+    this.startDate = '';
+    this.endDate = '';
+    this.onFilterChange();
   }
 
-  getCategoryColorClass(categoryId: number): string {
-    const category = this.categories.find(c => c.id === categoryId);
-    if (!category) return 'bg-secondary';
-    
-    const name = category.name.toLowerCase();
-    
-    if (name.includes('transport')) return 'bg-info';
-    if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
-    if (name.includes('restauration')) return 'bg-warning text-dark';
-    if (name.includes('carburant')) return 'bg-secondary';
-    if (name.includes('divers')) return 'bg-primary';
-    
-    return 'bg-secondary';
-  }
+  // ==================== MÉTHODES DE GESTION DES NOTES ====================
 
-  // ====================
-  // GESTION DES NOTES
-  // ====================
   selectNote(note: ExpenseNote): void {
     this.selectedNote = note;
     this.showDetailsPopup = true;
@@ -376,61 +755,6 @@ export class ExpenseNotes implements OnInit {
     this.previewFile(filename);
   }
 
-  // ====================
-  // Pagination methods
-  // ====================
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-      this.applyPagination();
-    }
-  }
-
-  nextPage(): void {
-    if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-      this.applyPagination();
-    }
-  }
-
-  previousPage(): void {
-    if (this.currentPage > 1) {
-      this.currentPage--;
-      this.applyPagination();
-    }
-  }
-
-  get pages(): (number | string)[] {
-    const total = this.totalPages;
-    const current = this.currentPage;
-    const delta = 2;
-
-    const range: (number | string)[] = [];
-    const rangeWithDots: (number | string)[] = [];
-
-    for (let i = 1; i <= total; i++) {
-      if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
-        range.push(i);
-      }
-    }
-
-    let last: number | undefined;
-    for (const i of range) {
-      if (last !== undefined) {
-        if (typeof i === 'number' && i - last > 1) {
-          rangeWithDots.push('...');
-        }
-      }
-      rangeWithDots.push(i);
-      if (typeof i === 'number') last = i;
-    }
-
-    return rangeWithDots;
-  }
-
-  // ====================
-  // VALIDATION/REFUS
-  // ====================
   validateNote(): void {
     if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
     
@@ -485,9 +809,8 @@ export class ExpenseNotes implements OnInit {
     });
   }
 
-  // ====================
-  // GESTION DES FICHIERS
-  // ====================
+  // ==================== MÉTHODES DE GESTION DES FICHIERS ====================
+
   async previewFile(filename: string): Promise<void> {
     if (!filename) {
       this.showError('Aucun fichier disponible');
@@ -575,9 +898,8 @@ export class ExpenseNotes implements OnInit {
     return 'Fichier';
   }
   
-  // ====================
-  // STATISTIQUES
-  // ====================
+  // ==================== STATISTIQUES ====================
+
   getStats() {
     const total = this.filteredNotes.length;
     const pending = this.filteredNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length;
@@ -588,9 +910,8 @@ export class ExpenseNotes implements OnInit {
     return { total, pending, validated, rejected, totalAmount };
   }
   
-  // ====================
-  // UTILITAIRES
-  // ====================
+  // ==================== UTILITAIRES ====================
+
   private showSuccess(message: string): void {
     alert(`✅ ${message}`);
   }
@@ -619,17 +940,71 @@ export class ExpenseNotes implements OnInit {
     }
   }
     
-  clearFilters(): void {
-    this.statusFilter = 'ALL';
-    this.searchTerm = '';
-    this.startDate = '';
-    this.endDate = '';
-    this.onFilterChange();
+  // ==================== PAGINATION ====================
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+      this.applyPagination();
+    }
   }
 
-  // ====================
-  // DÉCONNEXION
-  // ====================
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+      this.applyPagination();
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+      this.applyPagination();
+    }
+  }
+
+  get pages(): (number | string)[] {
+    const total = this.totalPages;
+    const current = this.currentPage;
+    const delta = 2;
+
+    const range: (number | string)[] = [];
+    const rangeWithDots: (number | string)[] = [];
+
+    for (let i = 1; i <= total; i++) {
+      if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
+        range.push(i);
+      }
+    }
+
+    let last: number | undefined;
+    for (const i of range) {
+      if (last !== undefined) {
+        if (typeof i === 'number' && i - last > 1) {
+          rangeWithDots.push('...');
+        }
+      }
+      rangeWithDots.push(i);
+      if (typeof i === 'number') last = i;
+    }
+
+    return rangeWithDots;
+  }
+
+  getPagesForDisplay(): (number | string)[] {
+    return this.pages;
+  }
+
+  pageIsNumber(page: number | string): page is number {
+    return typeof page === 'number';
+  }
+
+  isNumber(value: number | string): value is number {
+    return typeof value === 'number';
+  }
+
+  // ==================== DÉCONNEXION ====================
+
   logout(): void {
     this.ui.showLogoutConfirm = true;
   }
@@ -643,22 +1018,24 @@ export class ExpenseNotes implements OnInit {
     await this.authService.logout();
   }
 
-  // ====================
-  // TEMPLATE HELPERS
-  // ====================
-  isNumber(value: number | string): value is number {
-    return typeof value === 'number';
-  }
+  // ==================== GESTIONNAIRE D'ÉVÉNEMENTS ====================
 
-  getPagesForDisplay(): (number | string)[] {
-    return this.pages;
-  }
-
-  pageIsNumber(page: number | string): page is number {
-    return typeof page === 'number';
-  }
-
-  get isManager(): boolean {
-    return true;
+  @HostListener('document:keydown.escape')
+  onEscapePress() {
+    if (this.showUserDetailsPopup) {
+      this.closeUserDetailsPopup();
+    }
+    if (this.showProjectDetailsPopup) {
+      this.closeProjectDetailsPopup();
+    }
+    if (this.showDepartmentDetailsPopup) { // AJOUTÉ
+      this.closeDepartmentDetailsPopup();
+    }
+    if (this.showRejectModal) {
+      this.closeRejectModal();
+    }
+    if (this.showDetailsPopup) {
+      this.onDetailsPopupClose();
+    }
   }
 }

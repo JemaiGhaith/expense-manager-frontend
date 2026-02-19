@@ -28,7 +28,7 @@ import { UserAdminService } from '../../../../../../services/user-admin.service'
     BreadcrumbComponent,
     Footer,
     DepartmentDetailsModalComponent,
-      DeleteConfirmationModalComponent
+    DeleteConfirmationModalComponent
 
   ],
   templateUrl: './list-users.component.html',
@@ -41,23 +41,15 @@ export class ListUsersComponent implements OnInit {
   users: UserDto[] = [];
   filteredUsers: UserDto[] = [];
   departments: DepartmentResponse[] = [];
-showDeleteModal: boolean = false;
-userToDelete: { id: string; name: string } | null = null;
-deleting: boolean = false;
+  showDeleteModal: boolean = false;
+  userToDelete: { id: string; name: string } | null = null;
+  deleting: boolean = false;
   // ==================== STATISTIQUES ====================
   totalUsers: number = 0;
   activeUsers: number = 0;
   inactiveUsers: number = 0;
   totalDepartments: number = 0;
-  // ==================== STATISTIQUES AVANCÉES ====================
-  userGrowth: number = 12.5; // À calculer dynamiquement
-  newUsersThisMonth: number = 24; // À calculer dynamiquement
-  recentLogins: number = 156; // À calculer dynamiquement
-  activationRate: number = 78; // À calculer dynamiquement
-  lastWeekActivity: number[] = [45, 52, 38, 65, 48, 72, 58]; // Données simulées
-
-  usersByDepartment: { id: number; name: string; count: number }[] = [];
-  topDepartments: { id: number; name: string; count: number }[] = [];
+ 
   // ==================== FILTRES ====================
   searchTerm: string = '';
   roleFilter: string = ''; // 'manager' ou 'employee'
@@ -96,7 +88,7 @@ deleting: boolean = false;
 
   constructor(
     private userApiService: UserApiService,
-    private userAdminService :UserAdminService,
+    private userAdminService: UserAdminService,
     private departmentAdminService: DepartmentAdminService,
     private keycloakService: KeycloakService,
     private router: Router
@@ -120,82 +112,84 @@ deleting: boolean = false;
   }
 
 
-confirmDelete(user: UserDto): void {
-  if (!user.id) {
-    console.error('❌ Impossible de supprimer: ID utilisateur manquant');
-    return;
+  confirmDelete(user: UserDto): void {
+    if (!user.id) {
+      console.error('❌ Impossible de supprimer: ID utilisateur manquant');
+      return;
+    }
+
+    // Préparer le nom à afficher
+    const displayName = user.firstName && user.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : user.username || user.email || 'cet utilisateur';
+
+    this.userToDelete = {
+      id: user.id,
+      name: displayName
+    };
+    this.showDeleteModal = true;
   }
 
-  // Préparer le nom à afficher
-  const displayName = user.firstName && user.lastName 
-    ? `${user.firstName} ${user.lastName}`
-    : user.username || user.email || 'cet utilisateur';
+  /**
+   * Ferme le modal de suppression
+   */
+  closeDeleteModal(): void {
+    this.showDeleteModal = false;
+    this.userToDelete = null;
+    this.deleting = false;
+  }
 
-  this.userToDelete = {
-    id: user.id,
-    name: displayName
-  };
-  this.showDeleteModal = true;
-}
+  /**
+   * Exécute la suppression après confirmation
+   */
+  deleteUser(userId: string): void {
+    if (!userId) return;
 
-/**
- * Ferme le modal de suppression
- */
-closeDeleteModal(): void {
-  this.showDeleteModal = false;
-  this.userToDelete = null;
-  this.deleting = false;
-}
+    this.deleting = true;
 
-/**
- * Exécute la suppression après confirmation
- */
-deleteUser(userId: string): void {
-  if (!userId) return;
+    this.userAdminService.deleteUser(userId).subscribe({
+      next: (response) => {
+        console.log('✅ Utilisateur supprimé:', response);
 
-  this.deleting = true;
+        // Recharger la liste
+        this.loadUsers();
 
-  this.userAdminService.deleteUser(userId).subscribe({
-    next: (response) => {
-      console.log('✅ Utilisateur supprimé:', response);
-      
-      // Recharger la liste
-      this.loadUsers();
-      
-      // Afficher un message de succès (optionnel)
-      this.showSuccessMessage('Utilisateur supprimé avec succès');
-      
-      // Fermer le modal
-      this.closeDeleteModal();
-    },
-    error: (err) => {
-      console.error('❌ Erreur suppression:', err);
-      
-      let errorMessage = 'Erreur lors de la suppression';
-      if (err.error?.error) {
-        errorMessage = err.error.error;
-      } else if (err.status === 404) {
-        errorMessage = 'Utilisateur non trouvé';
-      } else if (err.status === 403) {
-        errorMessage = 'Vous n\'avez pas les droits pour supprimer cet utilisateur';
+        // Afficher un message de succès (optionnel)
+        this.showSuccessMessage('Utilisateur supprimé avec succès');
+
+        // Fermer le modal
+        this.closeDeleteModal();
+      },
+      error: (err) => {
+        console.error('❌ Erreur suppression:', err);
+
+        let errorMessage = 'Erreur lors de la suppression';
+        if (err.error?.error) {
+          errorMessage = err.error.error;
+        } else if (err.status === 404) {
+          errorMessage = 'Utilisateur non trouvé';
+        } else if (err.status === 403) {
+          errorMessage = 'Vous n\'avez pas les droits pour supprimer cet utilisateur';
+        }
+
+        this.showErrorMessage(errorMessage);
+        this.deleting = false;
       }
-      
-      this.showErrorMessage(errorMessage);
-      this.deleting = false;
-    }
-  });
-}
+    });
+  }
 
-// ✅ AJOUTER showSuccessMessage si elle n'existe pas
-showSuccessMessage(message: string): void {
-  // À adapter selon votre système de notification
-  alert('✅ ' + message);
-}
+  // ✅ AJOUTER showSuccessMessage si elle n'existe pas
+  showSuccessMessage(message: string): void {
+    // À adapter selon votre système de notification
+    alert('✅ ' + message);
+  }
 
-showErrorMessage(message: string): void {
-  // À adapter selon votre système de notification
-  alert('❌ ' + message);
-}
+  showErrorMessage(message: string): void {
+    // À adapter selon votre système de notification
+    alert('❌ ' + message);
+  }
+
+  
   // ==================== CHARGEMENT DES DONNÉES ====================
 
   loadDepartments(): Promise<void> {
@@ -285,13 +279,27 @@ showErrorMessage(message: string): void {
       filtered = filtered.filter(u => this.hasRole(u, this.roleFilter));
     }
 
-    // 🏢 Filtre département
-    if (this.departmentFilter) {
-      const filterValue = parseInt(this.departmentFilter, 10);
-      if (!isNaN(filterValue)) {
-        filtered = filtered.filter(u => u.departmentId === filterValue);
+    // 🏢 FILTRE DÉPARTEMENT CORRIGÉ
+  if (this.departmentFilter && this.departmentFilter !== '') {
+    console.log('🎯 Application du filtre avec valeur:', this.departmentFilter);
+    
+    // Garder comme string (ne pas convertir en number)
+    const filterValue = String(this.departmentFilter).trim();
+    
+    filtered = filtered.filter(u => {
+      // Récupérer l'ID comme string
+      const userDeptId = u.departmentId?.toString() || null;
+      
+      // Comparaison en string
+      const match = userDeptId === filterValue;
+      
+      if (match) {
+        console.log(`      ✅ ${u.username} correspond (dépt: ${userDeptId})`);
       }
-    }
+      
+      return match;
+    });
+  }
 
     // ✅ Filtre statut
     if (this.statusFilter === 'ACTIF') {
@@ -392,21 +400,33 @@ showErrorMessage(message: string): void {
     return colors[index];
   }
 
-  // ✅ SIMULATION DES RÔLES - À ADAPTER SELON VOTRE API
+  // ✅ VERSION CORRIGÉE DE hasRole()
   hasRole(user: UserDto, role: string): boolean {
-    if (user.roles && user.roles.length > 0) {
-      // Vérification exacte, pas de logique spéciale
-      return user.roles.some(r => r.toUpperCase() === role.toUpperCase());
+    // Vérifier si user.roles existe et est un tableau
+    if (user.roles && Array.isArray(user.roles) && user.roles.length > 0) {
+      // console.log(`🔍 Vérification rôle ${role} pour ${user.username}:`, user.roles);
+
+      // Comparaison insensible à la casse
+      const hasRole = user.roles.some(r =>
+        r.toUpperCase() === role.toUpperCase()
+      );
+
+      //console.log(`   ➜ Résultat: ${hasRole ? '✅' : '❌'}`);
+      return hasRole;
     }
 
-    // Fallback
+    // Fallback basé sur le username (temporaire)
+    console.log(`⚠️ Aucun rôle trouvé pour ${user.username}, utilisation du fallback`);
     const username = user.username?.toLowerCase() || '';
+
     if (role.toUpperCase() === 'ADMIN') {
-      return username.includes('admin') || username === 'test_admin';
+      return username.includes('admin') || username === 'administrateur';
     } else if (role.toUpperCase() === 'MANAGER') {
-      return username.includes('manager') && !username.includes('admin');
+      return (username.includes('manager') || username.includes('chef')) &&
+        !username.includes('admin');
     } else {
-      return !username.includes('admin') && !username.includes('manager');
+      return !username.includes('admin') && !username.includes('manager') &&
+        !username.includes('chef');
     }
   }
 
@@ -597,7 +617,7 @@ showErrorMessage(message: string): void {
     alert('Export PDF - Fonctionnalité à venir');
   }
 
-  
+
 
   copyEmail(email: string): void {
     navigator.clipboard.writeText(email).then(() => {

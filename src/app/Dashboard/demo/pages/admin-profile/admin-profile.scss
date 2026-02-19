@@ -1,0 +1,481 @@
+// ============================================
+// ADMIN PROFILE COMPONENT - PROFESSIONAL DESIGN
+// ============================================
+
+// Variables
+$primary: #2c3e50;
+$primary-light: #34495e;
+$success: #2e7d5e;
+$warning: #b37b4b;
+$danger: #dc3545;
+$danger-light: #c82333;
+$info: #4a6c7c;
+$gray-50: #fafbfc;
+$gray-100: #f5f7fa;
+$gray-200: #e9edf2;
+$gray-300: #dce1e8;
+$gray-400: #cbd0d8;
+$gray-500: #a0a8b2;
+$gray-600: #6e7a88;
+$gray-700: #4e5b68;
+$gray-800: #2c3e50;
+$gray-900: #1e2b38;
+
+// Admin Title
+.admin-title {
+  color: $gray-800;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin-bottom: 0.25rem;
+
+  i {
+    color: $danger;
+    opacity: 0.9;
+  }
+}
+
+// Cards styling
+.card {
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+  border: 1px solid $gray-200;
+  transition: all 0.3s ease;
+  overflow: hidden;
+
+  &:hover {
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    border-color: $gray-300;
+  }
+
+  .card-header {
+    background: white;
+    border-bottom: 1px solid $gray-200;
+    padding: 1.25rem 1.5rem;
+
+    h5 {
+      margin: 0;
+      font-weight: 600;
+      color: $gray-800;
+      font-size: 1.1rem;
+    }
+  }
+
+  .card-body {
+    padding: 1.5rem;
+  }
+
+  .card-title {
+    color: $gray-700;
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+}
+
+// Profile Avatar
+.profile-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  box-shadow: 0 8px 20px rgba($danger, 0.2);
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: scale(1.05);
+    box-shadow: 0 12px 28px rgba($danger, 0.3);
+  }
+
+  span {
+    font-size: 3rem;
+    font-weight: 600;
+    color: white;
+    text-transform: uppercase;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+}
+
+// Status Indicators
+.status-indicators {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+
+  .badge {
+    padding: 0.4rem 0.9rem;
+    font-weight: 500;
+    font-size: 0.7rem;
+    border-radius: 30px;
+    letter-spacing: 0.3px;
+
+    &.bg-success {
+      background: rgba($success, 0.1) !important;
+      color: $success;
+      border: 1px solid rgba($success, 0.2);
+    }
+
+    &.bg-secondary {
+      background: rgba($gray-600, 0.1) !important;
+      color: $gray-700;
+      border: 1px solid rgba($gray-600, 0.2);
+    }
+
+    &.bg-warning {
+      background: rgba($warning, 0.1) !important;
+      color: $warning;
+      border: 1px solid rgba($warning, 0.2);
+    }
+  }
+}
+
+// Role badge
+.badge.bg-danger {
+  background: linear-gradient(135deg, $danger, $danger-light) !important;
+  padding: 0.5rem 1.2rem;
+  font-weight: 600;
+  font-size: 0.8rem;
+  border-radius: 30px;
+  box-shadow: 0 4px 10px rgba($danger, 0.2);
+}
+
+// Form elements
+.form-label {
+  font-weight: 500;
+  color: $gray-700;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+
+  .text-danger {
+    margin-left: 0.25rem;
+  }
+}
+
+.form-control {
+  border: 1.5px solid $gray-200;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+  background-color: white;
+
+  &:focus {
+    border-color: $primary;
+    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: none;
+  }
+
+  &:read-only {
+    background-color: $gray-100;
+    border-color: $gray-300;
+    color: $gray-700;
+    cursor: default;
+
+    &:focus {
+      border-color: $gray-300;
+      box-shadow: none;
+    }
+  }
+
+  &.is-invalid {
+    border-color: $danger;
+    
+    &:focus {
+      box-shadow: 0 0 0 3px rgba($danger, 0.1);
+    }
+  }
+}
+
+// Form switch
+.form-check-input {
+  width: 2.5rem;
+  height: 1.25rem;
+  margin-right: 0.5rem;
+  cursor: default;
+
+  &:checked {
+    background-color: $success;
+    border-color: $success;
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+}
+
+.form-check-label {
+  color: $gray-700;
+  font-size: 0.9rem;
+  vertical-align: middle;
+}
+
+// Invalid feedback
+.invalid-feedback {
+  font-size: 0.75rem;
+  color: $danger;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+// Buttons
+.btn {
+  padding: 0.6rem 1.2rem;
+  border-radius: 10px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+
+  i {
+    font-size: 1rem;
+  }
+
+  &-primary {
+    background: linear-gradient(135deg, $primary, $primary-light);
+    border: none;
+    color: white;
+    box-shadow: 0 4px 12px rgba($primary, 0.2);
+
+    &:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba($primary, 0.3);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  &-outline-secondary {
+    background: white;
+    border: 1.5px solid $gray-300;
+    color: $gray-700;
+
+    &:hover:not(:disabled) {
+      background: $gray-100;
+      border-color: $gray-400;
+      color: $gray-900;
+      transform: translateY(-1px);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0);
+    }
+  }
+
+  &-outline-primary {
+    background: white;
+    border: 1.5px solid $primary;
+    color: $primary;
+
+    &:hover:not(:disabled) {
+      background: rgba($primary, 0.05);
+      border-color: $primary;
+      color: $primary;
+      transform: translateY(-1px);
+    }
+  }
+
+  &-success {
+    background: $success;
+    border: none;
+    color: white;
+  }
+}
+
+// Spinner
+.spinner-border {
+  width: 1rem;
+  height: 1rem;
+  border-width: 2px;
+  margin-right: 0.5rem;
+}
+
+// Alerts
+.alert {
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  border: none;
+  font-size: 0.9rem;
+
+  &.alert-danger {
+    background: rgba($danger, 0.08);
+    color: $danger;
+    border-left: 4px solid $danger;
+  }
+
+  &.alert-success {
+    background: rgba($success, 0.08);
+    color: $success;
+    border-left: 4px solid $success;
+  }
+
+  i {
+    margin-right: 0.5rem;
+    font-size: 1.1rem;
+  }
+}
+
+// Loading spinner
+.spinner-border.text-primary {
+  width: 3rem;
+  height: 3rem;
+  border-width: 3px;
+  color: $primary !important;
+}
+
+// Divider
+hr {
+  border: 0;
+  border-top: 1px solid $gray-200;
+  margin: 1.5rem 0;
+}
+
+// Responsive
+@media (max-width: 768px) {
+  .admin-title {
+    font-size: 1.25rem;
+  }
+
+  .card {
+    margin-bottom: 1rem;
+  }
+
+  .profile-avatar {
+    width: 100px;
+    height: 100px;
+
+    span {
+      font-size: 2.5rem;
+    }
+  }
+
+  .row {
+    margin: 0;
+  }
+
+  .btn {
+    width: 100%;
+  }
+
+  .d-flex.justify-content-end {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+
+// Animation
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card {
+  animation: fadeIn 0.4s ease-out;
+}
+
+// Custom scrollbar
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: $gray-100;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: $gray-400;
+  border-radius: 10px;
+
+  &:hover {
+    background: $gray-500;
+  }
+}
+
+// Hover effects for cards
+.card {
+  .card-body {
+    .btn {
+      opacity: 0.9;
+      transition: opacity 0.2s ease;
+    }
+  }
+
+  &:hover {
+    .card-body .btn {
+      opacity: 1;
+    }
+  }
+}
+
+// Stats section (if needed)
+.stats-row {
+  .stat-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    border: 1px solid $gray-200;
+    transition: all 0.3s ease;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    .stat-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      i {
+        font-size: 1.5rem;
+        color: white;
+      }
+    }
+
+    .stat-content {
+      margin-left: 1rem;
+
+      .stat-label {
+        font-size: 0.75rem;
+        color: $gray-600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .stat-value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: $gray-800;
+      }
+    }
+  }
+}

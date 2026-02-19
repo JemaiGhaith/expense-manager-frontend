@@ -1,0 +1,370 @@
+<!-- ===== HEADER WITH USER PROFILE ===== -->
+<header id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
+  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
+    
+    <!-- Logo -->
+    <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
+      <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
+    </a>
+
+    <!-- Navigation -->
+    <nav id="navmenu" class="navmenu">
+      <ul>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
+        <li><a href="#rules">Règles de remboursement</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+    </nav>
+
+    <!-- User Profile & Notifications -->
+    <div class="user-profile d-flex align-items-center gap-3">
+      
+      <!-- Notifications Dropdown -->
+      <div class="dropdown position-relative">
+        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
+                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="feather icon-bell fs-5"></i>
+          <span *ngIf="notificationCount > 0" 
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
+            {{ notificationCount }}
+          </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
+            style="width: 320px;" aria-labelledby="notificationDropdown">
+          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
+            <h6 class="mb-0 fw-semibold">Notifications</h6>
+            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
+          </li>
+          <li class="dropdown-notifications">
+            <div style="max-height: 300px; overflow-y: auto;">
+              <div *ngFor="let notification of notifications" 
+                   class="notification-item px-4 py-3 border-bottom">
+                <div class="d-flex align-items-start">
+                  <div class="me-3">
+                    <span class="badge" 
+                          [ngClass]="{
+                            'bg-danger': notification.type === 'rejected',
+                            'bg-warning': notification.type === 'pending',
+                            'bg-success': notification.type === 'approved',
+                            'bg-info': notification.type === 'missing_docs'
+                          }">
+                      <i class="feather" 
+                         [ngClass]="{
+                           'icon-x-circle': notification.type === 'rejected',
+                           'icon-clock': notification.type === 'pending',
+                           'icon-check-circle': notification.type === 'approved',
+                           'icon-paperclip': notification.type === 'missing_docs'
+                         }"></i>
+                    </span>
+                  </div>
+                  <div class="flex-grow-1">
+                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
+                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
+                    <small class="text-muted">{{ notification.time }}</small>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="notifications.length === 0" class="text-center py-4">
+                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucune notification</p>
+              </div>
+            </div>
+          </li>
+          <li class="dropdown-footer bg-light py-2 px-4">
+            <a href="#" class="btn btn-sm btn-outline-primary w-100">Voir toutes les notifications</a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- User Profile Dropdown -->
+      <div class="dropdown">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
+                type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <div class="avatar position-relative">
+            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                 style="width: 40px; height: 40px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%);">
+              <span class="text-white fw-semibold">{{ getInitials() }}</span>
+            </div>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                  style="width: 10px; height: 10px;"></span>
+          </div>
+          <div class="user-info d-none d-md-block text-start">
+            <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
+            <small class="text-muted" style="font-size: 0.75rem;">Employé</small>
+          </div>
+          <i class="feather icon-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown">
+          <li class="dropdown-header bg-light py-3 px-4">
+            <div class="d-flex align-items-center">
+              <div class="me-3">
+                <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                     style="width: 48px; height: 48px;">
+                  <span class="text-white fw-semibold fs-5">{{ getInitials() }}</span>
+                </div>
+              </div>
+              <div>
+                <h6 class="mb-0 fw-semibold">{{ employeeName }}</h6>
+                <small class="text-muted">Employé</small>
+              </div>
+            </div>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center active" routerLink="/employee-profile">
+              <i class="feather icon-user me-2"></i>
+              Mon profil
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#">
+              <i class="feather icon-settings me-2"></i>
+              Paramètres
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#rules">
+              <i class="feather icon-info me-2"></i>
+              Règles de remboursement
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
+              <i class="feather icon-log-out me-2"></i>
+              Déconnexion
+            </a>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+
+  </div>
+</header>
+
+<!-- ===== CONTENU PRINCIPAL ===== -->
+<div class="main-content" style="margin-top: 80px; min-height: calc(100vh - 80px); background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);">
+  <div class="container py-4">
+    
+    <!-- Page Header -->
+    <div class="page-header mb-4">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h1 class="fw-semibold" style="color: #de511a;">
+            <i class="feather icon-user me-2"></i>Mon Profil
+          </h1>
+          <p class="text-muted">Gérez vos informations personnelles</p>
+        </div>
+        <button class="btn btn-outline-secondary" (click)="goBack()">
+          <i class="feather icon-arrow-left me-2"></i>Retour
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+      <p class="text-muted mt-3">Chargement de votre profil...</p>
+    </div>
+
+    <!-- Carte de profil -->
+    <div class="row" *ngIf="!loading">
+      <!-- Colonne de gauche - Photo/Identité -->
+      <div class="col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body text-center p-4">
+            <div class="profile-avatar mx-auto mb-3 d-flex align-items-center justify-content-center"
+                 style="width: 120px; height: 120px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%); border-radius: 50%;">
+              <span class="text-white fw-bold" style="font-size: 3rem;">{{ getInitials() }}</span>
+            </div>
+            <h4 class="fw-semibold mb-1">{{ profile?.firstName }} {{ profile?.lastName }}</h4>
+            <p class="text-muted mb-2">&#64;{{ profile?.username }}</p>
+            <span class="badge bg-primary-soft px-3 py-2 mb-3">Employé</span>
+            
+            <!-- Statuts du compte -->
+            <div class="d-flex gap-2 justify-content-center">
+              <span class="badge" [ngClass]="profile?.enabled ? 'bg-success' : 'bg-secondary'">
+                <i class="feather" [ngClass]="profile?.enabled ? 'icon-check-circle' : 'icon-x-circle'"></i>
+                {{ profile?.enabled ? 'Actif' : 'Inactif' }}
+              </span>
+              <span class="badge" [ngClass]="profile?.emailVerified ? 'bg-success' : 'bg-warning'">
+                <i class="feather" [ngClass]="profile?.emailVerified ? 'icon-check-circle' : 'icon-alert-triangle'"></i>
+                {{ profile?.emailVerified ? 'Email vérifié' : 'Email non vérifié' }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne de droite - Formulaire -->
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body p-4">
+            
+            <!-- Messages d'erreur -->
+            <div *ngIf="error && !showSuccessModal" class="alert alert-danger d-flex align-items-center mb-4">
+              <i class="feather icon-alert-triangle me-2"></i>
+              <div>{{ error }}</div>
+            </div>
+            
+            <!-- En-tête avec boutons d'action -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+              <h5 class="fw-semibold mb-0" style="color: #de511a;">
+                <i class="feather icon-edit-2 me-2"></i>Mes informations
+              </h5>
+              
+              <div class="d-flex gap-2">
+                <!-- Bouton Changer le mot de passe -->
+                <button type="button" class="btn btn-outline-primary" (click)="openPasswordModal()">
+                  <i class="feather icon-lock me-2"></i>Changer le mot de passe
+                </button>
+                
+                <!-- Bouton Modifier -->
+                <button type="button" class="btn btn-primary" (click)="toggleEditMode()" *ngIf="!editMode">
+                  <i class="feather icon-edit-2 me-2"></i>Modifier
+                </button>
+              </div>
+            </div>
+            
+            <form [formGroup]="profileForm" (ngSubmit)="onSubmit()">
+               <!-- ✅ NOUVEAU CHAMP USERNAME (READONLY) -->
+  <div class="row">
+    <div class="col-12 mb-3">
+      <label class="form-label">Nom d'utilisateur</label>
+      <div class="input-group">
+        <span class="input-group-text bg-light border-end-0">
+          <i class="feather icon-user text-primary"></i>
+        </span>
+        <input type="text" 
+               class="form-control bg-light" 
+               formControlName="username" 
+               readonly
+               >
+      </div>
+      <small class="text-muted">
+        <i class="feather icon-info me-1"></i>
+        Le nom d'utilisateur ne peut pas être modifié
+      </small>
+    </div>
+  </div>
+              <!-- Grille 2 colonnes -->
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="form-label">Prénom <span class="text-danger">*</span></label>
+                  <input type="text" 
+                         class="form-control" 
+                         formControlName="firstName" 
+                         [readonly]="!editMode"
+                         [class.is-invalid]="hasError('firstName')">
+                  <div class="invalid-feedback" *ngIf="hasError('firstName')">
+                    {{ getErrorMessage('firstName') }}
+                  </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                  <label class="form-label">Nom <span class="text-danger">*</span></label>
+                  <input type="text" 
+                         class="form-control" 
+                         formControlName="lastName" 
+                         [readonly]="!editMode"
+                         [class.is-invalid]="hasError('lastName')">
+                  <div class="invalid-feedback" *ngIf="hasError('lastName')">
+                    {{ getErrorMessage('lastName') }}
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label">Email <span class="text-danger">*</span></label>
+                <input type="email" 
+                       class="form-control" 
+                       formControlName="email" 
+                       [readonly]="!editMode"
+                       [class.is-invalid]="hasError('email')"
+                       readonly
+                           >
+                <div class="invalid-feedback" *ngIf="hasError('email')">
+                  {{ getErrorMessage('email') }}
+                </div>
+              </div>
+
+           
+
+              <!-- Champ Département (READONLY) -->
+              <div class="row">
+                <div class="col-12 mb-3">
+                  <label class="form-label">Département</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0">
+                      <i class="feather icon-briefcase text-primary"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control bg-light" 
+                           [value]="departmentName"
+                           readonly
+                           disabled>
+                  </div>
+                  <small class="text-muted">
+                    <i class="feather icon-info me-1"></i>
+                    Le département est géré par votre administrateur
+                  </small>
+                </div>
+              </div>
+
+              <!-- Boutons en mode édition -->
+              <div class="d-flex justify-content-end gap-2 mt-4" *ngIf="editMode">
+                <button type="button" class="btn btn-secondary" (click)="cancelEdit()">
+                  <i class="feather icon-x me-2"></i>Annuler
+                </button>
+                <button type="submit" class="btn btn-success" [disabled]="submitting || profileForm.invalid">
+                  <span *ngIf="submitting">
+                    <span class="spinner-border spinner-border-sm me-2"></span>
+                    Enregistrement...
+                  </span>
+                  <span *ngIf="!submitting">
+                    <i class="feather icon-save me-2"></i>Enregistrer
+                  </span>
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- Modal de changement de mot de passe -->
+<app-password-modal 
+  *ngIf="showPasswordModal"
+  [error]="passwordError"
+  (confirm)="onPasswordChange($event)"
+  (close)="closePasswordModal()">
+</app-password-modal>
+
+<!-- Modal de succès -->
+<app-success-modal 
+  *ngIf="showSuccessModal"
+  [message]="successMessage"
+  [details]="successDetails"
+  (close)="closeSuccessModal()">
+</app-success-modal>
+
+<!-- Modal de déconnexion -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm" style="z-index: 1070;">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

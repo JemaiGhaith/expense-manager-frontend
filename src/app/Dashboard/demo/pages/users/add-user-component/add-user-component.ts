@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
@@ -15,6 +15,7 @@ import { DepartmentAdminService } from '../../../../../../services/department-ad
 import { DepartmentResponse } from '../../../../../model/department.model';
 import { LayoutStateService } from '../../../../theme/shared/service/layout-state.service';
 import { Router } from '@angular/router';
+import { SuccessModalComponent } from '../success-modal/success-modal';
 
 @Component({
   selector: 'app-add-user',
@@ -27,7 +28,8 @@ import { Router } from '@angular/router';
     CardComponent,
     NavBarComponent,
     NavigationComponent,
-    Footer
+    Footer,
+    SuccessModalComponent
   ],
   templateUrl: './add-user-component.html',
   styleUrls: ['./add-user-component.scss']
@@ -35,6 +37,7 @@ import { Router } from '@angular/router';
 export class AddUserComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
   @Output() userCreated = new EventEmitter<UserCreateResponse>();
+  @ViewChild(SuccessModalComponent) successModal!: SuccessModalComponent; // ✅ AJOUTER
 
   // ==================== PROPRIÉTÉS DE NAVIGATION ====================
   navCollapsed!: boolean;
@@ -45,7 +48,8 @@ export class AddUserComponent implements OnInit {
   userForm: FormGroup;
   departments: DepartmentResponse[] = [];
   submitting = false;
-  
+  showSuccessModal: boolean = false;
+  createdUserData: any = null;
   // ✅ MESSAGES
   successMessage: string = '';
   errorMessage: string = '';
@@ -127,66 +131,123 @@ export class AddUserComponent implements OnInit {
     });
   }
 
-  // ==================== SOUMISSION ====================
-  onSubmit(): void {
-    // Cacher les messages précédents
-    this.hideMessages();
 
-    if (this.userForm.invalid) {
-      this.userForm.markAllAsTouched();
-      this.showErrorMessage('Veuillez corriger les erreurs dans le formulaire');
-      return;
-    }
-
-    this.submitting = true;
-
-    const formValue = this.userForm.value;
-    
-    // Préparer les données pour l'API
-    const userData: UserCreateDTO = {
-      username: formValue.username,
-      email: formValue.email,
-      firstName: formValue.firstName,
-      lastName: formValue.lastName,
-      password: formValue.password,
-      enabled: formValue.enabled,              // ✅ Statut activé
-      emailVerified: formValue.emailVerified,    // ✅ Email vérifié
-      departmentId: formValue.departmentId,
-      realmRoles: [formValue.role]
-    };
-
-    console.log('📤 Création utilisateur:', userData);
-
-    this.userAdminService.createUser(userData).subscribe({
-      next: (response) => {
-        this.submitting = false;
-        this.showSuccessMessage(`✅ Utilisateur ${response.username} créé avec succès!`);
-        
-        // Émettre l'événement et fermer après un délai
-        setTimeout(() => {
-          this.userCreated.emit(response);
-          this.onClose();
-        }, 2000);
-      },
-      error: (err) => {
-        this.submitting = false;
-        console.error('❌ Erreur création:', err);
-        
-        // Afficher le message d'erreur approprié
-        if (err.error?.error) {
-          this.showErrorMessage(err.error.error);
-        } else if (err.status === 409) {
-          this.showErrorMessage('Un utilisateur avec ce nom ou cet email existe déjà');
-        } else if (err.status === 400) {
-          this.showErrorMessage('Données invalides: ' + (err.error?.message || 'Vérifiez les champs'));
-        } else if (err.status === 0) {
-          this.showErrorMessage('Impossible de se connecter au serveur');
-        } else {
-          this.showErrorMessage('Erreur lors de la création de l\'utilisateur');
-        }
-      }
-    });
+// ✅ VERSION CORRIGÉE DE getDepartmentName()
+// ✅ VERSION ROBUSTE DE getDepartmentName()
+getDepartmentName(departmentId: number | null | string): string {
+  console.log('🔍 getDepartmentName appelé avec:', departmentId, 'type:', typeof departmentId);
+  
+  if (!departmentId && departmentId !== 0) {
+    console.log('🏢 Aucun département sélectionné');
+    return 'Non assigné';
   }
+  
+  // Convertir en nombre si c'est une chaîne
+  const searchId = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+  
+  console.log('🔎 Recherche du département avec ID converti:', searchId);
+  console.log('📋 Liste des départements:', this.departments);
+  
+  // Recherche stricte
+  const dept = this.departments.find(d => d.id === searchId);
+  
+  if (dept) {
+    console.log('✅ Département trouvé:', dept.name);
+    return dept.name;
+  }
+  
+  // Si non trouvé, essayer une recherche plus souple
+  const deptByString = this.departments.find(d => d.id.toString() === searchId.toString());
+  if (deptByString) {
+    console.log('✅ Département trouvé (par string):', deptByString.name);
+    return deptByString.name;
+  }
+  
+  console.log('❌ Aucun département trouvé pour ID:', searchId);
+  return 'Non assigné';
+}
+
+
+  // ==================== SOUMISSION ====================
+onSubmit(): void {
+  // Cacher les messages précédents
+  this.hideMessages();
+
+  if (this.userForm.invalid) {
+    this.userForm.markAllAsTouched();
+    this.showErrorMessage('Veuillez corriger les erreurs dans le formulaire');
+    return;
+  }
+
+  this.submitting = true;
+
+  const formValue = this.userForm.value;
+  
+  // Préparer les données pour l'API
+  const userData: UserCreateDTO = {
+    username: formValue.username,
+    email: formValue.email,
+    firstName: formValue.firstName,
+    lastName: formValue.lastName,
+    password: formValue.password,
+    enabled: formValue.enabled,
+    emailVerified: formValue.emailVerified,
+    departmentId: formValue.departmentId,
+    realmRoles: [formValue.role]
+  };
+
+  console.log('📤 Création utilisateur:', userData);
+
+  this.userAdminService.createUser(userData).subscribe({
+    next: (response) => {
+      this.submitting = false;
+      
+      // ✅ PRÉPARER LES DONNÉES POUR LE MODAL
+      const departmentName = this.getDepartmentName(formValue.departmentId);
+       console.log('🏢 Nom du département trouvé:', departmentName);
+      this.createdUserData = {
+        id: response.id,
+        username: formValue.username,
+        email: formValue.email,
+        password: formValue.password,  // Nécessaire pour l'email
+        firstName: formValue.firstName,
+        lastName: formValue.lastName,
+        role: formValue.role,
+        departmentName: departmentName
+      };
+      
+      // ✅ AFFICHER LE MODAL DE SUCCÈS (AU LIEU DU MESSAGE)
+      this.showSuccessModal = true;
+      
+      // ✅ OPTIONNEL: Garder un message de log mais pas d'alerte
+      console.log('✅ Utilisateur créé avec succès:', response);
+      
+      // ✅ NE PAS FERMER AUTOMATIQUEMENT - L'utilisateur décide
+      // setTimeout(() => {
+      //   this.userCreated.emit(response);
+      //   this.onClose();
+      // }, 2000);
+    },
+    error: (err) => {
+      this.submitting = false;
+      console.error('❌ Erreur création:', err);
+      
+      // Afficher le message d'erreur approprié
+      if (err.error?.error) {
+        this.showErrorMessage(err.error.error);
+      } else if (err.status === 409) {
+        this.showErrorMessage('Un utilisateur avec ce nom ou cet email existe déjà');
+      } else if (err.status === 400) {
+        this.showErrorMessage('Données invalides: ' + (err.error?.message || 'Vérifiez les champs'));
+      } else if (err.status === 0) {
+        this.showErrorMessage('Impossible de se connecter au serveur');
+      } else {
+        this.showErrorMessage('Erreur lors de la création de l\'utilisateur');
+      }
+    }
+  });
+}
+
 
   // ==================== GESTION DES MESSAGES ====================
   
@@ -218,6 +279,86 @@ export class AddUserComponent implements OnInit {
     this.showError = false;
   }
 
+
+/**
+ * Obtient le libellé du rôle
+ */
+getRoleLabel(roleValue: string): string {
+  const role = this.roleOptions.find(r => r.value === roleValue);
+  return role ? role.label : roleValue;
+}
+
+/**
+ * Ferme le modal de succès
+ */
+closeSuccessModal(): void {
+  this.showSuccessModal = false;
+  this.createdUserData = null;
+  
+  // Rediriger vers la liste des utilisateurs
+  setTimeout(() => {
+    this.onClose();
+  }, 300);}
+
+
+// ✅ APPELER CES MÉTHODES DEPUIS LE PARENT
+
+// Quand l'email est envoyé avec succès
+onEmailSentFromModal(): void {
+  // Récupérer la référence du modal
+  const modalComponent = document.querySelector('app-success-modal') as any;
+  if (modalComponent && modalComponent.onEmailSent) {
+    modalComponent.onEmailSent();
+  }
+}
+
+// Quand l'email échoue
+onEmailErrorFromModal(error: string): void {
+  const modalComponent = document.querySelector('app-success-modal') as any;
+  if (modalComponent && modalComponent.onEmailError) {
+    modalComponent.onEmailError(error);
+  }
+}
+
+// Dans sendCredentialsEmail
+sendCredentialsEmail(userData: any): void {
+  const credentials = {
+    to: userData.email,
+    username: userData.username,
+    password: userData.password,
+    firstName: userData.firstName,
+    lastName: userData.lastName,
+    email: userData.email,
+    role: this.getRoleLabel(userData.role),
+    departmentName: userData.departmentName,
+    loginUrl: 'http://localhost:8090/realms/coral-io_realm/protocol/openid-connect/auth?client_id=expense-app&redirect_uri=http%3A%2F%2Flocalhost%3A4200&state=53dd0d12-335b-44f4-8171-2c2799cf3539&response_mode=fragment&response_type=code&scope=openid&nonce=d17af9a0-90f7-4dde-929c-265e7429b2c6&code_challenge=3MbEBNVOXaENm_NTn4IbiJCoxVKc2sfnCDHXnQFvxZg&code_challenge_method=S256'
+  };
+
+ 
+    this.userAdminService.sendCredentialsEmail(credentials).subscribe({
+      next: (response) => {
+        console.log('✅ Email envoyé:', response);
+        
+        // ✅ Appeler la méthode du modal via ViewChild
+        if (this.successModal) {
+          this.successModal.onEmailSent();
+        }
+      },
+      error: (err) => {
+        console.error('❌ Erreur envoi email:', err);
+        
+        // ✅ Appeler la méthode d'erreur du modal
+        if (this.successModal) {
+          this.successModal.onEmailError(err.error?.error || 'Erreur de connexion au serveur');
+        }
+        
+        this.showErrorMessage('Erreur lors de l\'envoi de l\'email');
+      }
+    });
+  }
+
+
+  
   // ==================== FERMETURE ====================
  // ✅ SOLUTION PROPRE
   onClose(): void {

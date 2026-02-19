@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AdminComponent } from './theme/layout/admin/admin.component';
 import { GuestComponent } from './theme/layout/guest/guest.component';
+import { canActivateAuthRole } from '../guards/auth-role.guard';
 
 const routes: Routes = [
   {
@@ -102,6 +103,12 @@ const routes: Routes = [
   loadComponent: () =>
     import('./demo/pages/users/update-user-component/update-user-component')
       .then(c => c.UpdateUserComponent)
+},
+{
+  path: 'admin-profile',  // ✅ AJOUTER LE PARAMÈTRE :id
+  loadComponent: () =>
+    import('./demo/pages/admin-profile/admin-profile')
+      .then(c => c.AdminProfileComponent)
 },
   { path: '**', redirectTo: '' }
 ];

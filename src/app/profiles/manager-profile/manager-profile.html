@@ -1,0 +1,395 @@
+<!-- ===== HEADER ===== -->
+<header class="header fixed-top border-bottom shadow-sm" 
+        style="z-index: 1030; height: 75px; 
+               background: linear-gradient(90deg, #ff5a2d 0%, #fcc58b 100%);">
+  <div class="container-fluid px-3">
+    <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
+      
+      <!-- Left: Logo -->
+      <div class="d-flex align-items-center">
+        <a routerLink="/" class="text-decoration-none">
+          <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
+            Coral-io
+          </h5>
+        </a>
+      </div>
+
+      <!-- Right: User Menu avec sélecteur de devise -->
+      <div class="d-flex align-items-center">
+        
+<!-- CURRENCY SELECTOR avec icône Bootstrap -->
+<div class="dropdown me-3">
+  <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+          data-bs-toggle="dropdown" aria-expanded="false">
+    <div class="bg-primary-soft rounded-circle p-2 me-1 d-flex align-items-center justify-content-center" 
+         style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
+      <i class="bi bi-currency-exchange" style="font-size: 1rem;"></i> <!-- Icône Bootstrap -->
+    </div>
+    <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">{{ currentCurrency?.code || 'TND' }}</span>
+    <i class="bi bi-chevron-down ms-1 small"></i> <!-- Icône Bootstrap -->
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2" style="min-width: 200px;">
+    <li class="dropdown-header text-muted small fw-bold px-3">Devise préférée</li>
+    <li *ngFor="let currency of currencies" class="mb-1">
+      <a class="dropdown-item d-flex align-items-center justify-content-between rounded px-3 py-2" 
+         (click)="changeCurrency(currency.code)" 
+         [class.active]="currency.code === currentCurrency?.code"
+         style="cursor: pointer;">
+        <div class="d-flex align-items-center">
+          <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+          <span>{{ currency.name }}</span>
+        </div>
+        <span class="badge" 
+              [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+          {{ currency.code }}
+        </span>
+      </a>
+    </li>
+  </ul>
+</div>
+        <!-- User Menu -->
+        <div class="dropdown me-3">
+          <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+                  data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
+              <i class="feather icon-user" style="font-size: 1rem;"></i>
+            </div>
+            <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">Manager</span>
+            <i class="feather icon-chevron-down ms-1 small"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+ <li>
+        <a class="dropdown-item" routerLink="/manager-profile">
+          <i class="feather icon-user me-2"></i> Mon profil
+        </a>
+      </li>
+                  <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
+          </ul>
+        </div>
+        <button class="btn btn-outline-light btn-sm d-lg-none" (click)="logout()">
+          <i class="feather icon-log-out"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== LAYOUT PRINCIPAL AVEC SIDEBAR ===== -->
+<div class="manager-layout container-fluid p-0" style="margin-top: 0 !important;">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar bg-white border-end border-light-subtle d-flex flex-column" style="height: calc(100vh - 70px);">
+    <ng-scrollbar style="height: 100%;">
+      <div class="navbar-content p-4">
+        <!-- Navigation -->
+        <ul class="nav flex-column mb-5">
+          <li class="nav-item mb-2">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home"
+                routerLinkActive="active">
+                <i class="feather icon-home me-3 text-primary"></i>
+                <span>Accueil</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes"
+                routerLinkActive="active">
+                <i class="feather icon-file-text me-3 text-primary"></i>
+                <span>Les notes de frais</span>
+              </a>
+            </div>
+          </li>
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules">
+                <i class="feather icon-info me-3 text-info"></i>
+                <span>Règles de remboursement</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+                <i class="feather icon-mail me-3 text-info"></i>
+                <span>Contact</span>
+              </a>
+            </div>
+          </li>
+          <!-- ===== SECTION MON COMPTE ===== -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+            <div class="nav-group ps-3">
+              <!-- BOUTON PROFIL (actif) -->
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/manager-profile"
+                routerLinkActive="active">
+                <i class="feather icon-user me-3 text-primary"></i>
+                <span>Mon Profil</span>
+              </a>
+              <!-- BOUTON PARAMÈTRES -->
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()">
+                <i class="feather icon-settings me-3 text-primary"></i>
+                <span>Paramètres</span>
+              </a>
+            </div>
+          </li>
+          <li class="nav-item mb-5">
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/"
+              target="_blank">
+              <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
+              <span>Support</span>
+              <i class="feather icon-external-link ms-auto text-muted small"></i>
+            </a>
+          </li>
+        </ul>
+
+        <!-- Support Card -->
+        <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
+          <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
+          <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
+          <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
+          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold"
+            style="color: #de511a;">
+            Contacter le support
+          </a>
+        </div>
+
+        <!-- Version -->
+        <div class="version text-center">
+          <span class="badge bg-light text-muted fw-normal px-3 py-2">
+            Gestion des notes de frais
+          </span>
+        </div>
+      </div>
+    </ng-scrollbar>
+  </aside>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content py-4 px-lg-4">
+    <div class="container-fluid">
+
+      <!-- Page Header -->
+      <div class="page-header mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h1 class="display-6 fw-semibold mb-2" style="color: #de511a;">
+              <i class="feather icon-users me-2"></i>Mon Profil
+            </h1>
+            <p class="lead text-muted mb-0">Gérez vos informations personnelles</p>
+          </div>
+          <button class="btn btn-outline-secondary" (click)="goBack()">
+            <i class="feather icon-arrow-left me-2"></i>Retour
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div *ngIf="loading" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+        <p class="text-muted mt-3">Chargement de votre profil...</p>
+      </div>
+
+      <!-- Formulaire -->
+      <div class="card border-0 shadow-sm" *ngIf="!loading">
+        <div class="card-body p-4">
+
+          <!-- Messages d'erreur/succès -->
+          <div *ngIf="error && !showSuccessModal" class="alert alert-danger d-flex align-items-center mb-4">
+            <i class="feather icon-alert-triangle me-2"></i>
+            <div>{{ error }}</div>
+          </div>
+
+          <form [formGroup]="profileForm" (ngSubmit)="onSubmit()">
+            <!-- ✅ NOUVEAU CHAMP USERNAME (READONLY) -->
+            <div class="row">
+              <div class="col-12 mb-3">
+                <label class="form-label">Nom d'utilisateur</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light border-end-0">
+                    <i class="feather icon-user" style="color: #de511a;"></i>
+                  </span>
+                  <input type="text" class="form-control bg-light" formControlName="username" readonly >
+                </div>
+                <small class="text-muted">
+                  <i class="feather icon-info me-1"></i>
+                  Le nom d'utilisateur ne peut pas être modifié
+                </small>
+              </div>
+            </div>
+            <!-- Grille pour meilleure présentation -->
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label">Prénom <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" formControlName="firstName" [readonly]="!editMode"
+                  [class.is-invalid]="profileForm.get('firstName')?.invalid && profileForm.get('firstName')?.touched">
+                <div class="invalid-feedback" *ngIf="profileForm.get('firstName')?.hasError('required')">
+                  Le prénom est requis
+                </div>
+              </div>
+
+              <div class="col-md-6 mb-3">
+                <label class="form-label">Nom <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" formControlName="lastName" [readonly]="!editMode"
+                  [class.is-invalid]="profileForm.get('lastName')?.invalid && profileForm.get('lastName')?.touched">
+                <div class="invalid-feedback" *ngIf="profileForm.get('lastName')?.hasError('required')">
+                  Le nom est requis
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Email <span class="text-danger">*</span></label>
+              <input type="email" class="form-control" formControlName="email" [readonly]="!editMode"
+                [class.is-invalid]="profileForm.get('email')?.invalid && profileForm.get('email')?.touched">
+              <div class="invalid-feedback" *ngIf="profileForm.get('email')?.hasError('required')">
+                L'email est requis
+              </div>
+              <div class="invalid-feedback" *ngIf="profileForm.get('email')?.hasError('email')">
+                Email invalide
+              </div>
+            </div>
+
+            <div class="row">
+              <!-- ✅ CHAMP DÉPARTEMENT AVEC AFFICHAGE CONDITIONNEL -->
+              <div class="row" *ngIf="departmentName && departmentName !== 'Non assigné'">
+                <div class="col-12 mb-3">
+                  <label class="form-label">Département</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0">
+                      <i class="feather icon-briefcase text-primary"></i>
+                    </span>
+                    <input type="text" class="form-control bg-light fw-medium" [value]="departmentName" readonly
+                      disabled style="color: #de511a;">
+                  </div>
+                  <small class="text-muted">
+                    <i class="feather icon-info me-1"></i>
+                    Le département est géré par votre administrateur
+                  </small>
+                </div>
+              </div>
+
+              <!-- Message si pas de département -->
+              <div class="row" *ngIf="!departmentName || departmentName === 'Non assigné'">
+                <div class="col-12 mb-3">
+                  <label class="form-label">Département</label>
+                  <div class="alert alert-info bg-light border-0 py-2 mb-0">
+                    <i class="feather icon-info me-2"></i>
+                    <span>Aucun département assigné</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- BOUTONS D'ACTION - Modifier et Changer mot de passe sur la même ligne -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+              <!-- Bouton Changer le mot de passe à gauche -->
+              <button type="button" class="btn btn-outline-primary" (click)="openPasswordModal()">
+                <i class="feather icon-lock me-2"></i>Changer le mot de passe
+              </button>
+
+              <!-- Bouton Modifier à droite (visible seulement si pas en mode édition) -->
+              <button type="button" class="btn btn-primary" (click)="toggleEditMode()" *ngIf="!editMode">
+                <i class="feather icon-edit-2 me-2"></i>Modifier
+              </button>
+            </div>
+
+            <!-- Boutons d'action en mode édition (centrés ou à droite selon préférence) -->
+            <div class="d-flex justify-content-end gap-2 mb-4" *ngIf="editMode">
+              <button type="button" class="btn btn-secondary" (click)="cancelEdit()">
+                <i class="feather icon-x me-2"></i>Annuler
+              </button>
+              <button type="submit" class="btn btn-success" [disabled]="submitting || profileForm.invalid">
+                <span *ngIf="submitting">
+                  <span class="spinner-border spinner-border-sm me-2"></span>
+                  Enregistrement...
+                </span>
+                <span *ngIf="!submitting">
+                  <i class="feather icon-save me-2"></i>Enregistrer
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== MOBILE SIDEBAR ===== -->
+<div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" style="z-index: 1040;">
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title" style="color: #de511a;">
+      <i class="feather icon-menu me-2"></i>
+      Menu
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <ul class="nav flex-column">
+      <li class="nav-item mb-2">
+        <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+        <div class="nav-group ps-3">
+          <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/" data-bs-dismiss="offcanvas">
+            <i class="feather icon-home me-3 text-primary"></i>
+            <span>Accueil</span>
+          </a>
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes"
+            data-bs-dismiss="offcanvas">
+            <i class="feather icon-file-text me-3 text-primary"></i>
+            <span>Les notes de frais</span>
+          </a>
+        </div>
+      </li>
+      <li class="nav-item mb-4">
+        <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+        <div class="nav-group ps-3">
+          <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules" data-bs-dismiss="offcanvas">
+            <i class="feather icon-info me-3 text-info"></i>
+            <span>Règles de remboursement</span>
+          </a>
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact" data-bs-dismiss="offcanvas">
+            <i class="feather icon-mail me-3 text-info"></i>
+            <span>Contact</span>
+          </a>
+        </div>
+      </li>
+      <!-- Section Mon Compte dans le menu mobile -->
+      <li class="nav-item mb-4">
+        <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+        <div class="nav-group ps-3">
+          <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-profile"
+            data-bs-dismiss="offcanvas">
+            <i class="feather icon-user me-3 text-primary"></i>
+            <span>Mon Profil</span>
+          </a>
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()"
+            data-bs-dismiss="offcanvas">
+            <i class="feather icon-settings me-3 text-primary"></i>
+            <span>Paramètres</span>
+          </a>
+        </div>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- Modal de changement de mot de passe -->
+<app-password-modal *ngIf="showPasswordModal" [error]="passwordError" (confirm)="onPasswordChange($event)"
+  (close)="closePasswordModal()">
+</app-password-modal>
+
+<!-- Modal de succès -->
+<app-success-modal *ngIf="showSuccessModal" [message]="successMessage" [details]="successDetails"
+  (close)="closeSuccessModal()">
+</app-success-modal>
+
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm" style="z-index: 1070;">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

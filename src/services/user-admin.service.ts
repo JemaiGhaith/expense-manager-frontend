@@ -2,14 +2,15 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { UserDto } from './user-api.service';
+
 export interface UserCreateDTO {
   username: string;
   email: string;
   firstName: string;
   lastName: string;
   password: string;
-  enabled: boolean;              // ✅ AJOUTÉ
-  emailVerified: boolean;         // ✅ AJOUTÉ
+  enabled: boolean;
+  emailVerified: boolean;
   departmentId?: number | null;
   realmRoles?: string[];
 }
@@ -19,11 +20,13 @@ export interface UserCreateResponse {
   message: string;
   username: string;
 }
+
 export interface UserUpdateResponse {
   id: string;
   message: string;
   username: string;
 }
+
 export interface UserUpdateDTO {
   firstName: string;
   lastName: string;
@@ -32,9 +35,21 @@ export interface UserUpdateDTO {
   emailVerified: boolean;
   departmentId?: number | null;
   realmRoles?: string[];
-  // Le mot de passe est optionnel en mise à jour
   password?: string;
 }
+
+export interface EmailCredentialsDTO {
+  to: string;
+  username: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role?: string;
+  departmentName?: string;
+  loginUrl?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -56,17 +71,20 @@ export class UserAdminService {
       firstName: userData.firstName,
       lastName: userData.lastName,
       password: userData.password,
-      enabled: userData.enabled,              // ✅ AJOUTÉ
-      emailVerified: userData.emailVerified,    // ✅ AJOUTÉ
+      enabled: userData.enabled,
+      emailVerified: userData.emailVerified,
       realmRoles: userData.realmRoles || ['EMPLOYEE']
     };
 
-    // Ajouter departmentId comme attribut si présent
+    // ✅ CORRECTION: Le backend utilise getAttributes() qui lit depuis user.getAttributes()
+    // Donc on doit mettre departmentId dans l'objet attributes
     if (userData.departmentId) {
       payload.attributes = {
         departmentId: [userData.departmentId.toString()]
       };
     }
+
+    console.log('📤 Payload envoyé au backend (création):', payload);
 
     return this.http.post<UserCreateResponse>(this.BASE_URL, payload, {
       headers: {
@@ -98,7 +116,7 @@ export class UserAdminService {
     );
   }
 
-   // ✅ RÉCUPÉRER UN UTILISATEUR PAR ID
+  // ✅ RÉCUPÉRER UN UTILISATEUR PAR ID
   getUserById(id: string): Observable<UserDto> {
     const token = localStorage.getItem('kc_token');
     return this.http.get<UserDto>(`${this.BASE_URL}/${id}`, {
@@ -126,12 +144,14 @@ export class UserAdminService {
       payload.password = userData.password;
     }
 
-    // Ajouter departmentId comme attribut si présent
+    // ✅ CORRECTION: Le backend utilise getAttributes() qui lit depuis user.getAttributes()
     if (userData.departmentId) {
       payload.attributes = {
         departmentId: [userData.departmentId.toString()]
       };
     }
+
+    console.log('📤 Payload de mise à jour:', payload);
 
     return this.http.put<UserUpdateResponse>(`${this.BASE_URL}/${id}`, payload, {
       headers: {
@@ -142,12 +162,23 @@ export class UserAdminService {
   }
 
   // ✅ SUPPRIMER UN UTILISATEUR
-deleteUser(id: string): Observable<any> {
-  const token = localStorage.getItem('kc_token');
-  return this.http.delete(`${this.BASE_URL}/${id}`, {
-    headers: {
-      Authorization: `Bearer ${token || ''}`
-    }
-  });
-}
+  deleteUser(id: string): Observable<any> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.delete(`${this.BASE_URL}/${id}`, {
+      headers: {
+        Authorization: `Bearer ${token || ''}`
+      }
+    });
+  }
+
+  //=====================EMAIL==================================================
+  sendCredentialsEmail(credentials: EmailCredentialsDTO): Observable<any> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.post(`${this.BASE_URL}/email/send-credentials`, credentials, {
+      headers: {
+        Authorization: `Bearer ${token || ''}`,
+        'Content-Type': 'application/json'
+      }
+    });
+  }
 }

@@ -10,7 +10,7 @@
     <!-- Navigation -->
     <nav id="navmenu" class="navmenu">
       <ul>
-        <li><a [routerLink]="['/employee-home']" class="active">Accueil</a></li>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
         <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
@@ -141,13 +141,15 @@
           
           <li><hr class="dropdown-divider"></li>
           <li>
-            <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-user me-2"></i> Mon profil
+            <a class="dropdown-item d-flex align-items-center" routerLink="/employee-profile">
+              <i class="feather icon-user me-2"></i>
+              Mon profil
             </a>
           </li>
           <li>
             <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-settings me-2"></i> Paramètres
+              <i class="feather icon-settings me-2"></i>
+              Paramètres
             </a>
           </li>
           <li>
@@ -158,15 +160,17 @@
           <li><hr class="dropdown-divider"></li>
           <li>
             <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
-              <i class="feather icon-log-out me-2"></i> Déconnexion
+              <i class="feather icon-log-out me-2"></i>
+              Déconnexion
             </a>
           </li>
         </ul>
       </div>
+
     </div>
+
   </div>
 </header>
-
 <!-- ===== MAIN CONTENT ===== -->
 <main class="main-content">
   <div class="container-lg py-5 mt-5">

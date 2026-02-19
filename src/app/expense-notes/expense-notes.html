@@ -17,8 +17,7 @@
       <!-- Right: User Menu avec sélecteur de devise -->
       <div class="d-flex align-items-center">
         
-        <!-- CURRENCY SELECTOR -->
-        <!-- CURRENCY SELECTOR avec icône Bootstrap -->
+<!-- CURRENCY SELECTOR avec icône Bootstrap -->
 <div class="dropdown me-3">
   <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
           data-bs-toggle="dropdown" aria-expanded="false">
@@ -48,26 +47,27 @@
     </li>
   </ul>
 </div>
-
-        <!-- User Info -->
+        <!-- User Menu -->
         <div class="dropdown me-3">
           <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
                   data-bs-toggle="dropdown" aria-expanded="false">
-            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px;">
+            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
               <i class="feather icon-user" style="font-size: 1rem;"></i>
             </div>
             <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">Manager</span>
             <i class="feather icon-chevron-down ms-1 small"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-            <li><a class="dropdown-item" href="#"><i class="feather icon-user me-2"></i> Mon profil</a></li>
-            <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+ <li>
+        <a class="dropdown-item" routerLink="/manager-profile">
+          <i class="feather icon-user me-2"></i> Mon profil
+        </a>
+      </li>
+                  <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
           </ul>
         </div>
-
-        <!-- Logout Button (mobile) -->
         <button class="btn btn-outline-light btn-sm d-lg-none" (click)="logout()">
           <i class="feather icon-log-out"></i>
         </button>
@@ -113,7 +113,22 @@
               </a>
             </div>
           </li>
-
+          <!-- Dans la sidebar, après Documentation et avant Support -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+            <div class="nav-group ps-3">
+              <!-- BOUTON PROFIL (actif) -->
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/manager-profile" routerLinkActive="active">
+                <i class="feather icon-user me-3 text-primary"></i>
+                <span>Mon Profil</span>
+              </a>
+              <!-- BOUTON PARAMÈTRES -->
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()">
+                <i class="feather icon-settings me-3 text-primary"></i>
+                <span>Paramètres</span>
+              </a>
+            </div>
+          </li>
           <!-- Direct Link: Support -->
           <li class="nav-item mb-5">
             <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
@@ -299,8 +314,16 @@
                   <tr *ngFor="let note of paginatedNotes" (click)="selectNote(note)" style="cursor: pointer;">
                     <td class="fw-semibold">#{{ note.id }}</td>
                     <td>{{ note.employeeId }}</td>
-                    <td>{{ users[note.employeeId] }}</td>
-                    <td>{{ getProjectName(note.projectId) }}</td>
+                    <td>
+                      <span class="employee-name-link" (click)="$event.stopPropagation(); openUserDetailsPopup(note.employeeId)">
+                        {{ users[note.employeeId] || 'Chargement...' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="project-name-link" (click)="$event.stopPropagation(); viewProjectDetails(note.projectId)">
+                        {{ getProjectName(note.projectId) }}
+                      </span>
+                    </td>
                     <td>{{ note.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
                     <td class="fw-bold">{{ getConvertedAmount(note.totalAmount || 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</td>
                     <td>
@@ -377,13 +400,435 @@
   [projects]="projects"
   [users]="users"
   [expenseApi]="expenseApi"
-  [isManager]="isManager"
+  [isManager]="isCurrentUserManager"
   (close)="onDetailsPopupClose()"
   (validate)="onValidateNote($event)"
   (reject)="onRejectNote($event)"
   (previewFile)="onPreviewFile($event)">
 </app-details-popup>
 
+<!-- ===== POPUP DÉTAILS UTILISATEUR ===== -->
+<div class="user-details-popup-overlay" *ngIf="showUserDetailsPopup" (click)="closeUserDetailsPopup()">
+  <div class="user-details-popup" (click)="$event.stopPropagation()">
+    
+    <!-- En-tête du popup -->
+    <div class="popup-header" *ngIf="selectedUser">
+      <div class="d-flex align-items-center">
+        <div class="popup-avatar me-3" [ngStyle]="{'background-color': getUserColor(selectedUser)}">
+          {{ getInitials(selectedUser) }}
+        </div>
+        <div>
+          <h5 class="mb-1 fw-semibold">{{ selectedUser.firstName || '' }} {{ selectedUser.lastName || '' }}</h5>
+          <p class="text-muted small mb-0">&#64;{{ selectedUser.username || '' }}</p>
+        </div>
+      </div>
+      <button class="btn-close" (click)="closeUserDetailsPopup()"></button>
+    </div>
+
+    <!-- Corps du popup -->
+    <div class="popup-body" *ngIf="selectedUser">
+      
+      <!-- Informations générales -->
+      <div class="info-section">
+        <h6 class="section-title">
+          <i class="feather icon-info me-2"></i>Informations générales
+        </h6>
+        
+        <div class="info-grid">
+          <!-- Email avec actions -->
+          <div class="info-item full-width" *ngIf="selectedUser.email">
+            <span class="info-label">
+              <i class="feather icon-mail text-primary"></i>
+              Email
+            </span>
+            <div class="info-value email-actions">
+              <span class="email-text">{{ selectedUser.email }}</span>
+              <div class="action-buttons">
+                <a [href]="'mailto:' + selectedUser.email" 
+                   class="action-btn" 
+                   title="Envoyer un email"
+                   target="_blank">
+                  <i class="feather icon-mail"></i>
+                </a>
+                <button class="action-btn" 
+                        (click)="copyToClipboard(selectedUser.email)"
+                        title="Copier l'adresse email">
+                  <i class="feather icon-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rôle -->
+          <div class="info-item">
+            <span class="info-label">
+              <i class="feather icon-shield text-success"></i>
+              Rôle
+            </span>
+            <span class="info-value">
+              <span class="badge role-badge" [ngClass]="{
+                'badge-admin': isAdmin(selectedUser),
+                'badge-manager': isUserManager(selectedUser),
+                'badge-employee': !isAdmin(selectedUser) && !isUserManager(selectedUser)
+              }">
+                <i class="feather" [ngClass]="{
+                  'icon-shield': isAdmin(selectedUser),
+                  'icon-users': isUserManager(selectedUser),
+                  'icon-user': !isAdmin(selectedUser) && !isUserManager(selectedUser)
+                }"></i>
+                {{ getRoleDisplay(selectedUser) }}
+              </span>
+            </span>
+          </div>
+
+          <!-- Statut -->
+          <div class="info-item">
+            <span class="info-label">
+              <i class="feather icon-activity text-warning"></i>
+              Statut
+            </span>
+            <span class="info-value">
+              <span class="badge" [ngClass]="selectedUser.enabled ? 'badge-active' : 'badge-inactive'">
+                <i class="feather" [ngClass]="selectedUser.enabled ? 'icon-check-circle' : 'icon-x-circle'"></i>
+                {{ selectedUser.enabled ? 'Actif' : 'Inactif' }}
+              </span>
+            </span>
+          </div>
+
+          <!-- DÉPARTEMENT - AJOUTÉ -->
+          <div class="info-item full-width" *ngIf="selectedUser.departmentId">
+            <span class="info-label">
+              <i class="feather icon-grid text-info"></i>
+              Département
+            </span>
+            <span class="info-value">
+              <span class="department-badge">
+                <i class="feather icon-grid me-1"></i>
+                {{ getDepartmentName(selectedUser.departmentId) }}
+              </span>
+              <button class="action-btn ms-2" 
+                      (click)="viewDepartmentDetails(selectedUser.departmentId)"
+                      title="Voir les détails du département">
+                <i class="feather icon-external-link"></i>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Identifiants système -->
+      <div class="info-section system-section">
+        <h6 class="section-title">
+          <i class="feather icon-hash me-2"></i>Identifiants système
+        </h6>
+        
+        <div class="info-grid">
+          <!-- ID Utilisateur -->
+          <div class="info-item full-width" *ngIf="selectedUser.id">
+            <span class="info-label">
+              <i class="feather icon-key text-danger"></i>
+              ID Utilisateur
+            </span>
+            <div class="info-value code-value">
+              <code>{{ selectedUser.id }}</code>
+              <button class="action-btn ms-2" 
+                      (click)="copyToClipboard(selectedUser.id)"
+                      title="Copier l'ID">
+                <i class="feather icon-copy"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pied du popup -->
+    <div class="popup-footer">
+      <button class="btn btn-outline-secondary" (click)="closeUserDetailsPopup()">
+        Fermer
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== POPUP DÉTAILS PROJET ===== -->
+<div class="project-details-popup-overlay" *ngIf="showProjectDetailsPopup" (click)="closeProjectDetailsPopup()">
+  <div class="project-details-popup" (click)="$event.stopPropagation()">
+    
+    <!-- En-tête -->
+    <div class="popup-header" *ngIf="selectedProject">
+      <div class="d-flex align-items-center">
+        <div class="project-avatar me-3" [ngStyle]="{'background': getProjectStatusColor(selectedProject.status)}">
+          <i class="feather icon-folder"></i>
+        </div>
+        <div>
+          <h5 class="mb-1 fw-semibold">{{ selectedProject.name }}</h5>
+          <p class="text-muted small mb-0">{{ selectedProject.code }}</p>
+        </div>
+      </div>
+      <button class="btn-close" (click)="closeProjectDetailsPopup()"></button>
+    </div>
+
+    <!-- Corps -->
+    <div class="popup-body" *ngIf="selectedProject">
+      
+      <!-- Informations générales -->
+      <div class="info-section">
+        <h6 class="section-title">
+          <i class="feather icon-info me-2"></i>Informations générales
+        </h6>
+        
+        <div class="info-grid">
+          <!-- Statut (toujours présent) -->
+          <div class="info-item">
+            <span class="info-label">
+              <i class="feather icon-activity text-warning"></i>
+              Statut
+            </span>
+            <span class="info-value">
+              <span class="badge" [ngClass]="getProjectStatusClass(selectedProject.status)">
+                <i class="feather" [ngClass]="getProjectStatusIcon(selectedProject.status)"></i>
+                {{ getProjectStatusLabel(selectedProject.status) }}
+              </span>
+            </span>
+          </div>
+
+          <!-- Description (si existe) -->
+          <div class="info-item full-width" *ngIf="selectedProject.description">
+            <span class="info-label">
+              <i class="feather icon-align-left text-primary"></i>
+              Description
+            </span>
+            <div class="info-value description-text">
+              {{ selectedProject.description }}
+            </div>
+          </div>
+
+          <!-- Département (toujours présent) -->
+            <div class="info-item full-width" *ngIf="selectedProject.departmentId">
+            <span class="info-label">
+              <i class="feather icon-grid text-info"></i>
+              Département
+            </span>
+            <span class="info-value">
+              <span class="department-badge">
+                <i class="feather icon-grid me-1"></i>
+                {{ getDepartmentName(selectedProject.departmentId) }}
+              </span>
+              <button class="action-btn ms-2" 
+                      (click)="viewDepartmentDetails(selectedProject.departmentId)"
+                      title="Voir les détails du département">
+                <i class="feather icon-external-link"></i>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Budget et Dates (si existent) - VERSION CORRIGÉE -->
+      <div class="info-section" *ngIf="selectedProject.budget || selectedProject.startDate || selectedProject.endDate">
+        <h6 class="section-title">
+          <i class="feather icon-dollar-sign me-2"></i>Budget et période
+        </h6>
+        
+        <!-- Budget (ligne 1) -->
+        <div class="budget-row" *ngIf="selectedProject.budget">
+          <div class="budget-item">
+            <span class="info-label">
+              <i class="feather icon-dollar-sign text-success"></i>
+              Budget
+            </span>
+            <span class="info-value budget-value">
+              {{ getConvertedAmount(selectedProject.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+            </span>
+          </div>
+        </div>
+        
+        <!-- Dates (ligne 2) - deux colonnes côte à côte -->
+        <div class="dates-row" *ngIf="selectedProject.startDate || selectedProject.endDate">
+          <!-- Date début -->
+          <div class="date-item" *ngIf="selectedProject.startDate">
+            <span class="info-label">
+              <i class="feather icon-calendar text-primary"></i>
+              Date début
+            </span>
+            <span class="info-value">
+              {{ selectedProject.startDate | date:'dd/MM/yyyy' }}
+            </span>
+          </div>
+          
+          <!-- Date fin -->
+          <div class="date-item" *ngIf="selectedProject.endDate">
+            <span class="info-label">
+              <i class="feather icon-calendar text-danger"></i>
+              Date fin
+            </span>
+            <span class="info-value">
+              {{ selectedProject.endDate | date:'dd/MM/yyyy' }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <!-- Identifiants système (toujours présents) -->
+      <div class="info-section system-section">
+        <h6 class="section-title">
+          <i class="feather icon-hash me-2"></i>Identifiants système
+        </h6>
+        
+        <div class="info-grid">
+          <!-- ID Projet -->
+          <div class="info-item full-width">
+            <span class="info-label">
+              <i class="feather icon-key text-danger"></i>
+              ID Projet
+            </span>
+            <div class="info-value code-value">
+              <code>{{ selectedProject.id }}</code>
+              <button class="action-btn ms-2" 
+                      (click)="copyToClipboard(selectedProject.id)"
+                      title="Copier l'ID">
+                <i class="feather icon-copy"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pied -->
+    <div class="popup-footer">
+      <button class="btn btn-outline-secondary" (click)="closeProjectDetailsPopup()">
+        Fermer
+      </button>
+    </div>
+  </div>
+</div>
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT ===== -->
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT ===== -->
+<div class="department-details-popup-overlay" *ngIf="showDepartmentDetailsPopup" (click)="closeDepartmentDetailsPopup()">
+  <div class="modal-overlay" (click)="closeDepartmentDetailsPopup()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      
+      <!-- Header -->
+      <div class="modal-header">
+        <div class="header-title">
+          <i class="feather icon-grid"></i>
+          <h3>{{ selectedDepartment?.name || 'Département' }}</h3>
+          <span class="department-code" *ngIf="selectedDepartment?.code">{{ selectedDepartment?.code }}</span>
+        </div>
+        <button class="btn-close" (click)="closeDepartmentDetailsPopup()">
+          <i class="feather icon-x"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body" *ngIf="selectedDepartment">
+        
+        <!-- Loading State -->
+        <div *ngIf="loadingDepartmentDetails" class="loading-state">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Chargement...</span>
+          </div>
+          <p>Chargement des détails du département...</p>
+        </div>
+
+        <!-- Content -->
+        <ng-container *ngIf="!loadingDepartmentDetails">
+          
+          <!-- Status Badge -->
+          <div class="status-row">
+            <span class="badge" [ngClass]="selectedDepartment?.status === 'ACTIF' ? 'badge-active' : 'badge-inactive'">
+              <i class="feather" [ngClass]="selectedDepartment?.status === 'ACTIF' ? 'icon-check-circle' : 'icon-x-circle'"></i>
+              {{ selectedDepartment?.status === 'ACTIF' ? 'Actif' : 'Inactif' }}
+            </span>
+            <span class="dept-id">#{{ selectedDepartment?.id }}</span>
+          </div>
+
+          <!-- Description -->
+          <div class="info-row" *ngIf="selectedDepartment?.description">
+            <div class="info-label">
+              <i class="feather icon-file-text"></i>
+              <span>Description</span>
+            </div>
+            <div class="info-value description">
+              {{ selectedDepartment?.description }}
+            </div>
+          </div>
+
+          <!-- Contact Email - AVEC ACTIONS COMPLÈTES -->
+          <div class="info-row" *ngIf="selectedDepartment?.email">
+            <div class="info-label">
+              <i class="feather icon-mail"></i>
+              <span>Email</span>
+            </div>
+            <div class="info-value email-actions">
+              <span class="email-text">{{ selectedDepartment?.email }}</span>
+              <div class="action-buttons">
+                <a [href]="'mailto:' + selectedDepartment?.email" 
+                   class="action-btn" 
+                   title="Envoyer un email"
+                   target="_blank">
+                  <i class="feather icon-mail"></i>
+                </a>
+                <button class="action-btn" 
+                        (click)="copyToClipboard(selectedDepartment?.email ?? '')"
+                        title="Copier l'adresse email">
+                  <i class="feather icon-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phone -->
+          <div class="info-row" *ngIf="selectedDepartment?.phone">
+            <div class="info-label">
+              <i class="feather icon-phone"></i>
+              <span>Téléphone</span>
+            </div>
+            <div class="info-value">{{ selectedDepartment?.phone }}</div>
+          </div>
+
+          <!-- Location -->
+          <div class="info-row" *ngIf="selectedDepartment?.location">
+            <div class="info-label">
+              <i class="feather icon-map-pin"></i>
+              <span>Localisation</span>
+            </div>
+            <div class="info-value">{{ selectedDepartment?.location }}</div>
+          </div>
+
+          <!-- Dates -->
+          <div class="info-row" *ngIf="selectedDepartment?.createdAt">
+            <div class="info-label">
+              <i class="feather icon-clock"></i>
+              <span>Création</span>
+            </div>
+            <div class="info-value">{{ formatDate(selectedDepartment?.createdAt) }}</div>
+          </div>
+
+          <div class="info-row" *ngIf="selectedDepartment?.updatedAt">
+            <div class="info-label">
+              <i class="feather icon-edit-2"></i>
+              <span>Modification</span>
+            </div>
+            <div class="info-value">{{ formatDate(selectedDepartment?.updatedAt) }}</div>
+          </div>
+
+        </ng-container>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer">
+        <button class="btn-close-modal" (click)="closeDepartmentDetailsPopup()">
+          <i class="feather icon-x me-1"></i>Fermer
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<!-- ===== MODAL REFUS ===== -->
+<!-- ... (le reste du HTML reste inchangé) ... -->
 <!-- ===== MODAL REFUS ===== -->
 <div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true" [class.show]="showRejectModal" 
      [style.display]="showRejectModal ? 'block' : 'none'">
