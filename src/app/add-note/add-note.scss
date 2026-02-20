@@ -468,3 +468,104 @@
 .category-box.other {
   border-left-color: #6c757d;
 }
+// Styles pour la section accord
+.accord-section {
+  .drop-zone {
+    border: 2px dashed #dee2e6;
+    border-radius: 1rem;
+    background-color: white;
+    transition: all 0.3s ease;
+    cursor: pointer;
+
+    &:hover {
+      border-color: #de511a;
+      background-color: rgba(222, 81, 26, 0.02);
+    }
+
+    &.drag-over {
+      border-color: #de511a;
+      background-color: rgba(222, 81, 26, 0.05);
+      transform: scale(1.02);
+    }
+
+    .file-preview {
+      background-color: #f8f9fa;
+      border-radius: 0.75rem;
+      
+      .file-icon {
+        i {
+          color: #de511a;
+        }
+      }
+    }
+  }
+}
+
+// Styles pour les checkboxes de confirmation
+.confirmation-section {
+  .confirmation-item {
+    background-color: white;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    
+    .form-check {
+      padding-left: 1.8rem;
+      
+      .form-check-input {
+        width: 1.2rem;
+        height: 1.2rem;
+        margin-left: -1.8rem;
+        
+        &:checked {
+          background-color: #de511a;
+          border-color: #de511a;
+        }
+      }
+      
+      .form-check-label {
+        font-size: 0.95rem;
+        color: #495057;
+      }
+    }
+  }
+
+  .confirmation-summary {
+    .progress {
+      background-color: #e9ecef;
+      border-radius: 1rem;
+      
+      .progress-bar {
+        background-color: #de511a;
+        transition: width 0.3s ease;
+      }
+    }
+  }
+}
+
+// Animation pour les checkboxes
+@keyframes checkPop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.form-check-input:checked {
+  animation: checkPop 0.3s ease;
+}
+
+// Badge de progression
+.badge {
+  &.bg-success {
+    background-color: #28a745 !important;
+  }
+  &.bg-warning {
+    background-color: #ffc107 !important;
+    color: #212529 !important;
+  }
+}

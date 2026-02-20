@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import {  ExpenseLine, Project } from '../app/add-note/add-note';
+import { ExpenseLine, Project } from '../app/add-note/add-note';
 import { Category, ExpenseNote } from '../app/model/expense-note.model';
 
 @Injectable({
@@ -15,144 +15,183 @@ export class ExpenseApiService {
   constructor(private http: HttpClient) { }
 
   // =====================
+  // UTILS - Récupération du token
+  // =====================
+  private getToken(): string {
+    return localStorage.getItem('kc_token') || '';
+  }
+
+  private getHeaders() {
+    return {
+      headers: {
+        'Authorization': `Bearer ${this.getToken()}`
+      }
+    };
+  }
+
+  // =====================
   // PROJECTS
   // =====================
   getProjects(): Observable<Project[]> {
-    const token = localStorage.getItem('kc_token'); // get the token
     return this.http.get<any[]>(
       `${this.BASE_URL}/projects`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-        }
-      }
+      this.getHeaders()
     );
   }
-
-
 
   getProjectById(id: number): Observable<Project> {
-    const token = localStorage.getItem('kc_token');
-
     return this.http.get<Project>(
       `${this.BASE_URL}/projects/${id}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}`
-        }
-      }
+      this.getHeaders()
     );
   }
 
+  getProjectsByDepartment(departmentId: number): Observable<Project[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/projects/by-department/${departmentId}`,
+      this.getHeaders()
+    );
+  }
 
   // =====================
   // CATEGORIES
   // =====================
   getCategories(): Observable<Category[]> {
-    const token = localStorage.getItem('kc_token'); // get the token
     return this.http.get<any[]>(
       `${this.BASE_URL}/categories`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-        }
-      }
+      this.getHeaders()
     );
   }
 
   getCategoryById(id: number): Observable<Category> {
-    const token = localStorage.getItem('kc_token');
-
-    return this.http.get<Project>(
+    return this.http.get<Category>(
       `${this.BASE_URL}/categories/${id}`,
+      this.getHeaders()
+    );
+  }
+
+  // =====================
+  // EXPENSE NOTES
+  // =====================
+  submitExpenseNote(payload: any): Observable<any> {
+    console.log('format envoyé !!!!!!', payload);
+    return this.http.post(
+      `${this.BASE_URL}/expenses`, 
+      payload, 
       {
-        headers: {
-          Authorization: `Bearer ${token || ''}`
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.getToken()}`
         }
       }
     );
   }
 
- 
-  // =====================
-  // EXPENSE NOTE (PLUS TARD)
-  // =====================
-
-submitExpenseNote(payload: any): Observable<any> {
-    console.log('format envoyéééé !!!!!!',payload);
-
-  return this.http.post(`${this.BASE_URL}/expenses`, payload, {
-    headers: { 'Content-Type': 'application/json' }
-  });
-}
-
-  // expense-api.service.ts
-  getNotesByEmployee(employeeId: string) {
-    const token = localStorage.getItem('kc_token'); // get the token
-
-    return this.http.get<any[]>(
-      `http://localhost:8888/api/expenses/employee/${employeeId}`,
+  submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
+    console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
+    
+    return this.http.post(
+      `${this.BASE_URL}/expenses/upload`, 
+      formData, 
       {
         headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-        }
+          'Authorization': `Bearer ${this.getToken()}`
+        },
+        reportProgress: true,
+        observe: 'body',
+        responseType: 'json'
       }
+    );
+  }
+
+  getNotesByEmployee(employeeId: string): Observable<any[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/expenses/employee/${employeeId}`,
+      this.getHeaders()
     );
   }
 
   getAllExpenseNotes(): Observable<ExpenseNote[]> {
-    const token = localStorage.getItem('kc_token'); // get the token
     return this.http.get<any[]>(
       `${this.BASE_URL}/expenses`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}` // include token
-        }
-      }
+      this.getHeaders()
     );
   }
-getExpenseLines(noteId: number) {
-  return this.http.get<any[]>(
-    `http://localhost:8888/api/expenses/${noteId}/lines`
+
+  getExpenseLines(noteId: number): Observable<any[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/expenses/${noteId}/lines`,
+      this.getHeaders()
+    );
+  }
+
+  getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
+    return this.http.get<ExpenseLine[]>(
+      `${this.BASE_URL}/expenses/${noteId}/lines`,
+      this.getHeaders()
+    );
+  }
+
+  validateExpenseNote(noteId: number): Observable<ExpenseNote> {
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/validate/${noteId}`,
+      {},
+      this.getHeaders()
+    );
+  }
+
+  refuseExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/refuse/${noteId}?comment=${encodeURIComponent(comment)}`,
+      {},
+      this.getHeaders()
+    );
+  }
+
+  getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
+    return this.http.get<number>(
+      `${this.BASE_URL}/expenses/total?employeeId=${employeeId}&date=${date}`,
+      this.getHeaders()
+    );
+  }
+
+  // =====================
+  // GESTION DES FICHIERS
+  // =====================
+// In your expense-api.service.ts
+downloadFile(employeeId: number | string, filePath: string): Observable<Blob> {
+  // filePath already contains the type folder (e.g., "accords/filename.pdf" or "factures/filename.pdf")
+  const token = localStorage.getItem('kc_token');
+  
+  // Split the path to get type and filename
+  const parts = filePath.split('/');
+  const type = parts[0]; // "accords" or "factures"
+  const filename = parts.slice(1).join('/'); // The rest of the path
+  
+  return this.http.get(
+    `${this.BASE_URL}/expenses/files/${employeeId}/${type}/${filename}`,
+    { 
+      responseType: 'blob',
+      headers: { Authorization: `Bearer ${token || ''}` }
+    }
   );
 }
-  submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
-    console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
-    
-    // CORRECTION: Le bon endpoint est /expenses/upload (pas /upload)
-    return this.http.post(`${this.BASE_URL}/expenses/upload`, formData, {
-      reportProgress: true,
-      observe: 'body',
-      responseType: 'json'
-    });
-  }
-// Dans expense-api.service.ts
- // =====================
-  // GESTION DES FICHIERS - LOGIQUE COMPLÈTE
-  // =====================
 
-  /**
-   * Télécharge un fichier et retourne le Blob
-   */
-  downloadFile(employeeId: number | string, filename: string): Observable<Blob> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get(
-      `${this.BASE_URL}/expenses/files/${employeeId}/${filename}`,
-      { 
-        responseType: 'blob',
-        headers: { Authorization: `Bearer ${token || ''}` }
-      }
-    );
-  }
+getPreviewUrl(employeeId: string, filePath: string): string {
+  const token = localStorage.getItem('kc_token');
+  
+  // Split the path to get type and filename
+  const parts = filePath.split('/');
+  const type = parts[0];
+  const filename = parts.slice(1).join('/');
+  
+  const encodedEmployeeId = encodeURIComponent(employeeId);
+  const encodedType = encodeURIComponent(type);
+  const encodedFilename = encodeURIComponent(filename);
+  
+  return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedType}/${encodedFilename}`;
+}
 
-  /**
-   * Prépare l'URL pour prévisualisation (PDF/images)
-   */
-  getPreviewUrl(employeeId: string, filename: string): string {
-    const encodedEmployeeId = encodeURIComponent(employeeId);
-    const encodedFilename = encodeURIComponent(filename);
-    return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedFilename}`;
-  }
 
   /**
    * Extrait le nom du fichier depuis un chemin
@@ -169,70 +208,38 @@ getExpenseLines(noteId: number) {
   isPreviewable(filename: string): boolean {
     return /\.(pdf|jpg|jpeg|png)$/i.test(filename);
   }
-openFile(employeeId: string, filename: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const token = localStorage.getItem('kc_token');
-    
-    if (!token) {
-      reject('Token manquant');
-      return;
-    }
 
-    const url = this.getPreviewUrl(employeeId, filename);
-    
-    fetch(url, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    .then(response => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.blob();
-    })
-    .then(blob => {
-      const blobUrl = window.URL.createObjectURL(blob);
-      window.open(blobUrl, '_blank');
-      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
-      resolve();
-    })
-    .catch(error => {
-      console.error('❌ Erreur ouverture fichier:', error);
-      reject(error);
+  /**
+   * Ouvre un fichier dans un nouvel onglet
+   */
+  openFile(employeeId: string, filename: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const token = this.getToken();
+      
+      if (!token) {
+        reject('Token manquant');
+        return;
+      }
+
+      const url = this.getPreviewUrl(employeeId, filename);
+      
+      fetch(url, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.blob();
+      })
+      .then(blob => {
+        const blobUrl = window.URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank');
+        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
+        resolve();
+      })
+      .catch(error => {
+        console.error('❌ Erreur ouverture fichier:', error);
+        reject(error);
+      });
     });
-  });
-}
-// expense-api.service.ts
-getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
-  const token = localStorage.getItem('kc_token');
-  return this.http.get<number>(
-    `${this.BASE_URL}/expenses/total?employeeId=${employeeId}&date=${date}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    }
-  );
-}
-// À AJOUTER dans expense-api.service.ts
-getProjectsByDepartment(departmentId: number): Observable<Project[]> {
-  const token = localStorage.getItem('kc_token');
-  return this.http.get<any[]>(
-    `${this.BASE_URL}/projects/by-department/${departmentId}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    }
-  );
-}
-
-getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
-  return this.http.get<ExpenseLine[]>(`${this.BASE_URL}/expenses/${noteId}/lines`);
-}
-
-validateExpenseNote(noteId: number): Observable<ExpenseNote> {
-  return this.http.put<ExpenseNote>(`${this.BASE_URL}/expenses/validate/${noteId}`, {});
-}
-
-refuseExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
-  return this.http.put<ExpenseNote>(`${this.BASE_URL}/expenses/refuse/${noteId}?comment=${encodeURIComponent(comment)}`, {});
-}
+  }
 }

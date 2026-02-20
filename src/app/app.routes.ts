@@ -84,12 +84,6 @@ export const routes: Routes = [
       import('./Dashboard/dashboard-routing-wrapper.module')
         .then(m => m.DashboardRoutingModule)
   },
-  {
-  path: 'admin-profile',
-  component: AdminProfileComponent,
-  canActivate: [canActivateAuthRole],
-  data: { role: 'ADMIN' }
-},
 {
   path: 'manager-profile',
   component: ManagerProfileComponent,

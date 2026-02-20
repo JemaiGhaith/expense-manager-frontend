@@ -47,6 +47,70 @@
           </div>
         </div>
 
+        <!-- ✅ SECTION ACCORD GLOBAL DE LA SOCIÉTÉ -->
+        <div class="row mb-4" *ngIf="note?.accordPath">
+          <div class="col-12">
+            <div class="card border-0 bg-light">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <h6 class="fw-semibold mb-2">
+                      <i class="feather icon-file-text me-2" style="color: #de511a;"></i>
+                      Accord de la société
+                    </h6>
+                    <div class="d-flex align-items-center">
+                      <i [class]="getFileIcon(note?.accordPath)" class="fs-4 me-3"></i>
+                      <div>
+                        <p class="mb-0 fw-medium">{{ getFileName(note?.accordPath) }}</p>
+                        <p class="text-muted small mb-0">
+                          <i class="feather icon-info me-1"></i>
+                          Document d'accord pour cette mission
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="d-flex gap-2">
+                    <button class="btn btn-outline-success btn-sm"
+                            (click)="onPreviewAccord()"
+                            [disabled]="downloadingFile === note?.accordPath"
+                            title="Voir l'accord">
+                      <i class="feather icon-eye"></i>
+                      <span class="ms-1 d-none d-md-inline">Voir</span>
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm"
+                            (click)="onDownloadAccord()"
+                            [disabled]="downloadingFile === note?.accordPath"
+                            title="Télécharger l'accord">
+                      <span *ngIf="downloadingFile === note?.accordPath">
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                      </span>
+                      <span *ngIf="downloadingFile !== note?.accordPath">
+                        <i class="feather icon-download"></i>
+                      </span>
+                      <span class="ms-1 d-none d-md-inline">Télécharger</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Message si pas d'accord -->
+        <div class="row mb-4" *ngIf="note && !note?.accordPath">
+          <div class="col-12">
+            <div class="alert alert-warning border-0 mb-0">
+              <div class="d-flex align-items-center">
+                <i class="feather icon-alert-triangle me-3 fs-5"></i>
+                <div>
+                  <h6 class="fw-semibold mb-1">Aucun accord fourni</h6>
+                  <p class="mb-0 small">Cette note de frais n'a pas d'accord de société joint.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Montant total avec conversion -->
         <div class="alert alert-light border mb-4">
           <div class="d-flex justify-content-between align-items-center">

@@ -606,24 +606,35 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  getFileName(filePath: string): string {
-    if (!filePath) return '';
-    const parts = filePath.split(/[\/\\]/);
-    return parts[parts.length - 1];
-  }
+  // In your DetailsPopup class, update these methods:
 
-  getFileIcon(filename: string): string {
-    if (!filename) return 'bi bi-file-earmark';
-    const ext = filename.toLowerCase().split('.').pop();
-    switch (ext) {
-      case 'pdf': return 'bi bi-file-earmark-pdf text-danger';
-      case 'jpg': case 'jpeg': return 'bi bi-file-earmark-image text-primary';
-      case 'png': return 'bi bi-file-earmark-image text-success';
-      case 'doc': case 'docx': return 'bi bi-file-earmark-word text-info';
-      default: return 'bi bi-file-earmark';
-    }
+/**
+ * Get file icon class based on file extension
+ */
+getFileIcon(filename: string | null | undefined): string {
+  if (!filename) return 'bi bi-file-earmark'; // Default icon if no filename
+  const ext = filename.toLowerCase().split('.').pop();
+  switch (ext) {
+    case 'pdf': return 'bi bi-file-earmark-pdf text-danger';
+    case 'jpg': 
+    case 'jpeg': 
+    case 'png': return 'bi bi-file-earmark-image text-primary';
+    case 'doc': 
+    case 'docx': return 'bi bi-file-earmark-word text-info';
+    case 'xls':
+    case 'xlsx': return 'bi bi-file-earmark-excel text-success';
+    default: return 'bi bi-file-earmark';
   }
-  
+}
+
+/**
+ * Get filename from full path
+ */
+getFileName(filePath: string | null | undefined): string {
+  if (!filePath) return ''; // Return empty string if no path
+  const parts = filePath.split(/[\/\\]/);
+  return parts[parts.length - 1];
+}
   getFileType(filename: string): string {
     if (!filename) return 'Fichier';
     const ext = filename.toLowerCase().split('.').pop();
@@ -736,4 +747,43 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     
     return labels[fieldName] || fieldName.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1').trim();
   }
+  // Dans DetailsPopup class
+
+/**
+ * Prévisualiser l'accord
+ */
+onPreviewAccord(): void {
+  if (!this.note?.accordPath) return;
+  this.previewFile.emit(this.note.accordPath);
+}
+
+/**
+ * Télécharger l'accord
+ */
+onDownloadAccord(): void {
+  if (!this.note?.accordPath || !this.note) return;
+
+  const employeeId = this.note.employeeId;
+  const filename = this.note.accordPath;
+  this.downloadingFile = filename;
+
+  this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+    next: (blob) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.getFileName(filename);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      this.downloadingFile = null;
+    },
+    error: (err) => {
+      this.downloadingFile = null;
+      console.error('❌ Erreur téléchargement accord:', err);
+      alert('❌ Erreur lors du téléchargement de l\'accord');
+    }
+  });
+}
 }

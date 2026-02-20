@@ -32,7 +32,7 @@ export interface ExpenseLine {
   expenseDate: string;
   description: string;
   justificatifPath?: string;
-  [key: string]: any;  // Pour les champs dynamiques
+  [key: string]: any;
 }
 
 export enum ExpenseStatus {
@@ -52,6 +52,7 @@ export interface ExpenseNote {
   createdAt?: string;
   updatedAt?: string;
   noteDescription?: string;
+  accordPath?: string;
 }
 
 @Component({
@@ -94,6 +95,14 @@ export class AddNote implements OnInit {
   // Flag to prevent conversion loops
   private isUpdatingAmount = false;
 
+  // ✅ NOUVELLES PROPRIÉTÉS POUR L'ACCORD
+  accordFile: File | null = null;
+  accordFileName: string = '';
+  isAccordDragOver: boolean = false;
+
+  // ✅ CHECKBOXES DE CONFIRMATION
+  justificatifsCheckboxes: FormGroup;
+
   private readonly TUNISIA_HOLIDAYS = [
     '01-01', '14-01', '20-03', '09-04', '01-05',
     '25-07', '13-08', '15-10', '17-12'
@@ -112,10 +121,19 @@ export class AddNote implements OnInit {
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
     this.maxDate = today.toISOString().split('T')[0];
 
+    // ✅ Initialisation des checkboxes de confirmation
+    this.justificatifsCheckboxes = this.fb.group({
+      accordAdded: [false, Validators.requiredTrue],
+      accordReadable: [false, Validators.requiredTrue],
+      facturesAdded: [false, Validators.requiredTrue],
+      facturesReadable: [false, Validators.requiredTrue]
+    });
+
     this.expenseNoteForm = this.fb.group({
       projectId: ['', Validators.required],
       noteDescription: [''],
-      expenseLines: this.fb.array([this.createExpenseLine()])
+      expenseLines: this.fb.array([this.createExpenseLine()]),
+      justificatifsConfirmation: this.justificatifsCheckboxes
     });
 
     this.isDragOverArray = [false];
@@ -138,13 +156,11 @@ export class AddNote implements OnInit {
       const oldCurrency = this.currentCurrency;
       this.currentCurrency = currency;
       
-      // Update amounts when currency changes
       if (oldCurrency && oldCurrency.code !== currency.code) {
         this.updateAmountsForCurrencyChange();
       }
     });
     
-    // Charger la préférence utilisateur
     if (this.currentEmployeeId) {
       this.currencyService.loadUserPreference(this.currentEmployeeId);
     }
@@ -157,9 +173,6 @@ export class AddNote implements OnInit {
     }
   }
 
-  /**
-   * Convert amount from TND to current currency for display
-   */
   convertFromTNDToCurrent(amountInTND: number): number {
     if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
       return amountInTND;
@@ -167,9 +180,6 @@ export class AddNote implements OnInit {
     return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
   }
 
-  /**
-   * Convert amount from current currency to TND for storage
-   */
   convertFromCurrentToTND(amountInCurrent: number): number {
     if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
       return amountInCurrent;
@@ -177,9 +187,6 @@ export class AddNote implements OnInit {
     return this.currencyService.convertAmount(amountInCurrent, this.currentCurrency.code, 'TND');
   }
 
-  /**
-   * Handle amount input changes
-   */
   onAmountInput(lineIndex: number, event: Event): void {
     if (this.isUpdatingAmount) return;
     
@@ -188,89 +195,65 @@ export class AddNote implements OnInit {
     
     if (isNaN(displayAmount)) return;
     
-    // Convert the displayed amount to TND for storage
     const amountInTND = this.convertFromCurrentToTND(displayAmount);
-    
-    // Store the original TND amount
     this.originalAmountsInTND.set(lineIndex, amountInTND);
   }
 
-  /**
-   * Update displayed amounts when currency changes
-   */
-/**
- * Update displayed amounts when currency changes
- */
-updateAmountsForCurrencyChange(): void {
-  this.isUpdatingAmount = true;
-  
-  this.expenseLines.controls.forEach((line, index) => {
-    const lineGroup = line as FormGroup;
-    const currentDisplayValue = lineGroup.get('amount')?.value;
+  updateAmountsForCurrencyChange(): void {
+    this.isUpdatingAmount = true;
     
-    if (currentDisplayValue) {
-      // Get the stored TND amount or convert current display value
-      let amountInTND = this.originalAmountsInTND.get(index);
+    this.expenseLines.controls.forEach((line, index) => {
+      const lineGroup = line as FormGroup;
+      const currentDisplayValue = lineGroup.get('amount')?.value;
       
-      if (!amountInTND) {
-        // If no stored TND amount, assume current display is in previous currency
-        // and convert it to TND
-        const previousCurrency = this.currentCurrency?.code || 'TND';
-        amountInTND = this.currencyService.convertAmount(
-          currentDisplayValue, 
-          previousCurrency, 
-          'TND'
-        );
-        this.originalAmountsInTND.set(index, amountInTND);
+      if (currentDisplayValue) {
+        let amountInTND = this.originalAmountsInTND.get(index);
+        
+        if (!amountInTND) {
+          const previousCurrency = this.currentCurrency?.code || 'TND';
+          amountInTND = this.currencyService.convertAmount(
+            currentDisplayValue, 
+            previousCurrency, 
+            'TND'
+          );
+          this.originalAmountsInTND.set(index, amountInTND);
+        }
+        
+        let newDisplayAmount = this.convertFromTNDToCurrent(amountInTND);
+        
+        if (this.currentCurrency) {
+          const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+          newDisplayAmount = Math.round(newDisplayAmount * factor) / factor;
+        }
+        
+        lineGroup.get('amount')?.setValue(newDisplayAmount, { emitEvent: false });
       }
-      
-      // Convert TND to new current currency for display
-      let newDisplayAmount = this.convertFromTNDToCurrent(amountInTND);
-      
-      // ARRONDIR SELON LES DÉCIMALES DE LA DEVISE (COMME DANS LE TOTAL)
-      if (this.currentCurrency) {
-        const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
-        newDisplayAmount = Math.round(newDisplayAmount * factor) / factor;
-      }
-      
-      // Update the form control without triggering validation events
-      lineGroup.get('amount')?.setValue(newDisplayAmount, { emitEvent: false });
+    });
+    
+    this.isUpdatingAmount = false;
+  }
+
+  getFormattedAmount(amount: number | null | undefined): string {
+    if (amount === null || amount === undefined || amount === 0) {
+      return '0.00';
     }
-  });
-  
-  this.isUpdatingAmount = false;
-}
-  /**
- * Formater le montant pour l'affichage avec les décimales de la devise
- */
-getFormattedAmount(amount: number | null | undefined): string {
-  if (amount === null || amount === undefined || amount === 0) {
-    return '0.00';
+    
+    if (!this.currentCurrency) {
+      return amount.toFixed(2);
+    }
+    
+    return amount.toFixed(this.currentCurrency.decimalPlaces);
   }
-  
-  if (!this.currentCurrency) {
-    return amount.toFixed(2);
+
+  getOriginalAmountInTND(lineIndex: number): number {
+    return this.originalAmountsInTND.get(lineIndex) || 0;
   }
-  
-  return amount.toFixed(this.currentCurrency.decimalPlaces);
-}
-/**
- * Récupère le montant original en TND pour une ligne
- */
-getOriginalAmountInTND(lineIndex: number): number {
-  return this.originalAmountsInTND.get(lineIndex) || 0;
-}
-  /**
-   * Get category plafond in current currency
-   */
+
   getCategoryPlafondInCurrentCurrency(categoryId: number): number {
     const plafondInTND = this.getCategoryPlafond(categoryId);
     return this.convertFromTNDToCurrent(plafondInTND);
   }
 
-  /**
-   * Get display amount in current currency
-   */
   getDisplayAmountInCurrentCurrency(displayAmount: number, lineIndex: number): number {
     const amountInTND = this.originalAmountsInTND.get(lineIndex);
     if (amountInTND) {
@@ -279,9 +262,6 @@ getOriginalAmountInTND(lineIndex: number): number {
     return displayAmount;
   }
 
-  /**
-   * Calculate total amount in current currency for display
-   */
   calculateTotalAmountInCurrentCurrency(): number {
     let total = 0;
     this.expenseLines.controls.forEach((line, index) => {
@@ -296,9 +276,6 @@ getOriginalAmountInTND(lineIndex: number): number {
     return total;
   }
 
-  /**
-   * Calculate total amount in TND for backend storage
-   */
   calculateTotalAmountInTND(): number {
     let total = 0;
     this.expenseLines.controls.forEach((line, index) => {
@@ -306,7 +283,6 @@ getOriginalAmountInTND(lineIndex: number): number {
       const displayAmount = lineGroup.get('amount')?.value;
       
       if (displayAmount) {
-        // Get stored TND amount or convert
         let amountInTND = this.originalAmountsInTND.get(index);
         if (!amountInTND) {
           amountInTND = this.convertFromCurrentToTND(displayAmount);
@@ -338,36 +314,24 @@ getOriginalAmountInTND(lineIndex: number): number {
     return null;
   }
 
-  /**
-   * Validateur pour la date principale de la dépense (expenseDate)
-   */
   expenseDateValidator = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
     const errorMessage = this.isForbiddenExpenseDate(control.value);
     return errorMessage ? { forbiddenDate: errorMessage } : null;
   };
 
-  /**
-   * Validateur pour les dates de début de période
-   */
   startDateValidator = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
     const errorMessage = this.isForbiddenExpenseDate(control.value);
     return errorMessage ? { forbiddenDate: errorMessage } : null;
   };
 
-  /**
-   * Validateur pour les dates de fin de période
-   */
   endDateValidator = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
     const errorMessage = this.isForbiddenExpenseDate(control.value);
     return errorMessage ? { forbiddenDate: errorMessage } : null;
   };
 
-  /**
-   * Validateur pour vérifier que la date de fin est postérieure à la date de début
-   */
   dateRangeValidator = (control: AbstractControl): ValidationErrors | null => {
     if (!(control instanceof FormGroup)) return null;
     
@@ -422,7 +386,6 @@ getOriginalAmountInTND(lineIndex: number): number {
       }
       this.employeeName = this.authService.getFullName() || 'Utilisateur';
       
-      // Initialize currency after employeeId is set
       this.initializeCurrency();
     } catch {
       this.currentEmployeeId = 'unknown';
@@ -604,6 +567,10 @@ getOriginalAmountInTND(lineIndex: number): number {
     return this.expenseNoteForm.get('expenseLines') as FormArray;
   }
 
+  get justificatifsConfirmation(): FormGroup {
+    return this.expenseNoteForm.get('justificatifsConfirmation') as FormGroup;
+  }
+
   private markAllFormGroupsTouched(formGroup: FormGroup): void {
     Object.values(formGroup.controls).forEach(control => {
       if (control instanceof FormGroup) {
@@ -622,9 +589,6 @@ getOriginalAmountInTND(lineIndex: number): number {
     });
   }
 
-  /**
-   * Détermine quel validateur utiliser pour un champ date selon son nom
-   */
   private getDateValidatorForField(fieldName: string, fieldType: string): any {
     if (fieldType !== 'DATE') return [];
     
@@ -642,6 +606,7 @@ getOriginalAmountInTND(lineIndex: number): number {
     
     return this.expenseDateValidator;
   }
+
   addExpenseLine(): void {
     this.expenseLines.push(this.createExpenseLine());
     this.isDragOverArray.push(false);
@@ -656,112 +621,31 @@ getOriginalAmountInTND(lineIndex: number): number {
     }
   }
 
- /**
- * Setup category listener with proper validation
- */
-setupCategoryListener(lineIndex: number): void {
-  const line = this.expenseLines.at(lineIndex);
-  if (line) {
-    line.get('categoryId')?.valueChanges.subscribe(categoryId => {
-      if (categoryId) {
-        this.onCategoryChange(lineIndex);
-      }
-    });
-  }
-}
-
-/**
- * Handle category change - update existing form group instead of recreating
- */
-onCategoryChange(lineIndex: number): void {
-  const line = this.expenseLines.at(lineIndex) as FormGroup;
-  const categoryId = line.get('categoryId')?.value;
-  if (!categoryId) return;
-
-  const fields = this.getCategoryFields(categoryId);
-  const currentValues = { ...line.value };
-
-  // Remove old dynamic fields that are no longer needed
-  Object.keys(line.controls).forEach(key => {
-    if (!['categoryId', 'amount', 'expenseDate', 'description'].includes(key)) {
-      line.removeControl(key);
+  setupCategoryListener(lineIndex: number): void {
+    const line = this.expenseLines.at(lineIndex);
+    if (line) {
+      line.get('categoryId')?.valueChanges.subscribe(categoryId => {
+        if (categoryId) {
+          this.onCategoryChange(lineIndex);
+        }
+      });
     }
-  });
-
-  // Add new dynamic fields
-  fields.forEach(field => {
-    const validators = [];
-    if (field.required) {
-      validators.push(Validators.required);
-    }
-    
-    if (field.fieldType === 'DATE') {
-      const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
-      if (dateValidator) {
-        validators.push(dateValidator);
-      }
-    }
-    
-    if (field.fieldType === 'NUMBER') {
-      validators.push(Validators.min(0));
-    }
-
-    line.addControl(
-      field.fieldName,
-      this.fb.control(currentValues[field.fieldName] || null, validators)
-    );
-  });
-
-  // Add date range validator if needed
-  const hasStartDate = fields.some(f => 
-    f.fieldType === 'DATE' && 
-    (f.fieldName.toLowerCase().includes('debut') || 
-     f.fieldName.toLowerCase().includes('depart') ||
-     f.fieldName.toLowerCase().includes('arrivee') ||
-     f.fieldName.toLowerCase().includes('start'))
-  );
-  const hasEndDate = fields.some(f => 
-    f.fieldType === 'DATE' && 
-    (f.fieldName.toLowerCase().includes('fin') || 
-     f.fieldName.toLowerCase().includes('retour') ||
-     f.fieldName.toLowerCase().includes('end'))
-  );
-
-  if (hasStartDate && hasEndDate) {
-    line.setValidators(this.dateRangeValidator);
-  } else {
-    line.setValidators(null);
   }
 
-  // Trigger validation
-  line.updateValueAndValidity({ emitEvent: true });
-  
-  // Mark controls as touched if they were touched before
-  setTimeout(() => {
-    Object.keys(currentValues).forEach(key => {
-      const control = line.get(key);
-      if (control && currentValues[key] !== null && currentValues[key] !== undefined && currentValues[key] !== '') {
-        control.markAsTouched();
-      }
-    });
-  });
-}
+  onCategoryChange(lineIndex: number): void {
+    const line = this.expenseLines.at(lineIndex) as FormGroup;
+    const categoryId = line.get('categoryId')?.value;
+    if (!categoryId) return;
 
-/**
- * Create a new expense line
- */
-createExpenseLine(categoryId?: number): FormGroup {
-  const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
-
-  const groupConfig: any = {
-    categoryId: [categoryId || '', Validators.required],
-    amount: ['', [Validators.required, Validators.min(0.01)]],
-    expenseDate: [today, [Validators.required, this.expenseDateValidator]],
-    description: ['', [Validators.required]]
-  };
-
-  if (categoryId) {
     const fields = this.getCategoryFields(categoryId);
+    const currentValues = { ...line.value };
+
+    Object.keys(line.controls).forEach(key => {
+      if (!['categoryId', 'amount', 'expenseDate', 'description'].includes(key)) {
+        line.removeControl(key);
+      }
+    });
+
     fields.forEach(field => {
       const validators = [];
       if (field.required) {
@@ -779,10 +663,12 @@ createExpenseLine(categoryId?: number): FormGroup {
         validators.push(Validators.min(0));
       }
 
-      groupConfig[field.fieldName] = [null, validators];
+      line.addControl(
+        field.fieldName,
+        this.fb.control(currentValues[field.fieldName] || null, validators)
+      );
     });
 
-    // Add date range validator if needed
     const hasStartDate = fields.some(f => 
       f.fieldType === 'DATE' && 
       (f.fieldName.toLowerCase().includes('debut') || 
@@ -796,25 +682,88 @@ createExpenseLine(categoryId?: number): FormGroup {
        f.fieldName.toLowerCase().includes('retour') ||
        f.fieldName.toLowerCase().includes('end'))
     );
-    
+
     if (hasStartDate && hasEndDate) {
-      groupConfig.validator = this.dateRangeValidator;
+      line.setValidators(this.dateRangeValidator);
+    } else {
+      line.setValidators(null);
     }
+
+    line.updateValueAndValidity({ emitEvent: true });
+    
+    setTimeout(() => {
+      Object.keys(currentValues).forEach(key => {
+        const control = line.get(key);
+        if (control && currentValues[key] !== null && currentValues[key] !== undefined && currentValues[key] !== '') {
+          control.markAsTouched();
+        }
+      });
+    });
   }
 
-  const group = this.fb.group(groupConfig);
+  createExpenseLine(categoryId?: number): FormGroup {
+    const today = formatDate(new Date(), 'yyyy-MM-dd', 'en');
 
-  // Setup listener after creation
-  setTimeout(() => {
-    const index = this.expenseLines.length - 1;
-    this.setupCategoryListener(index);
-  });
+    const groupConfig: any = {
+      categoryId: [categoryId || '', Validators.required],
+      amount: ['', [Validators.required, Validators.min(0.01)]],
+      expenseDate: [today, [Validators.required, this.expenseDateValidator]],
+      description: ['', [Validators.required]]
+    };
 
-  return group;
-}
+    if (categoryId) {
+      const fields = this.getCategoryFields(categoryId);
+      fields.forEach(field => {
+        const validators = [];
+        if (field.required) {
+          validators.push(Validators.required);
+        }
+        
+        if (field.fieldType === 'DATE') {
+          const dateValidator = this.getDateValidatorForField(field.fieldName, field.fieldType);
+          if (dateValidator) {
+            validators.push(dateValidator);
+          }
+        }
+        
+        if (field.fieldType === 'NUMBER') {
+          validators.push(Validators.min(0));
+        }
+
+        groupConfig[field.fieldName] = [null, validators];
+      });
+
+      const hasStartDate = fields.some(f => 
+        f.fieldType === 'DATE' && 
+        (f.fieldName.toLowerCase().includes('debut') || 
+         f.fieldName.toLowerCase().includes('depart') ||
+         f.fieldName.toLowerCase().includes('arrivee') ||
+         f.fieldName.toLowerCase().includes('start'))
+      );
+      const hasEndDate = fields.some(f => 
+        f.fieldType === 'DATE' && 
+        (f.fieldName.toLowerCase().includes('fin') || 
+         f.fieldName.toLowerCase().includes('retour') ||
+         f.fieldName.toLowerCase().includes('end'))
+      );
+      
+      if (hasStartDate && hasEndDate) {
+        groupConfig.validator = this.dateRangeValidator;
+      }
+    }
+
+    const group = this.fb.group(groupConfig);
+
+    setTimeout(() => {
+      const index = this.expenseLines.length - 1;
+      this.setupCategoryListener(index);
+    });
+
+    return group;
+  }
 
   // ====================
-  // FILE METHODS
+  // FILE METHODS FOR LINES
   // ====================
   getLineFile(index: number): File | null {
     return this.lineFiles.get(index) || null;
@@ -822,6 +771,14 @@ createExpenseLine(categoryId?: number): FormGroup {
 
   removeLineFile(index: number): void {
     this.lineFiles.delete(index);
+    this.updateFacturesAddedCheckbox();
+  }
+
+  private updateFacturesAddedCheckbox(): void {
+    const allFacturesPresent = this.expenseLines.controls.every((_, index) => this.lineFiles.has(index));
+    this.justificatifsCheckboxes.patchValue({ 
+      facturesAdded: allFacturesPresent 
+    });
   }
 
   formatFileSize(bytes: number): string {
@@ -877,14 +834,77 @@ createExpenseLine(categoryId?: number): FormGroup {
       'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ];
     if (file.size > maxSize) {
-      console.error('File too large. Max size is 10MB');
+      this.showError('Fichier trop volumineux. Taille max: 10MB');
       return;
     }
     if (!validTypes.includes(file.type)) {
-      console.error('Invalid file type. Allowed: PDF, JPEG, PNG, DOC, DOCX');
+      this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
       return;
     }
     this.lineFiles.set(lineIndex, file);
+    this.updateFacturesAddedCheckbox();
+  }
+
+  // ====================
+  // MÉTHODES POUR L'ACCORD
+  // ====================
+  onAccordDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isAccordDragOver = true;
+  }
+
+  onAccordDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isAccordDragOver = false;
+  }
+
+  onAccordDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isAccordDragOver = false;
+    
+    if (event.dataTransfer?.files.length) {
+      const file = event.dataTransfer.files[0];
+      this.validateAndAddAccordFile(file);
+    }
+  }
+
+  onAccordFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      const file = input.files[0];
+      this.validateAndAddAccordFile(file);
+    }
+  }
+
+  private validateAndAddAccordFile(file: File): void {
+    const maxSize = 10 * 1024 * 1024;
+    const validTypes = [
+      'application/pdf', 'image/jpeg', 'image/jpg', 'image/png',
+      'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+
+    if (file.size > maxSize) {
+      this.showError('Le fichier est trop volumineux. Taille max: 10MB');
+      return;
+    }
+
+    if (!validTypes.includes(file.type)) {
+      this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
+      return;
+    }
+
+    this.accordFile = file;
+    this.accordFileName = file.name;
+    this.justificatifsCheckboxes.patchValue({ accordAdded: true });
+  }
+
+  removeAccordFile(): void {
+    this.accordFile = null;
+    this.accordFileName = '';
+    this.justificatifsCheckboxes.patchValue({ accordAdded: false });
   }
 
   // ====================
@@ -904,6 +924,10 @@ createExpenseLine(categoryId?: number): FormGroup {
         fileName: file.name,
         fileType: file.type
       })),
+      accordFile: this.accordFile ? {
+        fileName: this.accordFile.name,
+        fileType: this.accordFile.type
+      } : null,
       originalAmountsInTND: Array.from(this.originalAmountsInTND.entries()),
       savedAt: new Date().toISOString()
     };
@@ -915,7 +939,7 @@ createExpenseLine(categoryId?: number): FormGroup {
   // CALCULS ET VALIDATIONS
   // ====================
   calculateTotalAmount(): number {
-    return this.calculateTotalAmountInTND(); // Pour la compatibilité
+    return this.calculateTotalAmountInTND();
   }
 
   getCategoryPlafond(categoryId: number | null): number {
@@ -931,7 +955,6 @@ createExpenseLine(categoryId?: number): FormGroup {
     const amount = line.get('amount')?.value;
     if (!categoryId || !amount) return false;
     
-    // Convert amount to TND for comparison with plafond
     const amountInTND = this.originalAmountsInTND.get(lineIndex) || this.convertFromCurrentToTND(amount);
     const plafondInTND = this.getCategoryPlafond(categoryId);
     
@@ -963,11 +986,30 @@ createExpenseLine(categoryId?: number): FormGroup {
     return this.expenseLines.controls.every((_, index) => this.lineFiles.has(index));
   }
 
+  getCheckedConfirmationsCount(): number {
+    let count = 0;
+    const controls = this.justificatifsCheckboxes.controls;
+    
+    if (controls['accordAdded']?.value) count++;
+    if (controls['accordReadable']?.value) count++;
+    if (controls['facturesAdded']?.value) count++;
+    if (controls['facturesReadable']?.value) count++;
+    
+    return count;
+  }
+
+  get areConfirmationsChecked(): boolean {
+    return this.justificatifsCheckboxes.valid;
+  }
+
   get isFormValid(): boolean {
     const noteValid = this.expenseNoteForm.valid;
     const allFilesPresent = this.isAllJustificatifsPresent();
     const allLinesValid = this.expenseLines.controls.every((_, index) => this.isLineValid(index));
-    return noteValid && allFilesPresent && allLinesValid;
+    const accordPresent = this.accordFile !== null;
+    const confirmationsChecked = this.areConfirmationsChecked;
+    
+    return noteValid && allFilesPresent && allLinesValid && accordPresent && confirmationsChecked;
   }
 
   // ====================
@@ -981,6 +1023,16 @@ createExpenseLine(categoryId?: number): FormGroup {
 
     if (this.lineFiles.size !== this.expenseLines.length) {
       this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
+      return;
+    }
+
+    if (!this.accordFile) {
+      this.showError('Veuillez ajouter l\'accord de la société');
+      return;
+    }
+
+    if (!this.areConfirmationsChecked) {
+      this.showError('Veuillez cocher toutes les cases de confirmation');
       return;
     }
 
@@ -1038,7 +1090,6 @@ createExpenseLine(categoryId?: number): FormGroup {
       const categoryId = +line.get('categoryId')?.value;
       const fields = this.getCategoryFields(categoryId);
       
-      // Get amount in TND
       let amountInTND = this.originalAmountsInTND.get(index);
       if (!amountInTND) {
         const displayAmount = line.get('amount')?.value;
@@ -1064,8 +1115,14 @@ createExpenseLine(categoryId?: number): FormGroup {
     formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
     formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
 
+    // ✅ Ajouter le fichier d'accord
+    if (this.accordFile) {
+      formData.append('accordFile', this.accordFile);
+    }
+
+    // Ajouter les factures
     this.lineFiles.forEach(file => {
-      formData.append('files', file);
+      formData.append('factureFiles', file);
     });
 
     return formData;
@@ -1079,7 +1136,13 @@ createExpenseLine(categoryId?: number): FormGroup {
   private resetForm(): void {
     this.expenseNoteForm.reset({
       projectId: '',
-      noteDescription: ''
+      noteDescription: '',
+      justificatifsConfirmation: {
+        accordAdded: false,
+        accordReadable: false,
+        facturesAdded: false,
+        facturesReadable: false
+      }
     });
 
     while (this.expenseLines.length !== 0) {
@@ -1088,7 +1151,10 @@ createExpenseLine(categoryId?: number): FormGroup {
     this.expenseLines.push(this.createExpenseLine());
 
     this.lineFiles.clear();
+    this.accordFile = null;
+    this.accordFileName = '';
     this.isDragOverArray = [false];
+    this.isAccordDragOver = false;
     this.originalAmountsInTND.clear();
   }
 

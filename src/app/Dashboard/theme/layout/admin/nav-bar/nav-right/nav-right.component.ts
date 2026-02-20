@@ -12,6 +12,7 @@ import { SharedModule } from '../../../../shared/shared.module';
 import { AuthService } from '../../../../../../../services/auth.service';
 import { UiStateService } from '../../../../../../../services/ui-state.service';
 import { Currency, CurrencyService } from '../../../../../../../services/currency.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-nav-right',
@@ -39,7 +40,7 @@ export class NavRightComponent {
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
   // constructor
-  constructor(public ui: UiStateService,  private currencyService: CurrencyService) {
+  constructor(public ui: UiStateService,  private currencyService: CurrencyService,private router: Router) {
     this.visibleUserList = false;
     this.chatMessage = false;
     this.initializeCurrency();
@@ -109,5 +110,9 @@ formatAmount(amount: number | null | undefined, showSymbol: boolean = true): str
     maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
   }).format(amount);
 }
-
+navigateToProfile(event: Event) {
+  event.preventDefault();
+  event.stopPropagation();
+  this.router.navigate(['/dashboard/admin-profile']);
+}
 }

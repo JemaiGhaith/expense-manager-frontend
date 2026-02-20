@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { SuccessModalComponent } from '../../Dashboard/demo/pages/succes-modal/s
 import { NotificationService, Notification } from '../../../services/notification.service';
 import { UiStateService } from '../../../services/ui-state.service';
 import { KeycloakService } from 'keycloak-angular';
+import { CurrencyService, Currency } from '../../../services/currency.service';
 
 @Component({
   selector: 'app-employee-profile',
@@ -30,6 +31,8 @@ export class EmployeeProfileComponent implements OnInit {
   private notificationService = inject(NotificationService);
   public ui = inject(UiStateService);
   private keycloak = inject(KeycloakService);
+  private currencyService = inject(CurrencyService);
+  private cdr = inject(ChangeDetectorRef);
 
   profileForm: FormGroup;
   profile: UserProfile | null = null;
@@ -55,12 +58,16 @@ export class EmployeeProfileComponent implements OnInit {
   notificationCount = 0;
   currentEmployeeId: string = '';
 
+  // Currency properties
+  currencies: Currency[] = [];
+  currentCurrency!: Currency;
+
   constructor(
     private fb: FormBuilder,
     private profileService: ProfileService
   ) {
     this.profileForm = this.fb.group({
-       username: [{ value: '', disabled: true }], 
+      username: [{ value: '', disabled: true }], 
       firstName: ['', Validators.required],
       lastName: ['', Validators.required],
       email: [{ value: '', disabled: true }],
@@ -72,6 +79,45 @@ export class EmployeeProfileComponent implements OnInit {
   ngOnInit(): void {
     this.loadCurrentUser();
     this.loadProfile();
+    this.initializeCurrency();
+  }
+
+  // ==================== CURRENCY METHODS ====================
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+      this.cdr.detectChanges();
+    });
+    
+    // Charger la préférence utilisateur après avoir l'ID
+    setTimeout(() => {
+      if (this.currentEmployeeId && this.currentEmployeeId !== 'unknown') {
+        this.currencyService.loadUserPreference(this.currentEmployeeId);
+      }
+    }, 500);
+  }
+
+  changeCurrency(currencyCode: string): void {
+    this.currencyService.setCurrentCurrency(currencyCode);
+    if (this.currentEmployeeId && this.currentEmployeeId !== 'unknown') {
+      this.currencyService.saveUserPreference(this.currentEmployeeId, currencyCode);
+    }
+  }
+
+  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+    if (amount === null || amount === undefined) {
+      amount = 0;
+    }
+    
+    if (showSymbol) {
+      return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
+    }
+    
+    return new Intl.NumberFormat(this.currentCurrency.locale, {
+      minimumFractionDigits: this.currentCurrency.decimalPlaces,
+      maximumFractionDigits: this.currentCurrency.decimalPlaces
+    }).format(amount);
   }
 
   // ==================== USER PROFILE ====================
@@ -91,6 +137,11 @@ export class EmployeeProfileComponent implements OnInit {
         }
       }
       this.employeeName = this.authService.getFullName() || 'Utilisateur';
+      
+      // Charger la préférence de devise maintenant qu'on a l'ID
+      if (this.currentEmployeeId && this.currentEmployeeId !== 'unknown') {
+        this.currencyService.loadUserPreference(this.currentEmployeeId);
+      }
     } catch {
       this.currentEmployeeId = 'unknown';
       this.employeeName = 'Utilisateur';
@@ -111,7 +162,7 @@ export class EmployeeProfileComponent implements OnInit {
       next: (profile) => {
         this.profile = profile;
         this.profileForm.patchValue({
-           username: profile.username, // ✅ Ajout du username
+          username: profile.username,
           firstName: profile.firstName,
           lastName: profile.lastName,
           email: profile.email,
@@ -123,7 +174,7 @@ export class EmployeeProfileComponent implements OnInit {
         this.departmentName = profile.departmentName || 'Non assigné';
         
         this.loading = false;
-        this.loadMyNotesForNotifications(); // Charger les notifications après le profil
+        this.loadNotifications(); // Charger les notifications après le profil
       },
       error: (err) => {
         console.error('❌ Erreur chargement profil:', err);
@@ -203,27 +254,30 @@ export class EmployeeProfileComponent implements OnInit {
   }
 
   // ==================== NOTIFICATIONS ====================
-  private loadMyNotesForNotifications(): void {
-    // Cette méthode serait à implémenter si vous avez un service d'expense
-    // Pour l'instant, on initialise avec des données vides
-    this.notifications = [];
-    this.notificationCount = 0;
+  private loadNotifications(): void {
+    // Récupérer les notifications pour cet employé
+    this.notifications = this.notificationService.getNotificationsByEmployee(this.currentEmployeeId);
+    this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.currentEmployeeId);
+    this.cdr.detectChanges();
   }
 
   markNotificationAsRead(notification: Notification): void {
     this.notificationService.markAsRead(notification.id);
     this.notificationCount = this.notificationService.getUnreadCountForEmployee(this.currentEmployeeId);
+    this.loadNotifications(); // Recharger pour mettre à jour la liste
   }
 
   markAllNotificationsAsRead(): void {
     this.notificationService.markAllAsRead(this.currentEmployeeId);
     this.notificationCount = 0;
+    this.loadNotifications();
   }
 
   clearAllNotifications(): void {
     this.notificationService.clearForEmployee(this.currentEmployeeId);
     this.notifications = [];
     this.notificationCount = 0;
+    this.cdr.detectChanges();
   }
 
   // ==================== PASSWORD MANAGEMENT ====================

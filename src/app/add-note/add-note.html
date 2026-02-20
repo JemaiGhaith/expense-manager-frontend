@@ -141,7 +141,7 @@
           
           <li><hr class="dropdown-divider"></li>
           <li>
-            <a class="dropdown-item d-flex align-items-center active" routerLink="/employee-profile">
+            <a class="dropdown-item d-flex align-items-center " routerLink="/employee-profile">
               <i class="feather icon-user me-2"></i> Mon profil
             </a>
           </li>
@@ -295,37 +295,37 @@
                       </div>
                     </div>
 
-<!-- MONTANT AVEC BADGE À CÔTÉ DU LABEL -->
-<div class="col-md-3 col-lg-2 mb-2">
-  <div class="form-floating">
-    <input type="number" 
-           class="form-control form-control-sm" 
-           [id]="'amount_' + i" 
-           formControlName="amount"
-           step="0.01" 
-           min="0.01" 
-           placeholder="0.00"
-           [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
-           (input)="onAmountInput(i, $event)">
-    
-    <!-- LABEL AVEC BADGE INTÉGRÉ SUR LA MÊME LIGNE -->
-    <label [for]="'amount_' + i" class="small w-100">
-      <span class="d-flex align-items-center justify-content-between">
-        <span>Montant *</span>
-        <!-- TRÈS PETIT BADGE DE DEVISE À CÔTÉ DU LABEL -->
-        <span class="badge bg-light text-dark border rounded-pill ms-2" 
-              style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
-          {{ currentCurrency?.code || 'TND' }}
-        </span>
-      </span>
-    </label>
-    
-    <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" 
-         class="invalid-feedback small">
-      Montant invalide (minimum 0.01)
-    </div>
-  </div>
-</div>
+                    <!-- MONTANT AVEC BADGE À CÔTÉ DU LABEL -->
+                    <div class="col-md-3 col-lg-2 mb-2">
+                      <div class="form-floating">
+                        <input type="number" 
+                               class="form-control form-control-sm" 
+                               [id]="'amount_' + i" 
+                               formControlName="amount"
+                               step="0.01" 
+                               min="0.01" 
+                               placeholder="0.00"
+                               [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
+                               (input)="onAmountInput(i, $event)">
+                        
+                        <!-- LABEL AVEC BADGE INTÉGRÉ SUR LA MÊME LIGNE -->
+                        <label [for]="'amount_' + i" class="small w-100">
+                          <span class="d-flex align-items-center justify-content-between">
+                            <span>Montant *</span>
+                            <!-- TRÈS PETIT BADGE DE DEVISE À CÔTÉ DU LABEL -->
+                            <span class="badge bg-light text-dark border rounded-pill ms-2" 
+                                  style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
+                              {{ currentCurrency?.code || 'TND' }}
+                            </span>
+                          </span>
+                        </label>
+                        
+                        <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" 
+                             class="invalid-feedback small">
+                          Montant invalide (minimum 0.01)
+                        </div>
+                      </div>
+                    </div>
 
                     <!-- DESCRIPTION -->
                     <div class="col-md-3">
@@ -353,9 +353,7 @@
                     {{ line.get('expenseDate')?.errors?.['forbiddenDate'] }}
                   </div>
 
-                  <!-- =================================================== -->
-                  <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS     -->
-                  <!-- =================================================== -->
+                  <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS -->
                   <div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
                     
                     <!-- Récupérer les champs de la catégorie sélectionnée -->
@@ -560,6 +558,208 @@
                 <button type="button" class="btn btn-outline-primary px-4" (click)="addExpenseLine()">
                   <i class="bi bi-plus-circle me-2"></i>Ajouter une ligne de frais
                 </button>
+              </div>
+
+              <!-- ===== SECTION ACCORD DE LA SOCIÉTÉ ===== -->
+              <div class="accord-section mb-5">
+                <div class="section-header mb-4">
+                  <h3 class="h5 mb-0">
+                    <i class="bi bi-file-earmark-check text-primary me-2"></i>Accord de la société
+                    <span class="badge bg-primary-soft text-primary ms-2">Obligatoire</span>
+                  </h3>
+                  <small class="text-muted">Joignez l'accord écrit de la société pour cette mission</small>
+                </div>
+
+                <div class="card border-0 bg-light">
+                  <div class="card-body p-4">
+                    
+                    <!-- ZONE DE DÉPÔT DE L'ACCORD -->
+                    <div class="accord-upload mb-4">
+                      <div class="drop-zone" 
+                           [class.drag-over]="isAccordDragOver"
+                           (dragover)="onAccordDragOver($event)"
+                           (dragleave)="onAccordDragLeave($event)"
+                           (drop)="onAccordDrop($event)">
+                        
+                        <div class="text-center p-5" *ngIf="!accordFile">
+                          <i class="bi bi-file-earmark-check display-1 text-muted mb-4"></i>
+                          <h5 class="mb-3">Déposez l'accord de la société ici</h5>
+                          <p class="text-muted mb-3">ou</p>
+                          
+                          <div class="file-input-wrapper">
+                            <input type="file" 
+                                   id="accordFileInput" 
+                                   class="d-none" 
+                                   (change)="onAccordFileSelected($event)"
+                                   accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <label for="accordFileInput" class="btn btn-primary px-4">
+                              <i class="bi bi-folder2-open me-2"></i>Parcourir
+                            </label>
+                          </div>
+                          
+                          <small class="text-muted d-block mt-3">
+                            Formats acceptés: PDF, JPEG, PNG, DOC, DOCX (max 10MB)
+                          </small>
+                        </div>
+
+                        <!-- APERÇU DU FICHIER ACCORD -->
+                        <div *ngIf="accordFile" class="file-preview p-4">
+                          <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                              <div class="file-icon me-3">
+                                <i [class]="getFileIcon(accordFile.type) + ' fs-1'"></i>
+                              </div>
+                              <div>
+                                <h6 class="mb-1">{{ accordFileName }}</h6>
+                                <small class="text-muted">
+                                  {{ formatFileSize(accordFile.size) }} • 
+                                  {{ accordFile.type || 'Type inconnu' }}
+                                </small>
+                              </div>
+                            </div>
+                            <button type="button" class="btn btn-outline-danger btn-sm" 
+                                    (click)="removeAccordFile()">
+                              <i class="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- MESSAGE DE VALIDATION SI ACCORD MANQUANT -->
+                    <div *ngIf="!accordFile && expenseNoteForm.touched" 
+                         class="alert alert-danger">
+                      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                      L'accord de la société est obligatoire pour soumettre la note de frais
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ===== SECTION CHECKBOXES DE CONFIRMATION ===== -->
+              <div class="confirmation-section mb-5" formGroupName="justificatifsConfirmation">
+                <div class="section-header mb-4">
+                  <h3 class="h5 mb-0">
+                    <i class="bi bi-check2-square text-primary me-2"></i>Confirmation des justificatifs
+                  </h3>
+                  <small class="text-muted">Veuillez confirmer les points suivants avant soumission</small>
+                </div>
+
+                <div class="card border-0 bg-light">
+                  <div class="card-body p-4">
+                    
+                    <!-- ACCORD -->
+                    <div class="confirmation-item mb-4">
+                      <h6 class="fw-semibold mb-3">
+                        <i class="bi bi-file-earmark-check me-2 text-primary"></i>
+                        Accord de la société
+                      </h6>
+                      
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" 
+                               id="accordAddedCheck" formControlName="accordAdded">
+                        <label class="form-check-label" for="accordAddedCheck">
+                          J'ai bien ajouté le fichier d'accord de la société
+                        </label>
+                      </div>
+                      
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" 
+                               id="accordReadableCheck" formControlName="accordReadable">
+                        <label class="form-check-label" for="accordReadableCheck">
+                          Le fichier d'accord est lisible et contient toutes les informations nécessaires
+                        </label>
+                      </div>
+                      
+                      <!-- Message d'erreur pour l'accord -->
+                      <div *ngIf="justificatifsCheckboxes?.get('accordAdded')?.invalid && justificatifsCheckboxes?.touched" 
+                           class="text-danger small mt-2">
+                        <i class="bi bi-exclamation-circle me-1"></i>
+                        Vous devez confirmer que l'accord a été ajouté
+                      </div>
+                    </div>
+
+                    <div class="border-top my-4"></div>
+
+                    <!-- FACTURES -->
+                    <div class="confirmation-item mb-4">
+                      <h6 class="fw-semibold mb-3">
+                        <i class="bi bi-file-earmark-text me-2 text-success"></i>
+                        Factures et justificatifs
+                      </h6>
+                      
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" 
+                               id="facturesAddedCheck" formControlName="facturesAdded">
+                        <label class="form-check-label" for="facturesAddedCheck">
+                          J'ai bien ajouté un justificatif pour chaque ligne de frais
+                          <span class="text-muted">({{ lineFiles.size }} sur {{ expenseLines.length }} lignes)</span>
+                        </label>
+                      </div>
+                      
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" 
+                               id="facturesReadableCheck" formControlName="facturesReadable">
+                        <label class="form-check-label" for="facturesReadableCheck">
+                          Tous les justificatifs sont lisibles et correspondent aux dépenses déclarées
+                        </label>
+                      </div>
+                      
+                      <!-- Message d'erreur pour les factures -->
+                      <div *ngIf="justificatifsCheckboxes?.get('facturesAdded')?.invalid && justificatifsCheckboxes?.touched" 
+                           class="text-danger small mt-2">
+                        <i class="bi bi-exclamation-circle me-1"></i>
+                        Vous devez confirmer que toutes les factures ont été ajoutées
+                      </div>
+                    </div>
+
+                    <div class="border-top my-4"></div>
+
+                    <!-- RÉCAPITULATIF DES CONFIRMATIONS -->
+                    <div class="confirmation-summary">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <span class="fw-semibold">Progression des confirmations :</span>
+                        <span class="badge" 
+                              [ngClass]="{
+                                'bg-success': justificatifsCheckboxes?.valid,
+                                'bg-warning': !justificatifsCheckboxes?.valid
+                              }">
+                          {{ getCheckedConfirmationsCount() }}/4 confirmé(s)
+                        </span>
+                      </div>
+                      
+                      <div class="progress mt-2" style="height: 8px;">
+                        <div class="progress-bar" 
+                             [ngClass]="{
+                               'bg-success': justificatifsCheckboxes?.valid,
+                               'bg-warning': !justificatifsCheckboxes?.valid
+                             }"
+                             [style.width.%]="(getCheckedConfirmationsCount() / 4) * 100">
+                        </div>
+                      </div>
+
+                      <!-- Message final -->
+                      <div class="alert mt-3 mb-0" 
+                           [ngClass]="{
+                             'alert-success': justificatifsCheckboxes?.valid,
+                             'alert-warning': !justificatifsCheckboxes?.valid
+                           }">
+                        <i class="bi" 
+                           [ngClass]="{
+                             'bi-check-circle-fill': justificatifsCheckboxes?.valid,
+                             'bi-exclamation-triangle-fill': !justificatifsCheckboxes?.valid
+                           }" 
+                           class="me-2"></i>
+                        <span *ngIf="justificatifsCheckboxes?.valid">
+                          Toutes les confirmations sont validées. Vous pouvez soumettre votre note.
+                        </span>
+                        <span *ngIf="!justificatifsCheckboxes?.valid">
+                          Veuillez cocher toutes les cases de confirmation avant de soumettre.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <!-- SECTION TOTAL -->
