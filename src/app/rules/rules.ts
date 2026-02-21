@@ -11,6 +11,13 @@ import { CategoryService, Category, CategoryField } from '../../services/categor
 import { NotificationService, Notification } from '../../services/notification.service';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { ExpenseNote } from '../model/expense-note.model';
+import { NgScrollbarModule } from 'ngx-scrollbar';
+import { NavLeftComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-left/nav-left.component';
+import { NavRightComponent } from '../Dashboard/theme/layout/admin/nav-bar/nav-right/nav-right.component';
+import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
+import { CardComponent } from '../Dashboard/theme/shared/components/card/card.component';
+import { SharedModule } from '../Dashboard/theme/shared/shared.module';
+import { DetailsPopup } from '../details-popup/details-popup';
 declare var bootstrap: any;
 
 // Interface étendue pour Category avec les propriétés optionnelles
@@ -53,7 +60,13 @@ interface ChatMessage {
   templateUrl: './rules.html',
   styleUrls: ['./rules.scss'],
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink]
+  imports: [CommonModule, FormsModule, RouterLink,NgScrollbarModule,
+    NavGroupComponent,
+    CardComponent,
+    SharedModule,
+    NavLeftComponent,
+    NavRightComponent,
+    ]
 })
 export class Rules implements OnInit {
   private authService = inject(AuthService);
@@ -254,12 +267,32 @@ export class Rules implements OnInit {
   /**
    * Charge les informations de l'utilisateur connecté
    */
-  private loadCurrentUser(): void {
-    const profile = this.authService.getUserProfile();
-    this.employeeName = this.authService.getFullName() || 'Utilisateur';
-    this.currentEmployeeId = localStorage.getItem('employeeId') || '';
-    this.userRole = localStorage.getItem('userRole') || 'EMPLOYEE';
+private loadCurrentUser(): void {
+  // Récupérer le nom complet depuis AuthService
+  this.employeeName = this.authService.getFullName() || 'Utilisateur';
+  
+  // Récupérer l'ID employé depuis localStorage (déjà fait dans AuthService)
+  this.currentEmployeeId = this.authService.getEmployeeId() || '';
+  
+  // ✅ Récupérer le rôle depuis AuthService
+  if (this.authService.isAdmin()) {
+    this.userRole = 'ADMIN';
+  } else if (this.authService.hasRole('MANAGER')) {
+    this.userRole = 'MANAGER';
+  } else {
+    this.userRole = 'EMPLOYEE';
   }
+  
+  // Sauvegarder le rôle dans localStorage pour utilisation dans les templates
+  localStorage.setItem('userRole', this.userRole);
+  
+  console.log('👤 Utilisateur connecté:', { 
+    name: this.employeeName, 
+    role: this.userRole,
+    id: this.currentEmployeeId,
+    departmentId: this.authService.getDepartmentId()
+  });
+}
 
   /**
    * Retourne la route du profil selon le rôle

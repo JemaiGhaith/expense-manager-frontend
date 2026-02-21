@@ -15,6 +15,7 @@ import { DepartmentResponse } from '../../../../../model/department.model';
 import { ProjectResponse, ProjectStatusLabels, ProjectStatus } from '../../../../../model/project.model';
 import { ProjectFormModalComponent } from '../project-form-modal/project-form-modal';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
+import { get } from 'http';
 
 // ==================== INTERFACE DATE RANGE ====================
 interface DateRange {
@@ -240,6 +241,7 @@ formatCurrency(amount: number | null | undefined): string {
         this.loading = false;
       }
     });
+
   }
 
   // ==================== STATISTIQUES ====================
@@ -258,79 +260,77 @@ formatCurrency(amount: number | null | undefined): string {
     this.applyFilters();
   }
   
-  applyFilters(): void {
-    let filtered = [...this.projects];
-    
-    // 1️⃣ Filtre recherche
-    if (this.searchTerm && this.searchTerm.trim() !== '') {
-      const term = this.searchTerm.toLowerCase().trim();
-      filtered = filtered.filter(p => 
-        p.name.toLowerCase().includes(term) ||
-        p.code.toLowerCase().includes(term) ||
-        (p.description && p.description.toLowerCase().includes(term)) ||
-        this.getDepartmentName(p.departmentId).toLowerCase().includes(term)
-      );
-    }
-    
-    // 2️⃣ ✅ FILTRE STATUT - TROIS ÉTATS DISTINCTS
-    const hasStatusFilter = this.showActive || this.showInactive || this.showClosed;
-    
-    if (hasStatusFilter) {
-      filtered = filtered.filter(p => {
-        const isActive = p.status === ProjectStatus.ACTIF;
-        const isInactive = p.status === ProjectStatus.INACTIF;
-        const isClosed = p.status === ProjectStatus.CLOTURE;
-        
-        // Si plusieurs cochés, on garde tous ceux qui correspondent
-        let keep = false;
-        if (this.showActive && isActive) keep = true;
-        if (this.showInactive && isInactive) keep = true;
-        if (this.showClosed && isClosed) keep = true;
-        
-        return keep;
-      });
-    }
-    
-    // 3️⃣ Filtre par intervalle de dates
-    if (this.dateRange.start || this.dateRange.end) {
-      filtered = filtered.filter(p => {
-        if (!p.startDate) {
-          return !this.dateRange.start && !this.dateRange.end;
-        }
-        
-        const projectDate = new Date(p.startDate);
-        projectDate.setHours(0, 0, 0, 0);
-        const projectTime = projectDate.getTime();
-        
-        if (this.dateRange.start) {
-          const startDate = new Date(this.dateRange.start);
-          startDate.setHours(0, 0, 0, 0);
-          if (projectTime < startDate.getTime()) return false;
-        }
-        
-        if (this.dateRange.end) {
-          const endDate = new Date(this.dateRange.end);
-          endDate.setHours(23, 59, 59, 999);
-          if (projectTime > endDate.getTime()) return false;
-        }
-        
-        return true;
-      });
-    }
-    
-    // 4️⃣ Trier du plus récent au plus ancien
-    filtered.sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA;
-    });
-    
-    this.filteredProjects = filtered;
-    this.totalPages = Math.ceil(this.filteredProjects.length / this.itemsPerPage);
-    this.currentPage = 1;
-    this.updatePaginatedProjects();
+ applyFilters(): void {
+  let filtered = [...this.projects];
+  
+  // 1️⃣ Filtre recherche
+  if (this.searchTerm && this.searchTerm.trim() !== '') {
+    const term = this.searchTerm.toLowerCase().trim();
+    filtered = filtered.filter(p => 
+      p.name.toLowerCase().includes(term) ||
+      p.code.toLowerCase().includes(term) ||
+      (p.description && p.description.toLowerCase().includes(term)) ||
+      this.getDepartmentName(p.departmentId).toLowerCase().includes(term)
+    );
   }
   
+  // 2️⃣ FILTRE STATUT - TROIS ÉTATS DISTINCTS
+  const hasStatusFilter = this.showActive || this.showInactive || this.showClosed;
+  
+  if (hasStatusFilter) {
+    filtered = filtered.filter(p => {
+      const isActive = p.status === ProjectStatus.ACTIF;
+      const isInactive = p.status === ProjectStatus.INACTIF;
+      const isClosed = p.status === ProjectStatus.CLOTURE;
+      
+      let keep = false;
+      if (this.showActive && isActive) keep = true;
+      if (this.showInactive && isInactive) keep = true;
+      if (this.showClosed && isClosed) keep = true;
+      
+      return keep;
+    });
+  }
+  
+  // 3️⃣ Filtre par intervalle de dates
+  if (this.dateRange.start || this.dateRange.end) {
+    filtered = filtered.filter(p => {
+      if (!p.startDate) {
+        return !this.dateRange.start && !this.dateRange.end;
+      }
+      
+      const projectDate = new Date(p.startDate);
+      projectDate.setHours(0, 0, 0, 0);
+      const projectTime = projectDate.getTime();
+      
+      if (this.dateRange.start) {
+        const startDate = new Date(this.dateRange.start);
+        startDate.setHours(0, 0, 0, 0);
+        if (projectTime < startDate.getTime()) return false;
+      }
+      
+      if (this.dateRange.end) {
+        const endDate = new Date(this.dateRange.end);
+        endDate.setHours(23, 59, 59, 999);
+        if (projectTime > endDate.getTime()) return false;
+      }
+      
+      return true;
+    });
+  }
+  
+// ✅ TRI ROBUSTE avec gestion des deux formats
+  filtered.sort((a, b) => {
+    const timestampA = this.getSafeTimestamp(a.createdAt);
+    const timestampB = this.getSafeTimestamp(b.createdAt);
+    return timestampB - timestampA; // Du plus récent au plus ancien
+  });
+  
+  this.filteredProjects = filtered;
+  this.totalPages = Math.ceil(this.filteredProjects.length / this.itemsPerPage);
+  this.currentPage = 1;
+  this.updatePaginatedProjects();
+}
   clearFilters(): void {
     this.searchTerm = '';
     this.showActive = false;
@@ -360,6 +360,7 @@ formatCurrency(amount: number | null | undefined): string {
     const startIndex = (this.currentPage - 1) * this.itemsPerPage;
     const endIndex = startIndex + this.itemsPerPage;
     this.paginatedProjects = this.filteredProjects.slice(startIndex, endIndex);
+    console.log('departments !!!!!!!!!!!!!!!!!!!!!!',this.paginatedProjects)
   }
 
   onPageChange(page: number): void {
@@ -497,14 +498,76 @@ formatCurrency(amount: number | null | undefined): string {
   }
   
   
-  formatDate(date: string | null | undefined): string {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('fr-TN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
+ /**
+ * Convertit une date quel que soit son format en objet Date valide
+ */
+private parseDate(date: string | null | undefined): Date | null {
+  if (!date) return null;
+  
+  try {
+    // 1️⃣ CAS 1: Format ISO (AAAA-MM-JJ)
+    if (date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [year, month, day] = date.split('-').map(Number);
+      return new Date(year, month - 1, day); // Mois commence à 0
+    }
+    
+    // 2️⃣ CAS 2: Format ISO avec heure (AAAA-MM-JJTHH:mm:ss)
+    if (date.includes('T') && date.match(/^\d{4}-\d{2}-\d{2}T/)) {
+      return new Date(date);
+    }
+    
+    // 3️⃣ CAS 3: Format français (JJ/MM/AAAA ou JJ/MM/AAAA HH:mm)
+    if (date.match(/^\d{2}\/\d{2}\/\d{4}/)) {
+      const [datePart, timePart] = date.split(' ');
+      const [day, month, year] = datePart.split('/').map(Number);
+      
+      if (timePart) {
+        // Avec heure
+        const [hours, minutes] = timePart.split(':').map(Number);
+        return new Date(year, month - 1, day, hours || 0, minutes || 0);
+      } else {
+        // Sans heure
+        return new Date(year, month - 1, day);
+      }
+    }
+    
+    // 4️⃣ CAS 4: Timestamp numérique
+    if (!isNaN(Number(date))) {
+      return new Date(Number(date));
+    }
+    
+    // 5️⃣ Dernier recours: laisser JavaScript essayer
+    const fallback = new Date(date);
+    return isNaN(fallback.getTime()) ? null : fallback;
+    
+  } catch (error) {
+    console.warn('⚠️ Erreur parsing date:', date, error);
+    return null;
   }
+}
+
+/**
+ * Formate une date pour l'affichage (JJ/MM/AAAA)
+ */
+formatDate(date: string | null | undefined): string {
+  const dateObj = this.parseDate(date);
+  
+  if (!dateObj) return '-';
+  
+  return dateObj.toLocaleDateString('fr-TN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+}
+
+/**
+ * Convertit une date en timestamp pour le tri
+ */
+private getSafeTimestamp(date: string | null | undefined): number {
+  const dateObj = this.parseDate(date);
+  return dateObj ? dateObj.getTime() : 0;
+}
 
   // ✅ AJOUTÉ - Notification de succès
   private showSuccess(message: string): void {

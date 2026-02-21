@@ -22,6 +22,8 @@ import { DepartmentAdminService } from '../../services/department-admin.service'
 import { ProjectAdminService } from '../../services/project-admin.service';
 import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../model/project.model';
 import { DepartmentResponse } from '../model/department.model';
+import { ExpenseLine } from '../add-note/add-note';
+import { catchError, forkJoin, of } from 'rxjs';
 
 @Component({
   selector: 'app-expense-notes',
@@ -124,11 +126,56 @@ export class ExpenseNotes implements OnInit {
   
   // Constantes
   projectStatusLabels = ProjectStatusLabels;
-  
+  // Ajoutez ces propriétés avec les autres (vers ligne 65-70)
+showValidateModal = false;
+validateComment = '';
   constructor(
     private keycloak: KeycloakService,
     private userService: UserApiService,
   ) {}
+
+
+// Ajoutez ces méthodes
+openValidateModal(): void {
+  if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
+  this.showValidateModal = true;
+  this.validateComment = '';
+}
+
+closeValidateModal(): void {
+  this.showValidateModal = false;
+  this.validateComment = '';
+}
+
+validateNoteWithComment(): void {
+  if (!this.selectedNote) return;
+  
+  this.expenseApi.validateExpenseNoteWithComment(
+    this.selectedNote.id!, 
+    this.validateComment
+  ).subscribe({
+    next: (updatedNote) => {
+      this.handleValidationSuccess(updatedNote);
+    },
+    error: (err) => {
+      console.error('Erreur validation:', err);
+      this.showError('Erreur lors de la validation');
+    }
+  });
+}
+
+private handleValidationSuccess(updatedNote: ExpenseNote): void {
+  const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
+  if (index !== -1) {
+    this.allNotes[index] = updatedNote;
+    this.expenseNotes[index] = updatedNote;
+  }
+  this.selectedNote = updatedNote;
+  this.showSuccess('Note validée avec succès !');
+  this.closeValidateModal();
+  this.applyFilters();
+}
+
   
   async ngOnInit(): Promise<void> {
     await this.initializeUserData();
@@ -581,7 +628,40 @@ export class ExpenseNotes implements OnInit {
     const total = notes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
     return this.getConvertedAmount(total);
   }
+// ==================== VÉRIFICATION DES PLAFONDS ====================
 
+/**
+ * Vérifie si une ligne de frais dépasse le plafond de sa catégorie
+ */
+checkPlafondDepassement(line: ExpenseLine, categoryId: number): boolean {
+  const category = this.categories.find(c => c.id === categoryId);
+  if (!category || !category.plafond) return false;
+  
+  // Comparaison directe (les montants sont déjà en TND dans la base)
+  return (line.amount || 0) > category.plafond;
+}
+
+/**
+ * Vérifie si une note a au moins une ligne en dépassement de plafond
+ */
+hasPlafondDepassement(note: any): boolean {
+  if (!note.expenseLines || note.expenseLines.length === 0) return false;
+  
+  return note.expenseLines.some((line: ExpenseLine) => 
+    this.checkPlafondDepassement(line, line.categoryId)
+  );
+}
+
+/**
+ * Récupère le nombre de lignes en dépassement pour une note
+ */
+getNbLignesDepassement(note: any): number {
+  if (!note.expenseLines || note.expenseLines.length === 0) return 0;
+  
+  return note.expenseLines.filter((line: ExpenseLine) => 
+    this.checkPlafondDepassement(line, line.categoryId)
+  ).length;
+}
   // ==================== MÉTHODES DE CHARGEMENT ====================
 
   private async initializeUserData(): Promise<void> {
@@ -633,30 +713,52 @@ export class ExpenseNotes implements OnInit {
       });
     });
   }
+loadNotes(): void {
+  this.loading = true;
+  this.expenseApi.getAllExpenseNotes().subscribe({
+    next: (data) => {
+      this.allNotes = data.sort((a, b) => 
+        new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime()
+      );
+      
+      // Pour chaque note, charger ses lignes
+      const observables = this.allNotes.map(note => 
+        this.expenseApi.getExpenseLines(note.id!).pipe(
+          catchError(err => {
+            console.error(`Erreur chargement lignes pour note ${note.id}:`, err);
+            return of([]);
+          })
+        )
+      );
 
-  loadNotes(): void {
-    this.loading = true;
-    this.expenseApi.getAllExpenseNotes().subscribe({
-      next: (data) => {
-        this.allNotes = data.sort((a, b) => 
-          new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime()
-        );
-        this.expenseNotes = [...this.allNotes];
-
-        this.allNotes.forEach(note => {
-          this.getEmployeeName(note.employeeId);
-        });
-        
-        this.applyFilters();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Erreur chargement notes:', err);
-        this.error = true;
-        this.loading = false;
-      }
-    });
-  }
+      forkJoin(observables).subscribe({
+        next: (linesArrays: any[]) => {
+          this.allNotes.forEach((note, index) => {
+            (note as any).expenseLines = linesArrays[index] || [];
+          });
+          this.expenseNotes = [...this.allNotes];
+          
+          this.allNotes.forEach(note => {
+            this.getEmployeeName(note.employeeId);
+          });
+          
+          this.applyFilters();
+          this.loading = false;
+        },
+        error: (err) => {
+          console.error('Erreur chargement lignes:', err);
+          this.expenseNotes = [...this.allNotes];
+          this.loading = false;
+        }
+      });
+    },
+    error: (err) => {
+      console.error('Erreur chargement notes:', err);
+      this.error = true;
+      this.loading = false;
+    }
+  });
+}
 
   // ==================== MÉTHODES DE FILTRAGE ====================
 
@@ -744,7 +846,7 @@ export class ExpenseNotes implements OnInit {
   }
 
   onValidateNote(note: ExpenseNote): void {
-    this.validateNote();
+  this.openValidateModal(); // Au lieu de valider directement
   }
 
   onRejectNote(note: ExpenseNote): void {

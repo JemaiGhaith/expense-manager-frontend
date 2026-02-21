@@ -2706,3 +2706,61 @@ h5, h6, p {
     }
   }
 }
+
+/* Styles pour le modal de validation */
+.modal-header.border-bottom .text-success {
+  color: #28a745;
+}
+
+.alert-success {
+  background-color: #d4edda;
+  border: 1px solid #c3e6cb;
+  
+  i {
+    color: #28a745;
+  }
+}
+
+.btn-success {
+  background-color: #28a745;
+  border: none;
+  
+  &:hover:not(:disabled) {
+    background-color: #218838;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3);
+  }
+  
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+/* ===== INDICATEUR D'ALERTE PLAFOND ===== */
+.alert-indicator {
+  .badge {
+    background-color: #ffc107;
+    color: #212529;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.75rem;
+    border-radius: 30px;
+    transition: all 0.2s ease;
+    
+    &:hover {
+      transform: scale(1.05);
+      background-color: #ffca2c;
+      cursor: help;
+    }
+    
+    i {
+      font-size: 0.7rem;
+    }
+  }
+}
+
+.text-muted {
+  .icon-check-circle {
+    color: #28a745;
+    font-size: 1.1rem;
+  }
+}

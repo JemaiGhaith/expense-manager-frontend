@@ -165,7 +165,7 @@ export class DepartmentListComponent implements OnInit {
   applyFilters(): void {
     let filtered = [...this.departments];
     
-    // 1️⃣ Filtre recherche
+    //1️⃣ Filtre recherche
     if (this.searchTerm && this.searchTerm.trim() !== '') {
       const term = this.searchTerm.toLowerCase().trim();
       filtered = filtered.filter(d => 
@@ -194,6 +194,8 @@ export class DepartmentListComponent implements OnInit {
         }
         return true;
       });
+
+
     }
     
     // 3️⃣ Filtre par date de création
@@ -223,17 +225,17 @@ export class DepartmentListComponent implements OnInit {
       });
     }
     
-    // 4️⃣ Trier du plus récent au plus ancien
-    filtered.sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA;
-    });
-    
-    this.filteredDepartments = filtered;
-    this.totalPages = Math.ceil(this.filteredDepartments.length / this.itemsPerPage);
-    this.currentPage = 1;
-    this.updatePaginatedDepartments();
+     // ✅ 4️⃣ TRI DU PLUS RÉCENT AU PLUS ANCIEN (avec gestion format français)
+  filtered.sort((a, b) => {
+    const timestampA = this.parseFrenchDate(a.createdAt);
+    const timestampB = this.parseFrenchDate(b.createdAt);
+    return timestampB - timestampA; // Décroissant : récent → ancien
+  });
+  
+  this.filteredDepartments = filtered;
+  this.totalPages = Math.ceil(this.filteredDepartments.length / this.itemsPerPage);
+  this.currentPage = 1;
+  this.updatePaginatedDepartments();
   }
   
   clearFilters(): void {
@@ -367,13 +369,50 @@ export class DepartmentListComponent implements OnInit {
   getStatusText(status: DepartmentStatus): string {
     return this.departmentStatusLabels[status] || status;
   }
+/**
+ * Convertit une date au format français (JJ/MM/AAAA HH:mm) en timestamp
+ */
+private parseFrenchDate(date: string | null | undefined): number {
+  if (!date) return 0;
   
-  formatDate(date: string | null | undefined): string {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('fr-TN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
+  try {
+    // Format: "13/02/2026 11:21"
+    const [datePart, timePart] = date.split(' ');
+    const [day, month, year] = datePart.split('/').map(Number);
+    
+    if (timePart) {
+      const [hours, minutes] = timePart.split(':').map(Number);
+      return new Date(year, month - 1, day, hours || 0, minutes || 0).getTime();
+    } else {
+      return new Date(year, month - 1, day).getTime();
+    }
+  } catch (error) {
+    console.warn('⚠️ Erreur parsing date:', date);
+    return 0;
   }
+}
+
+/**
+ * Formate une date pour l'affichage, gère le format français
+ */
+formatDate(date: string | null | undefined): string {
+  if (!date) return '-';
+  
+  try {
+    // Si c'est déjà au format JJ/MM/AAAA
+    if (date.match(/^\d{2}\/\d{2}\/\d{4}/)) {
+      return date.split(' ')[0]; // Prendre seulement la partie date
+    }
+    
+    // Si c'est au format ISO
+    if (date.match(/^\d{4}-\d{2}-\d{2}/)) {
+      const [year, month, day] = date.split('-').map(Number);
+      return `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`;
+    }
+    
+    return date;
+  } catch {
+    return '-';
+  }
+}
 }
