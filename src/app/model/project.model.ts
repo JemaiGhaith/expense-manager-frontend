@@ -37,6 +37,8 @@ export interface ProjectRequest {
   budget?: number;
   startDate?: string;
   endDate?: string;
+  employeeIds?: string[]; // IDs Keycloak des membres
+
 }
 
 export interface ProjectResponse {

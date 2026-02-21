@@ -6,7 +6,7 @@ import { ProjectAdminService } from '../../../../../../services/project-admin.se
 import { DepartmentResponse } from '../../../../../model/department.model';
 import { ProjectResponse, ProjectStatus, ProjectRequest } from '../../../../../model/project.model';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
-
+import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
 
 @Component({
   selector: 'app-project-form-modal',
@@ -24,8 +24,14 @@ export class ProjectFormModalComponent implements OnInit {
   
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
-  displayBudget: number | null = null; // Pour l'affichage du budget
-  
+  displayBudget: number | null = null;
+  users: UserDto[] = [];
+  loadingUsers = false;
+  selectedMemberIds: string[] = []; // IDs des employés sélectionnés
+
+  searchUserTerm: string = '';
+  filteredUsers: UserDto[] = [];
+
   // Formulaire
   projectForm: FormGroup;
   
@@ -41,7 +47,7 @@ export class ProjectFormModalComponent implements OnInit {
     { value: ProjectStatus.CLOTURE, label: 'Clôturé' }
   ];
 
-  // Départements depuis la base de données
+  // Départements
   departments: DepartmentResponse[] = [];
   loadingDepartments: boolean = false;
 
@@ -49,28 +55,96 @@ export class ProjectFormModalComponent implements OnInit {
     private fb: FormBuilder,
     private projectAdminService: ProjectAdminService,
     private departmentAdminService: DepartmentAdminService,
-    private currencyService: CurrencyService
+    private currencyService: CurrencyService,
+    private userApiService: UserApiService
   ) {
     this.projectForm = this.createForm();
   }
 
-  ngOnInit(): void {
-    this.initializeCurrency();
-    this.loadActiveDepartments();
-    if (this.editMode && this.project) {
-      this.populateForm();
+ngOnInit(): void {
+  this.initializeCurrency();
+  this.loadActiveDepartments();
+  this.loadUsers();
+  if (this.editMode && this.project) {
+    this.populateForm(); // <-- Ajoutez cette ligne
+  }
+}
+
+  // ==================== GESTION DES UTILISATEURS ====================
+
+  loadUsers(): void {
+    this.loadingUsers = true;
+    this.userApiService.getAllUsers().subscribe({
+      next: (data) => {
+        this.users = data.filter(u => u.enabled);
+        this.filterUsers();
+        this.loadingUsers = false;
+        
+        // Si en mode édition, charger les membres déjà affectés
+        if (this.editMode && this.project) {
+          this.loadProjectEmployees(this.project.id);
+        }
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement utilisateurs:', err);
+        this.loadingUsers = false;
+      }
+    });
+  }
+
+  loadProjectEmployees(projectId: number): void {
+    this.projectAdminService.getProjectEmployees(projectId).subscribe({
+      next: (employeeIds) => {
+        this.selectedMemberIds = employeeIds;
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement des membres du projet:', err);
+      }
+    });
+  }
+
+  filterUsers(): void {
+    const term = this.searchUserTerm.toLowerCase().trim();
+    if (!term) {
+      this.filteredUsers = this.users;
+    } else {
+      this.filteredUsers = this.users.filter(user => 
+        user.firstName?.toLowerCase().includes(term) ||
+        user.lastName?.toLowerCase().includes(term) ||
+        user.email?.toLowerCase().includes(term) ||
+        user.departmentName?.toLowerCase().includes(term)
+      );
     }
   }
 
-  // ==================== MÉTHODES DE DEVISE ====================
+  toggleUserSelection(userId: string, event: any): void {
+    if (event.target.checked) {
+      this.selectedMemberIds.push(userId);
+    } else {
+      this.selectedMemberIds = this.selectedMemberIds.filter(id => id !== userId);
+    }
+  }
+
+  selectAllFiltered(): void {
+    this.filteredUsers.forEach(user => {
+      if (user.id && !this.selectedMemberIds.includes(user.id)) {
+        this.selectedMemberIds.push(user.id);
+      }
+    });
+  }
+
+  deselectAllFiltered(): void {
+    const filteredIds = this.filteredUsers.map(u => u.id).filter(id => id !== undefined) as string[];
+    this.selectedMemberIds = this.selectedMemberIds.filter(id => !filteredIds.includes(id));
+  }
+
+  // ==================== DEVISE ====================
   
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
     this.currencyService.currentCurrency$.subscribe(currency => {
       const oldCurrency = this.currentCurrency;
       this.currentCurrency = currency;
-      
-      // Mettre à jour l'affichage quand la devise change
       if (oldCurrency && oldCurrency.code !== currency.code) {
         this.updateDisplayBudget();
       }
@@ -97,11 +171,8 @@ export class ProjectFormModalComponent implements OnInit {
     return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
   }
 
-  // ✅ CORRIGÉ - Vérification de type correcte
   updateDisplayBudget(): void {
     const budgetValue = this.projectForm.get('budget')?.value;
-    
-    // Vérifier si la valeur existe et n'est pas une chaîne vide
     if (budgetValue !== null && budgetValue !== undefined && budgetValue !== '') {
       const numericValue = typeof budgetValue === 'string' ? parseFloat(budgetValue) : budgetValue;
       if (!isNaN(numericValue)) {
@@ -120,11 +191,8 @@ export class ProjectFormModalComponent implements OnInit {
     }
   }
 
-  // ✅ CORRIGÉ - Vérification de type correcte
   onBudgetChange(): void {
-    // Vérifier si displayBudget a une valeur valide
     if (this.displayBudget !== null && this.displayBudget !== undefined && !isNaN(this.displayBudget)) {
-      // Arrondir d'abord la valeur affichée
       let roundedDisplay = this.displayBudget;
       if (this.currentCurrency) {
         const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
@@ -132,7 +200,6 @@ export class ProjectFormModalComponent implements OnInit {
         this.displayBudget = roundedDisplay;
       }
       
-      // Convertir de la devise d'affichage vers TND pour le stockage
       if (this.currentCurrency && this.currentCurrency.code !== 'TND') {
         const budgetInTND = this.currencyService.convertAmount(
           roundedDisplay, 
@@ -166,7 +233,7 @@ export class ProjectFormModalComponent implements OnInit {
     });
   }
 
-  // ==================== FORM INIT ====================
+  // ==================== FORMULAIRE ====================
   
   private createForm(): FormGroup {
     return this.fb.group({
@@ -181,11 +248,9 @@ export class ProjectFormModalComponent implements OnInit {
     }, { validators: this.dateRangeValidator });
   }
 
-  // Validateur personnalisé pour les dates
   private dateRangeValidator(group: FormGroup): { [key: string]: any } | null {
     const startDate = group.get('startDate')?.value;
     const endDate = group.get('endDate')?.value;
-    
     if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
       return { dateRange: true };
     }
@@ -205,14 +270,13 @@ export class ProjectFormModalComponent implements OnInit {
         endDate: this.project.endDate
       });
       
-      // Mettre à jour l'affichage du budget après avoir patché
       setTimeout(() => {
         this.updateDisplayBudget();
       });
     }
   }
 
-  // ==================== FORM ACTIONS ====================
+  // ==================== SOUMISSION ====================
   
   onSubmit(): void {
     this.projectForm.markAllAsTouched();
@@ -225,7 +289,11 @@ export class ProjectFormModalComponent implements OnInit {
 
     this.submitting = true;
 
-    const projectData: ProjectRequest = this.projectForm.value;
+    const formValue = this.projectForm.value;
+    const projectData: ProjectRequest = {
+      ...formValue,
+      employeeIds: this.selectedMemberIds.length > 0 ? this.selectedMemberIds : undefined
+    };
 
     if (this.editMode && this.project?.id) {
       this.projectAdminService.updateProject(this.project.id, projectData).subscribe({
@@ -256,7 +324,7 @@ export class ProjectFormModalComponent implements OnInit {
     this.close.emit();
   }
 
-  // ==================== ERROR HANDLING ====================
+  // ==================== GESTION DES ERREURS ====================
   
   private handleError(err: any): void {
     console.error('❌ Erreur formulaire projet:', err);
@@ -275,7 +343,7 @@ export class ProjectFormModalComponent implements OnInit {
     }
   }
 
-  // ==================== UTILS ====================
+  // ==================== UTILITAIRES ====================
   
   hasError(fieldName: string): boolean {
     const control = this.projectForm.get(fieldName);

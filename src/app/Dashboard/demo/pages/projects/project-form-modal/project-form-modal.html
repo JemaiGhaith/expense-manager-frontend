@@ -198,6 +198,81 @@
     </div>
   </div>
 </div>
+<!-- Équipe du projet -->
+<div class="card border-0 bg-light mb-4">
+  <div class="card-body">
+    <h6 class="fw-semibold mb-3">
+      <i class="feather icon-users me-2" style="color: #de511a;"></i>
+      Équipe du projet
+    </h6>
+    <p class="text-muted small mb-2">Sélectionnez les membres de l'équipe (optionnel)</p>
+    
+    <div *ngIf="loadingUsers" class="text-center py-3">
+      <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+      Chargement des utilisateurs...
+    </div>
+    
+    <div *ngIf="!loadingUsers && users.length === 0" class="alert alert-info py-2">
+      Aucun utilisateur disponible
+    </div>
+    
+    <div *ngIf="!loadingUsers && users.length > 0" class="user-selector">
+      
+      <!-- 🔍 Champ de recherche -->
+      <div class="mb-3">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0">
+            <i class="feather icon-search text-muted"></i>
+          </span>
+          <input type="text" 
+                 class="form-control border-start-0" 
+                 placeholder="Rechercher un employé (nom, email, département)..."
+                 [(ngModel)]="searchUserTerm"
+                 (ngModelChange)="filterUsers()"
+                 [ngModelOptions]="{standalone: true}">
+        </div>
+      </div>
+      
+      <!-- Boutons de sélection (agissent sur les utilisateurs filtrés) -->
+      <div class="mb-2 d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="selectAllFiltered()">
+          <i class="feather icon-check-square me-1"></i>Tout sélectionner (affichés)
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="deselectAllFiltered()">
+          <i class="feather icon-square me-1"></i>Tout désélectionner (affichés)
+        </button>
+      </div>
+      
+      <!-- Message si aucun résultat -->
+      <div *ngIf="!loadingUsers && filteredUsers.length === 0 && searchUserTerm" class="alert alert-info py-2">
+        Aucun employé ne correspond à "{{ searchUserTerm }}"
+      </div>
+      
+      <!-- Liste des utilisateurs filtrés -->
+      <div class="row g-2">
+        <div class="col-md-6" *ngFor="let user of filteredUsers">
+          <div class="form-check">
+            <input class="form-check-input" 
+                   type="checkbox" 
+                   [id]="'user-' + user.id"
+                   [checked]="selectedMemberIds.includes(user.id!)"
+                   (change)="toggleUserSelection(user.id!, $event)">
+            <label class="form-check-label" [for]="'user-' + user.id">
+              {{ user.firstName }} {{ user.lastName }}
+              <small class="text-muted d-block">{{ user.email }} · {{ user.departmentName || 'Sans département' }}</small>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div *ngIf="selectedMemberIds.length > 0" class="mt-2">
+      <span class="badge bg-info">
+        {{ selectedMemberIds.length }} membre(s) sélectionné(s)
+      </span>
+    </div>
+  </div>
+</div>
 
           <!-- Boutons d'action -->
           <div class="d-flex justify-content-end gap-2">

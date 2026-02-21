@@ -105,7 +105,7 @@ export class ProjectAdminService {
     const token = localStorage.getItem('kc_token');
     return this.http.patch<ProjectResponse>(
       `${this.BASE_URL}/${id}/status?status=${status}`,
-      {}, // Body vide comme dans l'exemple
+      {},
       {
         headers: {
           Authorization: `Bearer ${token || ''}`,
@@ -115,7 +115,7 @@ export class ProjectAdminService {
     );
   }
 
-  // ==================== FILTERS ====================
+  // ==================== FILTRES ====================
 
   getProjectsByStatus(status: ProjectStatus): Observable<ProjectResponse[]> {
     const token = localStorage.getItem('kc_token');
@@ -145,6 +145,55 @@ export class ProjectAdminService {
     const token = localStorage.getItem('kc_token');
     return this.http.get<ProjectResponse[]>(
       `${this.BASE_URL}/search?q=${encodeURIComponent(searchTerm)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token || ''}`
+        }
+      }
+    );
+  }
+
+  // ==================== AFFECTATIONS INDIVIDUELLES ====================
+
+  /**
+   * Ajoute un employé à un projet
+   */
+  assignEmployeeToProject(employeeId: string, projectId: number): Observable<void> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.post<void>(
+      `${this.BASE_URL}/assignments?employeeId=${employeeId}&projectId=${projectId}`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token || ''}`,
+          'Content-Type': 'application/json'
+        }
+      }
+    );
+  }
+
+  /**
+   * Retire un employé d’un projet
+   */
+  unassignEmployeeFromProject(employeeId: string, projectId: number): Observable<void> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.delete<void>(
+      `${this.BASE_URL}/assignments?employeeId=${employeeId}&projectId=${projectId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token || ''}`
+        }
+      }
+    );
+  }
+
+  /**
+   * Récupère la liste des IDs des employés affectés à un projet
+   */
+  getProjectEmployees(projectId: number): Observable<string[]> {
+    const token = localStorage.getItem('kc_token');
+    return this.http.get<string[]>(
+      `${this.BASE_URL}/${projectId}/employees`,
       {
         headers: {
           Authorization: `Bearer ${token || ''}`

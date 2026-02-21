@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ExpenseLine, Project } from '../app/add-note/add-note';
 import { Category, ExpenseNote } from '../app/model/expense-note.model';
@@ -15,18 +15,27 @@ export class ExpenseApiService {
   constructor(private http: HttpClient) { }
 
   // =====================
-  // UTILS - Récupération du token
+  // UTILS - Récupération du token et de l'ID employé
   // =====================
   private getToken(): string {
     return localStorage.getItem('kc_token') || '';
   }
 
-  private getHeaders() {
-    return {
-      headers: {
-        'Authorization': `Bearer ${this.getToken()}`
-      }
-    };
+  private getEmployeeId(): string {
+    return localStorage.getItem('employeeId') || '';
+  }
+
+  private getHeadersWithEmployeeId() {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+    return { headers };
   }
 
   // =====================
@@ -35,21 +44,21 @@ export class ExpenseApiService {
   getProjects(): Observable<Project[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/projects`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getProjectById(id: number): Observable<Project> {
     return this.http.get<Project>(
       `${this.BASE_URL}/projects/${id}`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getProjectsByDepartment(departmentId: number): Observable<Project[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/projects/by-department/${departmentId}`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
@@ -59,14 +68,14 @@ export class ExpenseApiService {
   getCategories(): Observable<Category[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/categories`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getCategoryById(id: number): Observable<Category> {
     return this.http.get<Category>(
       `${this.BASE_URL}/categories/${id}`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
@@ -78,25 +87,28 @@ export class ExpenseApiService {
     return this.http.post(
       `${this.BASE_URL}/expenses`, 
       payload, 
-      {
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
-        }
-      }
+      this.getHeadersWithEmployeeId()
     );
   }
 
   submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
     console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
     
+    // Pour FormData, on ne met pas Content-Type, mais on garde Authorization et X-Employee-Id
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+    
     return this.http.post(
       `${this.BASE_URL}/expenses/upload`, 
       formData, 
       {
-        headers: {
-          'Authorization': `Bearer ${this.getToken()}`
-        },
+        headers: headers,
         reportProgress: true,
         observe: 'body',
         responseType: 'json'
@@ -107,28 +119,28 @@ export class ExpenseApiService {
   getNotesByEmployee(employeeId: string): Observable<any[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/expenses/employee/${employeeId}`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getAllExpenseNotes(): Observable<ExpenseNote[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/expenses`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getExpenseLines(noteId: number): Observable<any[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/expenses/${noteId}/lines`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getExpenseNoteLines(noteId: number): Observable<ExpenseLine[]> {
     return this.http.get<ExpenseLine[]>(
       `${this.BASE_URL}/expenses/${noteId}/lines`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
@@ -136,7 +148,7 @@ export class ExpenseApiService {
     return this.http.put<ExpenseNote>(
       `${this.BASE_URL}/expenses/validate/${noteId}`,
       {},
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
@@ -144,54 +156,56 @@ export class ExpenseApiService {
     return this.http.put<ExpenseNote>(
       `${this.BASE_URL}/expenses/refuse/${noteId}?comment=${encodeURIComponent(comment)}`,
       {},
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   getTotalSpentByDate(employeeId: string, date: string): Observable<number> {
     return this.http.get<number>(
       `${this.BASE_URL}/expenses/total?employeeId=${employeeId}&date=${date}`,
-      this.getHeaders()
+      this.getHeadersWithEmployeeId()
     );
   }
 
   // =====================
   // GESTION DES FICHIERS
   // =====================
-// In your expense-api.service.ts
-downloadFile(employeeId: number | string, filePath: string): Observable<Blob> {
-  // filePath already contains the type folder (e.g., "accords/filename.pdf" or "factures/filename.pdf")
-  const token = localStorage.getItem('kc_token');
-  
-  // Split the path to get type and filename
-  const parts = filePath.split('/');
-  const type = parts[0]; // "accords" or "factures"
-  const filename = parts.slice(1).join('/'); // The rest of the path
-  
-  return this.http.get(
-    `${this.BASE_URL}/expenses/files/${employeeId}/${type}/${filename}`,
-    { 
-      responseType: 'blob',
-      headers: { Authorization: `Bearer ${token || ''}` }
+  downloadFile(employeeId: number | string, filePath: string): Observable<Blob> {
+    const token = this.getToken();
+    const empIdStr = employeeId.toString();
+    const parts = filePath.split('/');
+    const type = parts[0]; // "accords" or "factures"
+    const filename = parts.slice(1).join('/');
+    
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    // Ajouter aussi X-Employee-Id si disponible (optionnel ici)
+    const currentEmpId = this.getEmployeeId();
+    if (currentEmpId) {
+      headers = headers.set('X-Employee-Id', currentEmpId);
     }
-  );
-}
+    
+    return this.http.get(
+      `${this.BASE_URL}/expenses/files/${empIdStr}/${type}/${filename}`,
+      { 
+        responseType: 'blob',
+        headers: headers
+      }
+    );
+  }
 
-getPreviewUrl(employeeId: string, filePath: string): string {
-  const token = localStorage.getItem('kc_token');
-  
-  // Split the path to get type and filename
-  const parts = filePath.split('/');
-  const type = parts[0];
-  const filename = parts.slice(1).join('/');
-  
-  const encodedEmployeeId = encodeURIComponent(employeeId);
-  const encodedType = encodeURIComponent(type);
-  const encodedFilename = encodeURIComponent(filename);
-  
-  return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedType}/${encodedFilename}`;
-}
-
+  getPreviewUrl(employeeId: string, filePath: string): string {
+    const parts = filePath.split('/');
+    const type = parts[0];
+    const filename = parts.slice(1).join('/');
+    
+    const encodedEmployeeId = encodeURIComponent(employeeId);
+    const encodedType = encodeURIComponent(type);
+    const encodedFilename = encodeURIComponent(filename);
+    
+    return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedType}/${encodedFilename}`;
+  }
 
   /**
    * Extrait le nom du fichier depuis un chemin
@@ -224,7 +238,10 @@ getPreviewUrl(employeeId: string, filePath: string): string {
       const url = this.getPreviewUrl(employeeId, filename);
       
       fetch(url, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'X-Employee-Id': this.getEmployeeId() // optionnel
+        }
       })
       .then(response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);

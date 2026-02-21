@@ -26,6 +26,7 @@ import { DetailsPopup } from '../details-popup/details-popup';
 import { CategoryService, Category } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { ProjectAdminService } from '../../services/project-admin.service';
 
 // Enregistrer tous les composants de Chart.js
 Chart.register(...registerables);
@@ -57,6 +58,7 @@ export class ManagerHome implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
+  private projectService = inject(ProjectAdminService);
 
   expenseNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
@@ -349,7 +351,7 @@ export class ManagerHome implements OnInit {
       switchMap(categories => {
         this.categories = categories;
         console.log('✅ ManagerHome - Catégories chargées:', this.categories.length);
-        return this.expenseService.getProjects().pipe(
+        return this.projectService.getAllProjects().pipe(
           catchError(err => {
             console.error('Failed to fetch projects:', err);
             return of([]);
