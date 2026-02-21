@@ -25,6 +25,13 @@ export class ExpenseApiService {
     return localStorage.getItem('employeeId') || '';
   }
 
+  private getHeaders() {
+    return {
+      headers: {
+        'Authorization': `Bearer ${this.getToken()}`
+      }
+    };
+  }
   private getHeadersWithEmployeeId() {
     const token = this.getToken();
     const employeeId = this.getEmployeeId();
