@@ -136,7 +136,60 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
       this.currencyService.loadUserPreference(employeeId);
     }
   }
+// ==================== VÉRIFICATION DES PLAFONDS ====================
 
+/**
+ * Vérifie si une ligne dépasse le plafond de sa catégorie
+ */
+checkPlafondDepassement(line: ExpenseLine): boolean {
+  if (!line.categoryId) return false;
+  
+  const category = this.categories.find(c => c.id === line.categoryId);
+  if (!category || !category.plafond) return false;
+  
+  // Comparaison directe (les montants sont en TND)
+  return (line.amount || 0) > category.plafond;
+}
+
+/**
+ * Calcule le montant du dépassement pour une ligne
+ */
+getMontantDepassement(line: ExpenseLine): number {
+  if (!line.categoryId) return 0;
+  
+  const category = this.categories.find(c => c.id === line.categoryId);
+  if (!category || !category.plafond) return 0;
+  
+  const amount = line.amount || 0;
+  const depassement = amount - category.plafond;
+  return depassement > 0 ? depassement : 0;
+}
+
+/**
+ * Calcule le pourcentage de dépassement
+ */
+getPourcentageDepassement(line: ExpenseLine): number {
+  if (!line.categoryId) return 0;
+  
+  const category = this.categories.find(c => c.id === line.categoryId);
+  if (!category || !category.plafond || !line.amount) return 0;
+  
+  return Math.round((line.amount / category.plafond) * 100);
+}
+
+/**
+ * Retourne la classe CSS pour le montant selon le dépassement
+ */
+getMontantClass(line: ExpenseLine): string {
+  return this.checkPlafondDepassement(line) ? 'text-danger fw-bold' : 'fw-bold';
+}
+/**
+ * Récupère le plafond d'une catégorie (retourne 0 si null)
+ */
+getCategoryPlafond(categoryId: number): number {
+  const category = this.categories.find(c => c.id === categoryId);
+  return category?.plafond || 0;
+}
   /**
    * Convertir un montant de TND vers la devise courante
    */
@@ -785,5 +838,23 @@ onDownloadAccord(): void {
       alert('❌ Erreur lors du téléchargement de l\'accord');
     }
   });
+}
+
+/**
+ * Retourne le libellé du statut du commentaire
+ */
+getCommentStatusLabel(): string {
+  if (!this.note) return '';
+  console.log('ciommentaire !!!!!!!!!!!!!!!!!!!!!!!!!!!',this.note.managerComment)
+  switch (this.note.status) {
+    case 'REFUSEE':
+      return 'Motif de refus';
+    case 'VALIDEE':
+      return 'Commentaire de validation';
+    case 'EN_ATTENTE':
+      return 'Commentaire en attente';
+    default:
+      return 'Commentaire';
+  }
 }
 }

@@ -242,4 +242,24 @@ getPreviewUrl(employeeId: string, filePath: string): string {
       });
     });
   }
+
+
+  /**
+ * Valide une note de frais avec commentaire optionnel
+ */
+/**
+ * Valide une note de frais avec commentaire optionnel
+ */
+validateExpenseNoteWithComment(noteId: number, comment?: string): Observable<ExpenseNote> {
+  let url = `${this.BASE_URL}/expenses/validate/${noteId}/with-comment`;
+  if (comment && comment.trim()) {
+    url += `?comment=${encodeURIComponent(comment)}`;
+  }
+  return this.http.put<ExpenseNote>(
+    url,
+    {},
+    this.getHeaders()
+  );
+}
+
 }

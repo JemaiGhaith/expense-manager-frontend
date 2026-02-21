@@ -507,3 +507,143 @@
     }
   }
 }
+/* ===== COMMENTAIRE MANAGER COMPACT ===== */
+.manager-comment-card {
+  border-left: 3px solid transparent !important;
+  transition: all 0.2s ease;
+  
+  &.comment-refused {
+    border-left-color: #dc3545 !important;
+    background-color: #fff5f5;
+    
+    .comment-icon i {
+      color: #dc3545;
+    }
+  }
+  
+  &.comment-approved {
+    border-left-color: #28a745 !important;
+    background-color: #f0fff4;
+    
+    .comment-icon i {
+      color: #28a745;
+    }
+  }
+  
+  &.comment-pending {
+    border-left-color: #ffc107 !important;
+    background-color: #fff9e6;
+    
+    .comment-icon i {
+      color: #ffc107;
+    }
+  }
+  
+  .comment-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    
+    i {
+      font-size: 1.2rem;
+    }
+  }
+  
+  .comment-text {
+    position: relative;
+    background: white;
+    border: 1px solid #e9ecef;
+    
+    .quote-icon {
+      position: absolute;
+      top: 0.25rem;
+      left: 0.25rem;
+      opacity: 0.1;
+      font-size: 1.2rem;
+      color: #6c757d;
+      pointer-events: none;
+    }
+    
+    p {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      line-height: 1.4;
+    }
+  }
+  
+  .badge {
+    font-size: 0.65rem;
+    padding: 0.2rem 0.5rem;
+  }
+}
+
+/* Alert compacte */
+.alert-warning {
+  background-color: #fff3cd;
+  border: 1px solid #ffe69c;
+  border-radius: 6px;
+  
+  i {
+    color: #ffc107;
+    font-size: 0.9rem;
+  }
+  
+  small {
+    color: #856404;
+    font-size: 0.8rem;
+  }
+}
+
+/* ===== INDICATEUR DE DÉPASSEMENT DE PLAFOND ===== */
+.depassement-indicator {
+  .badge {
+    background-color: #ffc107;
+    color: #212529;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+    
+    &:hover {
+      transform: scale(1.02);
+      background-color: #ffca2c;
+      cursor: help;
+    }
+    
+    i {
+      font-size: 0.65rem;
+    }
+  }
+}
+
+/* Souligner les montants en dépassement */
+.text-danger.fw-bold {
+  border-bottom: 2px dotted #dc3545;
+  cursor: help;
+}
+
+/* Tooltip personnalisé */
+[title] {
+  position: relative;
+  cursor: help;
+}
+
+[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  z-index: 1000;
+  pointer-events: none;
+  margin-bottom: 5px;
+}

@@ -10,7 +10,8 @@ export interface ExpenseNote {
   noteDescription?: string;
   createdAt?: string;
   updatedAt?: string;
-  accordPath?: string;  // ✅ AJOUTEZ CETTE LIGNE
+  accordPath?: string; 
+   expenseLines?: ExpenseLine[]; // ✅ AJOUTEZ CETTE LIGNE
 }
 
 export interface ExpenseLine {
