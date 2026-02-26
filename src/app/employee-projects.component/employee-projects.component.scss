@@ -1,6 +1,6 @@
 /* ===== MAIN CONTENT STYLES ===== */
 .main-content {
-  margin-top: 95px; /* Augmenté pour éviter le collage au header */
+  margin-top: 95px;
   min-height: calc(100vh - 95px);
   background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
 }
@@ -8,10 +8,10 @@
 /* ===== PAGE HEADER ===== */
 .page-header {
   margin-top: 0.5rem;
-  margin-bottom: 2rem !important; /* Plus d'espace sous le header */
+  margin-bottom: 2rem !important;
   
   h1 {
-    font-size: 1.8rem !important; /* Légèrement réduit */
+    font-size: 1.8rem !important;
     font-weight: 600 !important;
     margin-bottom: 0.5rem !important;
     color: #de511a !important;
@@ -38,21 +38,21 @@
   }
 }
 
-/* ===== QUICK STATISTICS CARDS - TAILLE RÉDUITE ===== */
+/* ===== QUICK STATISTICS CARDS ===== */
 .quick-stats {
   margin-bottom: 1.5rem;
 
   .stat-card {
-    padding: 0.5rem 0.5rem; /* Réduit de 1.5rem à 1rem */
-    border-radius: 14px; /* Légèrement réduit */
+    padding: 1rem 1.25rem;
+    border-radius: 14px;
     display: flex;
     align-items: center;
-    gap: 0.75rem; /* Réduit */
+    gap: 0.75rem;
     color: white;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     overflow: hidden;
-    box-shadow: 0 6px 15px rgba(58, 81, 255, 0.05); /* Ombre plus légère */
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.05);
 
     &::before {
       content: '';
@@ -67,7 +67,7 @@
     }
 
     &:hover {
-      transform: translateY(-4px); /* Moins de mouvement */
+      transform: translateY(-4px);
       box-shadow: 0 12px 25px rgba(0, 0, 0, 0.12);
 
       &::before {
@@ -75,15 +75,15 @@
       }
 
       .stat-icon {
-        transform: scale(1.05) rotate(2deg); /* Animation plus subtile */
+        transform: scale(1.05) rotate(2deg);
       }
     }
 
     .stat-icon {
-      width: 42px; /* Réduit de 56px */
-      height: 42px; /* Réduit de 56px */
+      width: 42px;
+      height: 42px;
       background: rgba(255, 255, 255, 0.2);
-      border-radius: 12px; /* Réduit */
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -91,7 +91,7 @@
       backdrop-filter: blur(4px);
 
       i {
-        font-size: 1.3rem; /* Réduit */
+        font-size: 1.3rem;
       }
     }
 
@@ -101,15 +101,15 @@
       flex: 1;
 
       .stat-label {
-        font-size: 0.75rem; /* Réduit */
+        font-size: 0.75rem;
         opacity: 0.9;
         font-weight: 500;
         letter-spacing: 0.3px;
-        text-transform: uppercase; /* Plus professionnel */
+        text-transform: uppercase;
       }
 
       .stat-value {
-        font-size: 1.5rem; /* Réduit de 2rem */
+        font-size: 1.5rem;
         font-weight: 700;
         line-height: 1.2;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -137,18 +137,18 @@
 /* ===== CARTES ===== */
 .card {
   border: none;
-  border-radius: 16px; /* Réduit de 20px */
+  border-radius: 16px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background: white;
   overflow: hidden;
 
   &:hover {
-    transform: translateY(-3px); /* Moins de mouvement */
+    transform: translateY(-3px);
     box-shadow: 0 15px 30px rgba(0, 0, 0, 0.06) !important;
   }
 
   .card-body {
-    padding: 1.25rem; /* Réduit de 1.75rem */
+    padding: 1.25rem;
   }
 }
 
@@ -173,24 +173,24 @@
   color: #6c757d;
 }
 
-/* ===== CALENDRIER RAFFINÉ ET COMPACT ===== */
+/* ===== CALENDRIER ===== */
 .calendar-card {
   border-radius: 18px !important;
   overflow: hidden;
   background: white;
 
   .card-body {
-    padding: 1.25rem !important; /* Réduit */
+    padding: 1.25rem !important;
   }
 
   .btn-outline-secondary {
-    width: 32px; /* Réduit */
-    height: 32px; /* Réduit */
+    width: 32px;
+    height: 32px;
     padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px; /* Réduit */
+    border-radius: 8px;
     border: 1px solid #e9ecef;
     color: #6c757d;
     transition: all 0.2s ease;
@@ -204,14 +204,14 @@
     }
 
     i {
-      font-size: 0.9rem; /* Réduit */
+      font-size: 0.9rem;
     }
   }
 
   .btn-outline-primary {
-    border-radius: 20px; /* Réduit */
-    padding: 0.3rem 1rem; /* Réduit */
-    font-size: 0.8rem; /* Réduit */
+    border-radius: 20px;
+    padding: 0.3rem 1rem;
+    font-size: 0.8rem;
     border: 1px solid #de511a;
     color: #de511a;
     transition: all 0.2s ease;
@@ -228,33 +228,33 @@
 .calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  margin-bottom: 0.5rem; /* Réduit */
+  margin-bottom: 0.5rem;
 
   div {
     text-align: center;
-    font-size: 0.75rem; /* Réduit */
+    font-size: 0.75rem;
     font-weight: 600;
     color: #495057;
-    padding: 0.4rem 0.3rem; /* Réduit */
+    padding: 0.4rem 0.3rem;
     background: #f8fafc;
-    border-radius: 8px; /* Réduit */
+    border-radius: 8px;
     letter-spacing: 0.3px;
-    text-transform: uppercase; /* Plus professionnel */
+    text-transform: uppercase;
   }
 }
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px; /* Réduit */
+  gap: 2px;
 }
 
 .calendar-day {
-  min-height: 70px; /* Réduit de 95px */
-  padding: 5px; /* Réduit */
+  min-height: 45px;
+  padding: 2px;
   background: white;
   border: 1px solid #eef2f6;
-  border-radius: 10px; /* Réduit */
+  border-radius: 6px;
   transition: all 0.2s ease;
   position: relative;
   display: flex;
@@ -262,7 +262,7 @@
 
   &:hover:not(.empty) {
     border-color: #de511a;
-    box-shadow: 0 6px 12px rgba(222, 81, 26, 0.08);
+    box-shadow: 0 4px 8px rgba(222, 81, 26, 0.08);
     transform: translateY(-1px);
     background: white;
 
@@ -290,8 +290,8 @@
     &::before {
       content: '●';
       position: absolute;
-      top: 4px;
-      right: 4px;
+      top: 2px;
+      right: 2px;
       color: #de511a;
       font-size: 6px;
       animation: pulse 2s infinite;
@@ -301,55 +301,36 @@
   .day-number {
     font-weight: 600;
     color: #2c3e50;
-    margin-bottom: 4px; /* Réduit */
-    font-size: 0.8rem; /* Réduit */
-    display: inline-block;
-    width: 20px; /* Réduit */
-    height: 20px; /* Réduit */
+    margin-bottom: 2px;
+    font-size: 0.65rem;
+    width: 16px;
+    height: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 6px; /* Réduit */
+    border-radius: 4px;
     transition: all 0.2s ease;
   }
 
   .day-projects {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px; /* Réduit */
+    gap: 1px;
     align-items: center;
     margin-top: auto;
   }
 
   .project-dot {
-    width: 18px; /* Réduit de 24px */
-    height: 18px; /* Réduit de 24px */
-    border-radius: 5px; /* Réduit */
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
+    transition: all 0.2s ease;
 
     &:hover {
-      transform: scale(1.1);
-      box-shadow: 0 3px 6px rgba(0,0,0,0.12);
+      transform: scale(1.15);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.12);
       z-index: 2;
-    }
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: -1px;
-      left: -1px;
-      right: -1px;
-      bottom: -1px;
-      border-radius: 6px;
-      background: rgba(255,255,255,0.5);
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
-
-    &:hover::before {
-      opacity: 1;
     }
 
     &.bg-success { 
@@ -364,11 +345,11 @@
   }
 
   .more-dots {
-    font-size: 0.6rem; /* Réduit */
+    font-size: 0.55rem;
     color: #6c757d;
     background: #f1f5f9;
-    padding: 1px 4px; /* Réduit */
-    border-radius: 8px; /* Réduit */
+    padding: 0px 2px;
+    border-radius: 4px;
     font-weight: 500;
     transition: all 0.2s ease;
     cursor: help;
@@ -381,11 +362,11 @@
 }
 
 .legend-dot {
-  width: 8px; /* Réduit */
-  height: 8px; /* Réduit */
-  border-radius: 3px; /* Réduit */
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
   display: inline-block;
-  margin-right: 4px; /* Réduit */
+  margin-right: 4px;
   transition: transform 0.2s ease;
 
   &:hover {
@@ -393,18 +374,29 @@
   }
 }
 
-/* ===== PIE CHART - TAILLE RÉDUITE ===== */
+/* ===== PIE CHART ===== */
+/* ===== PIE CHART ===== */
 .pie-chart-container {
   position: relative;
-  width: 130px; /* Réduit de 150px */
-  height: 130px; /* Réduit de 150px */
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.08));
+  width: 220px !important;  /* TRÈS GRAND */
+  height: 220px !important; /* TRÈS GRAND */
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.15));
+  transition: transform 0.3s ease;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    transform: scale(1.02);
+  }
 
   .pie-chart {
     width: 100%;
     height: 100%;
     border-radius: 50%;
     transition: all 0.3s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.1);
     animation: chartAppear 0.6s ease;
   }
 
@@ -413,43 +405,126 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 75px; /* Réduit de 90px */
-    height: 75px; /* Réduit de 90px */
+    width: 130px !important;  /* TRÈS GRAND */
+    height: 130px !important; /* TRÈS GRAND */
     background: white;
     border-radius: 50%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 3px 8px rgba(0,0,0,0.06);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
     transition: all 0.3s ease;
-    border: 2px solid white;
+    border: 6px solid white;
 
     &:hover {
-      transform: translate(-50%, -50%) scale(1.03);
-      box-shadow: 0 6px 18px rgba(222, 81, 26, 0.12);
+      transform: translate(-50%, -50%) scale(1.05);
+      box-shadow: 0 8px 24px rgba(222, 81, 26, 0.2);
     }
 
     span {
-      font-size: 1.2rem !important; /* Réduit */
+      font-size: 2rem !important;  /* TRÈS GRAND */
+      font-weight: 700;
+      color: #de511a;
+      line-height: 1.2;
     }
 
     small {
-      font-size: 0.65rem !important; /* Réduit */
+      font-size: 1rem !important; /* TRÈS GRAND */
+      color: #6c757d;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+  }
+}
+
+/* Ajustements responsifs */
+@media (max-width: 1200px) {
+  .pie-chart-container {
+    width: 240px;
+    height: 240px;
+
+    .pie-center {
+      width: 140px;
+      height: 140px;
+
+      span {
+        font-size: 3rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 992px) {
+  .pie-chart-container {
+    width: 220px;
+    height: 220px;
+
+    .pie-center {
+      width: 130px;
+      height: 130px;
+
+      span {
+        font-size: 3rem;
+      }
+
+      small {
+        font-size: 3rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .pie-chart-container {
+    width: 200px;
+    height: 200px;
+
+    .pie-center {
+      width: 120px;
+      height: 120px;
+
+      span {
+        font-size: 2rem;
+      }
+
+      small {
+        font-size: 0.9rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 576px) {
+  .pie-chart-container {
+    width: 180px;
+    height: 180px;
+
+    .pie-center {
+      width: 100px;
+      height: 100px;
+
+      span {
+        font-size: 1.8rem;
+      }
+
+      small {
+        font-size: 0.8rem;
+      }
     }
   }
 }
 
 /* ===== BADGES PROJET ===== */
 .project-badge-sm {
-  width: 24px; /* Réduit de 28px */
-  height: 24px; /* Réduit de 28px */
-  border-radius: 6px; /* Réduit */
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
-  font-size: 0.7rem; /* Réduit */
+  font-size: 0.7rem;
   font-weight: 600;
   transition: all 0.2s ease;
 
@@ -461,12 +536,12 @@
 
 /* ===== LISTE PROJETS DU MOIS ===== */
 .month-projects-list {
-  max-height: 160px; /* Réduit de 200px */
+  max-height: 160px;
   overflow-y: auto;
   padding-right: 4px;
 
   &::-webkit-scrollbar {
-    width: 3px; /* Réduit */
+    width: 3px;
   }
 
   &::-webkit-scrollbar-track {
@@ -499,19 +574,19 @@
 .table {
   th {
     font-weight: 600;
-    font-size: 0.8rem; /* Réduit */
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.4px;
     color: #495057;
     border-bottom-width: 1px;
-    padding: 0.75rem 0.6rem !important; /* Réduit */
+    padding: 0.75rem 0.6rem !important;
     background: #f8fafc;
   }
 
   td {
     vertical-align: middle;
-    padding: 0.75rem 0.6rem !important; /* Réduit */
-    font-size: 0.85rem; /* Réduit */
+    padding: 0.75rem 0.6rem !important;
+    font-size: 0.85rem;
     border-bottom: 1px solid #eef2f6;
   }
 
@@ -527,20 +602,20 @@
   }
 
   .badge {
-    font-size: 0.7rem; /* Réduit */
-    padding: 0.3rem 0.6rem; /* Réduit */
+    font-size: 0.7rem;
+    padding: 0.3rem 0.6rem;
     font-weight: 500;
-    border-radius: 20px; /* Réduit */
+    border-radius: 20px;
   }
 }
 
 /* ===== BOUTONS ===== */
 .btn {
-  padding: 0.5rem 1rem; /* Réduit */
-  border-radius: 10px; /* Réduit */
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
   font-weight: 500;
   transition: all 0.3s ease;
-  font-size: 0.85rem; /* Réduit */
+  font-size: 0.85rem;
 
   &:hover {
     transform: translateY(-1px);
@@ -607,18 +682,18 @@
   }
 
   &-sm {
-    padding: 0.35rem 0.8rem; /* Réduit */
-    font-size: 0.8rem; /* Réduit */
-    border-radius: 8px; /* Réduit */
+    padding: 0.35rem 0.8rem;
+    font-size: 0.8rem;
+    border-radius: 8px;
   }
 }
 
 /* ===== FORMULAIRES ===== */
 .form-select-sm, .input-group-sm {
-  font-size: 0.8rem; /* Réduit */
-  border-radius: 8px; /* Réduit */
+  font-size: 0.8rem;
+  border-radius: 8px;
   border: 1.5px solid #e9ecef;
-  padding: 0.35rem 0.8rem; /* Réduit */
+  padding: 0.35rem 0.8rem;
   transition: all 0.2s ease;
 
   &:focus {
@@ -632,18 +707,18 @@
   background: white;
   border: 1.5px solid #ced4da;
   color: #6c757d;
-  border-radius: 8px 0 0 8px; /* Réduit */
-  padding: 0.35rem 0.7rem; /* Réduit */
+  border-radius: 8px 0 0 8px;
+  padding: 0.35rem 0.7rem;
 }
 
 /* ===== PAGINATION ===== */
 .pagination-container {
-  margin-top: 1.5rem; /* Réduit */
+  margin-top: 1.5rem;
   display: flex;
   justify-content: center;
 
   .pagination {
-    gap: 0.35rem; /* Réduit */
+    gap: 0.35rem;
 
     .page-item {
       &.disabled .page-link {
@@ -661,9 +736,9 @@
       }
 
       .page-link {
-        border-radius: 8px; /* Réduit */
-        min-width: 36px; /* Réduit */
-        height: 36px; /* Réduit */
+        border-radius: 8px;
+        min-width: 36px;
+        height: 36px;
         border: 1.5px solid #e9ecef;
         background-color: #fff;
         color: #495057;
@@ -672,7 +747,7 @@
         align-items: center;
         justify-content: center;
         transition: all 0.2s ease;
-        font-size: 0.85rem; /* Réduit */
+        font-size: 0.85rem;
 
         &:hover {
           background-color: #f8f9fa;
@@ -693,7 +768,7 @@
 /* ===== NOTIFICATIONS DROPDOWN ===== */
 .dropdown-menu[aria-labelledby="notificationDropdown"] {
   background-color: #ffffff !important;
-  border-radius: 16px !important; /* Réduit */
+  border-radius: 16px !important;
   overflow: hidden;
 
   .dropdown-notifications {
@@ -709,20 +784,21 @@
       }
 
       .badge {
-        width: 28px; /* Réduit */
-        height: 28px; /* Réduit */
+        width: 28px;
+        height: 28px;
         display: flex;
         align-items: center;
         justify-content: center;
         border-radius: 8px !important;
         
         i {
-          font-size: 0.9rem; /* Réduit */
+          font-size: 0.9rem;
         }
       }
     }
   }
 }
+
 /* ===== DETAILS POPUP ===== */
 .details-overlay {
   position: fixed;
@@ -737,7 +813,7 @@
 .details-popup {
   background: #ffffff;
   width: 90%;
-  max-width: 450px; /* Réduit de 500px à 450px */
+  max-width: 450px;
   max-height: 85vh;
   border-radius: 1rem;
   box-shadow: 0 20px 40px rgba(0,0,0,0.2);
@@ -799,7 +875,7 @@
         &.label-col {
           font-weight: 600;
           color: #495057;
-          width: 120px; /* Largeur fixe pour la colonne des labels */
+          width: 120px;
           border-radius: 8px 0 0 8px;
           background: #f1f5f9;
           white-space: nowrap;
@@ -855,18 +931,18 @@
 
 .logout-popup {
   background: #ffffff;
-  border-radius: 18px; /* Réduit */
-  padding: 24px 28px; /* Réduit */
-  width: 380px; /* Réduit */
+  border-radius: 18px;
+  padding: 24px 28px;
+  width: 380px;
   max-width: 90%;
   box-shadow: 0 25px 50px rgba(0,0,0,0.18);
   animation: popupSlideDown 0.3s ease;
   text-align: center;
-  margin-top: 100px; /* Réduit */
+  margin-top: 100px;
 
   p {
-    font-size: 1rem; /* Réduit */
-    margin-bottom: 20px; /* Réduit */
+    font-size: 1rem;
+    margin-bottom: 20px;
     color: #2c3e50;
     font-weight: 500;
   }
@@ -874,12 +950,12 @@
   .popup-actions {
     display: flex;
     justify-content: center;
-    gap: 10px; /* Réduit */
+    gap: 10px;
 
     button {
-      padding: 8px 20px; /* Réduit */
-      font-size: 0.85rem; /* Réduit */
-      border-radius: 30px; /* Réduit */
+      padding: 8px 20px;
+      font-size: 0.85rem;
+      border-radius: 30px;
       font-weight: 600;
       border: none;
       cursor: pointer;
@@ -905,6 +981,41 @@
           box-shadow: 0 6px 12px rgba(222, 81, 26, 0.25);
         }
       }
+    }
+  }
+}
+
+/* ===== MONTH PAGINATION ===== */
+.month-pagination {
+  .btn-xs {
+    font-size: 0.75rem;
+    transition: all 0.2s ease;
+    
+    &:hover:not(:disabled) {
+      background: #de511a;
+      border-color: #de511a;
+      color: white;
+      transform: translateY(-1px);
+    }
+    
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.month-projects-list {
+  min-height: 180px;
+  transition: all 0.3s ease;
+  
+  .border-bottom {
+    transition: all 0.2s ease;
+    
+    &:hover {
+      background: #f8fafc;
+      transform: translateX(4px);
+      border-bottom-color: #de511a !important;
     }
   }
 }
@@ -992,6 +1103,26 @@
 }
 
 /* ===== RESPONSIVE ===== */
+@media (max-width: 992px) {
+  .col-lg-6 {
+    margin-bottom: 1rem;
+  }
+  
+  .pie-chart-container {
+    width: 130px;
+    height: 130px;
+    
+    .pie-center {
+      width: 75px;
+      height: 75px;
+      
+      span {
+        font-size: 1.3rem;
+      }
+    }
+  }
+}
+
 @media (max-width: 768px) {
   .main-content {
     padding: 0.75rem;
@@ -1000,27 +1131,27 @@
 
   .quick-stats {
     .stat-card {
-      padding: 0.9rem 1rem;
+      padding: 0.75rem 1rem;
 
       .stat-icon {
-        width: 38px;
-        height: 38px;
+        width: 36px;
+        height: 36px;
 
         i {
-          font-size: 1.2rem;
+          font-size: 1.1rem;
         }
       }
 
       .stat-content {
         .stat-value {
-          font-size: 1.3rem;
+          font-size: 1.2rem;
         }
       }
     }
   }
 
   .calendar-day {
-    min-height: 60px;
+    min-height: 40px;
   }
 
   .page-header h1 {
@@ -1049,27 +1180,46 @@
       padding: 1.25rem;
     }
   }
+  
+  .pie-chart-container {
+    width: 120px;
+    height: 120px;
+    
+    .pie-center {
+      width: 70px;
+      height: 70px;
+      
+      span {
+        font-size: 1.2rem;
+      }
+    }
+  }
 }
 
 @media (max-width: 576px) {
   .calendar-grid {
-    gap: 2px;
+    gap: 1px;
   }
 
   .calendar-day {
-    min-height: 50px;
-    padding: 3px;
+    min-height: 35px;
+    padding: 1px;
+    
+    .day-number {
+      font-size: 0.55rem;
+      width: 12px;
+      height: 12px;
+    }
   }
 
   .project-dot {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
+    width: 8px;
+    height: 8px;
   }
 
   .more-dots {
-    font-size: 0.55rem;
-    padding: 1px 3px;
+    font-size: 0.45rem;
+    padding: 0px 1px;
   }
 
   .logout-popup {
@@ -1084,39 +1234,114 @@
       }
     }
   }
-}
-/* Dans votre fichier SCSS, ajoutez : */
-
-.month-pagination {
-  .btn-xs {
-    font-size: 0.75rem;
-    transition: all 0.2s ease;
+  
+  .pie-chart-container {
+    width: 100px;
+    height: 100px;
     
-    &:hover:not(:disabled) {
-      background: #de511a;
-      border-color: #de511a;
-      color: white;
-      transform: translateY(-1px);
-    }
-    
-    &:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
+    .pie-center {
+      width: 60px;
+      height: 60px;
+      
+      span {
+        font-size: 1rem;
+      }
+      
+      small {
+        font-size: 0.6rem;
+      }
     }
   }
 }
 
-.month-projects-list {
-  min-height: 180px;
-  transition: all 0.3s ease;
+/* ===== AJUSTEMENTS POUR LA DISPOSITION ===== */
+.row.g-4.mb-4 {
+  margin-left: -0.5rem;
+  margin-right: -0.5rem;
   
-  .border-bottom {
+  > [class*="col-"] {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
+
+.card.mt-2 {
+  margin-top: 1rem !important;
+  width: 100%;
+}
+
+/* Style pour les légendes du pie chart */
+.d-flex.justify-content-center.gap-4 {
+  .d-flex.align-items-center {
+    background: #f8f9fa;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
     transition: all 0.2s ease;
     
     &:hover {
-      background: #f8fafc;
-      transform: translateX(4px);
-      border-bottom-color: #de511a !important;
+      background: #e9ecef;
+      transform: translateY(-2px);
     }
+    
+    span:not(.d-inline-block) {
+      font-size: 0.8rem;
+    }
+  }
+}
+/* ===== GRAPHIQUE DES NOTES PAR PROJET ===== */
+.notes-bar-chart {
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 4px;
+  
+  &::-webkit-scrollbar {
+    width: 3px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 10px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 10px;
+    
+    &:hover {
+      background: #64748b;
+    }
+  }
+  
+  .progress {
+    background: #e9ecef;
+    transition: all 0.3s ease;
+    
+    .progress-bar {
+      transition: width 0.5s ease;
+      border-radius: 4px;
+    }
+  }
+  
+  .mb-2 {
+    transition: transform 0.2s ease;
+    
+    &:hover {
+      transform: translateX(4px);
+      
+      .progress {
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+    }
+  }
+}
+
+/* Ajustements pour les petits écrans */
+@media (max-width: 768px) {
+  .col-md-6 {
+    margin-bottom: 1rem;
+  }
+  
+  .notes-bar-chart {
+    max-height: 150px;
   }
 }

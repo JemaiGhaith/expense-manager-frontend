@@ -458,7 +458,69 @@ filterProjects(): void {
     if (names.length === 1) return names[0].charAt(0).toUpperCase();
     return (names[0].charAt(0) + names[names.length - 1].charAt(0)).toUpperCase();
   }
+// ==================== GRAPHIQUE DES NOTES PAR PROJET ====================
+getExpenseNotesByProjectData(): { labels: string[], data: number[], colors: string[] } {
+  if (!this.projects.length || !this.allExpenseNotes.length) {
+    return { labels: [], data: [], colors: [] };
+  }
+  
+  // Compter les notes par projet
+  const projectNotesMap = new Map<number, { name: string, count: number }>();
+  
+  // Initialiser avec tous les projets (même ceux sans notes)
+  this.projects.forEach(project => {
+    projectNotesMap.set(project.id, { name: project.name, count: 0 });
+  });
+  
+  // Compter les notes
+  this.allExpenseNotes.forEach((note: any) => {
+    if (note.projectId && projectNotesMap.has(note.projectId)) {
+      const projectData = projectNotesMap.get(note.projectId)!;
+      projectData.count += 1;
+      projectNotesMap.set(note.projectId, projectData);
+    }
+  });
+  
+  // Convertir en tableau et trier par nombre de notes (décroissant)
+  const sortedProjects = Array.from(projectNotesMap.entries())
+    .map(([id, data]) => ({
+      projectId: id,
+      projectName: data.name,
+      count: data.count
+    }))
+    .sort((a, b) => b.count - a.count)
+    .filter(item => item.count > 0); // Ne garder que les projets avec des notes
+  
+  // Préparer les données pour le graphique
+  const colors = ['#de511a', '#28a745', '#ffc107', '#17a2b8', '#6c757d', '#dc3545', '#fd7e14', '#20c997'];
+  
+  return {
+    labels: sortedProjects.map(item => item.projectName.length > 12 ? item.projectName.substring(0, 10) + '...' : item.projectName),
+    data: sortedProjects.map(item => item.count),
+    colors: sortedProjects.map((_, index) => colors[index % colors.length])
+  };
+}
 
+// Calculer la largeur des barres pour le graphique
+getBarWidth(count: number): string {
+  const maxCount = Math.max(...this.getExpenseNotesByProjectData().data, 1);
+  const percentage = (count / maxCount) * 100;
+  return percentage + '%';
+}
+
+// Obtenir le total des notes
+getTotalNotesCount(): number {
+  return this.allExpenseNotes.length;
+}
+
+// Obtenir le projet avec le plus de notes
+getTopProject(): string {
+  const data = this.getExpenseNotesByProjectData();
+  if (data.labels.length > 0 && data.data.length > 0) {
+    return data.labels[0];
+  }
+  return 'Aucun';
+}
   // ==================== DÉCONNEXION ====================
 
   logout(): void {
