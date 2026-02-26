@@ -1,5 +1,5 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
@@ -75,7 +75,8 @@ export class MyExpenseNotes implements OnInit {
     public uiState: UiStateService,
     private route: ActivatedRoute,
     public expenseService: ExpenseApiService,
-    private currencyService: CurrencyService // Add this
+    private currencyService: CurrencyService, // Add this
+    private router: Router,          // <-- Ajoutez cette ligne
   ) {}
 
   // Details popup properties
@@ -619,4 +620,22 @@ changeCurrency(currencyCode: string): void {
   isNumber(value: number | string): value is number {
     return typeof value === 'number';
   }
+  deleteNote(noteId: number): void {
+  if (confirm('Êtes-vous sûr de vouloir supprimer cette note ?')) {
+    this.expenseService.deleteNote(noteId, this.employeeId).subscribe({
+      next: () => {
+        alert('✅ Note supprimée avec succès');
+        this.loadNotes(); // Recharger la liste
+      },
+      error: (err) => {
+        console.error('❌ Erreur suppression:', err);
+        const message = err.error?.message || 'Erreur inconnue';
+        alert(`❌ Erreur lors de la suppression : ${message}`);
+      }
+    });
+  }
+}editNote(noteId: number): void {
+  // Redirige vers le composant d'ajout avec l'ID en paramètre
+  this.router.navigate(['/add-note'], { queryParams: { id: noteId } });
+}
 }

@@ -172,8 +172,8 @@
 <main class="main-content">
   <div class="container-lg py-5 mt-5">
 
-    <!-- ===== TITRE PRINCIPAL ===== -->
-    <div class="row justify-content-center mb-5">
+    <!-- ===== TITRE PRINCIPAL avec marge inférieure réduite ===== -->
+    <div class="row justify-content-center mb-3">
       <div class="col-lg-10">
         <div class="page-header text-center">
           <h1 class="display-5 fw-bold text-primary mb-3">Mes notes de frais</h1>
@@ -186,13 +186,13 @@
       </div>
     </div>
 
-    <!-- Filtres -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div class="card-body p-4">
-        <div class="row g-3">
+    <!-- Filtres - Version compacte -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-2">
+        <div class="row g-2 align-items-end">
+          <!-- Statut -->
           <div class="col-md-3">
-            <label class="form-label">Statut</label>
-            <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
+            <select class="form-select form-select-sm" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
               <option value="ALL">Tous les statuts</option>
               <option value="EN_ATTENTE">En attente</option>
               <option value="VALIDEE">Validées</option>
@@ -201,32 +201,35 @@
             </select>
           </div>
           
+          <!-- Date début -->
           <div class="col-md-3">
-            <label class="form-label">Date début</label>
-            <input type="date" class="form-control" [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
+            <input type="date" class="form-control form-control-sm" placeholder="Date début" 
+                   [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
           </div>
           
+          <!-- Date fin -->
           <div class="col-md-3">
-            <label class="form-label">Date fin</label>
-            <input type="date" class="form-control" [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
+            <input type="date" class="form-control form-control-sm" placeholder="Date fin" 
+                   [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
           </div>
           
+          <!-- Recherche -->
           <div class="col-md-3">
-            <label class="form-label">Recherche</label>
-            <div class="input-group">
+            <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="feather icon-search"></i></span>
-              <input type="text" class="form-control" placeholder="ID, Projet, Description..." 
+              <input type="text" class="form-control" placeholder="Rechercher..." 
                      [(ngModel)]="searchTerm" (ngModelChange)="onFilterChange()">
             </div>
           </div>
           
+          <!-- Ligne des actions -->
           <div class="col-12">
             <div class="d-flex justify-content-end gap-2">
-              <button class="btn btn-outline-secondary" (click)="clearFilters()">
-                <i class="feather icon-x me-2"></i>Réinitialiser
+              <button class="btn btn-outline-secondary btn-sm" (click)="clearFilters()">
+                <i class="feather icon-x me-1"></i>Réinitialiser
               </button>
-              <button class="btn btn-primary" (click)="loadNotes()">
-                <i class="feather icon-refresh-cw me-2"></i>Actualiser
+              <button class="btn btn-primary btn-sm" (click)="loadNotes()">
+                <i class="feather icon-refresh-cw me-1"></i>Actualiser
               </button>
             </div>
           </div>
@@ -242,19 +245,26 @@
       <p class="text-muted mt-3">Chargement de vos notes de frais...</p>
     </div>
 
-    <!-- TABLE -->
+    <!-- TABLE avec bouton Nouvelle note intégré dans l'en-tête -->
     <div *ngIf="!loading && notes.length > 0" class="card shadow-sm">
       <div class="table-responsive">
         <table class="table align-middle mb-0">
           <thead class="table-light">
-            <tr>
-              <th>#</th>
-              <th>Projet</th>
-              <th>Date</th>
-              <th>Total</th>
-              <th>Statut</th>
-              <th>Actions</th>
-            </tr>
+            <!-- En-têtes de colonnes -->
+        <tr>
+          <th>#</th>
+          <th>Projet</th>
+          <th>Date</th>
+          <th>Total</th>
+          <th>Statut</th>
+          <!-- Colonne Actions avec le bouton Nouvelle note aligné à droite -->
+          <th class="d-flex justify-content-between align-items-center border-0">
+            <span>Actions</span>
+            <a [routerLink]="['/add-note']" class="btn btn-primary btn-sm">
+              <i class="feather icon-plus-circle me-1"></i> Nouvelle note
+            </a>
+          </th>
+        </tr>
           </thead>
           <tbody>
             <tr *ngFor="let note of paginatedNotes">
@@ -272,6 +282,16 @@
               <td>
                 <button class="btn btn-outline-primary btn-sm" (click)="openDetails(note.id)">
                   <i class="feather icon-eye me-1"></i> Détails
+                </button>
+                <button *ngIf="note.status === 'EN_ATTENTE'" 
+                        class="btn btn-outline-warning btn-sm ms-2" 
+                        (click)="editNote(note.id)">
+                  <i class="feather icon-edit me-1"></i> Modifier
+                </button>
+                <button *ngIf="note.status === 'EN_ATTENTE'" 
+                        class="btn btn-outline-danger btn-sm ms-2" 
+                        (click)="deleteNote(note.id)">
+                  <i class="feather icon-trash-2 me-1"></i> Supprimer
                 </button>
               </td>
             </tr>

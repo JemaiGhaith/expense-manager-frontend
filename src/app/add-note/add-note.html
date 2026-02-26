@@ -12,8 +12,7 @@
       <ul>
         <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
-        <li><a [routerLink]="['/add-note']" class="active">Ajouter une note de frais</a></li>
-        <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
+        <li><a [routerLink]="['/add-note']" class="active">{{ headerNavTitle }}</a></li>        <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
@@ -175,8 +174,12 @@
     <div class="row justify-content-center mb-5">
       <div class="col-lg-10">
         <div class="page-header text-center">
-          <h1 class="display-5 fw-bold text-primary mb-3">Nouvelle Note de Frais</h1>
-          <p class="lead text-muted">Renseignez vos dépenses professionnelles pour demande de remboursement</p>
+          <h1 class="display-5 fw-bold text-primary mb-3">
+            {{ editingNoteId ? 'Modifier la note de frais' : 'Nouvelle Note de Frais' }}
+          </h1>
+          <p class="lead text-muted">
+            {{ editingNoteId ? 'Modifiez les informations de votre demande' : 'Renseignez vos dépenses professionnelles pour demande de remboursement' }}
+          </p>
           <div class="progress" style="height: 4px;">
             <div class="progress-bar bg-primary" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
@@ -200,6 +203,14 @@
                 <i class="bi bi-calendar-check me-1"></i> {{ today | date:'dd/MM/yyyy' }}
               </div>
             </div>
+          </div>
+
+          <!-- ALERTE MODE ÉDITION -->
+          <div *ngIf="editingNoteId" class="alert alert-info mx-4 mt-4 mb-0">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>Mode édition</strong> – Vous modifiez la note #{{ editingNoteId }}.
+            Si vous ne fournissez pas de nouveau fichier d'accord, l'ancien sera conservé.
+            Pour les justificatifs des lignes, laissez la zone vide pour conserver le fichier existant.
           </div>
 
           <!-- CORPS DU FORMULAIRE -->
@@ -306,7 +317,7 @@
                                min="0.01" 
                                placeholder="0.00"
                                [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
-                               (input)="onAmountInput(i, $event)">
+                               (input)="onAmountInput(i, $event)"       (blur)="roundAmount(i)">  <!-- AJOUT ICI -->
                         
                         <!-- LABEL AVEC BADGE INTÉGRÉ SUR LA MÊME LIGNE -->
                         <label [for]="'amount_' + i" class="small w-100">
@@ -326,7 +337,6 @@
                         </div>
                       </div>
                     </div>
-
                     <!-- DESCRIPTION -->
                     <div class="col-md-3">
                       <div class="form-floating">
@@ -484,15 +494,30 @@
                     <div class="col-12">
                       <div class="justificatif-upload">
                         <label class="form-label">
-                          <i class="bi bi-paperclip me-1"></i>Justificatif 
+                          <i class="bi bi-paperclip me-1"></i>Justificatif
                         </label>
+
+                        <!-- Indication du fichier existant (mode édition) -->
+                        <div *ngIf="editingNoteId && existingFacturePaths[i]" class="alert alert-info mb-2 p-2">
+                          <i class="bi bi-file-earmark me-2"></i>
+                          Fichier existant : <strong>{{ getFileNameFromPath(existingFacturePaths[i]) }}</strong>
+                          <br><small>Laissez la zone vide pour conserver ce fichier.</small>
+                        </div>
+                        
+                        <!-- Indication du fichier du brouillon (uniquement en création) -->
+                        <div *ngIf="!editingNoteId && !getLineFile(i) && getDraftFileName(i) as draftName" 
+                             class="alert alert-info mb-2 p-2">
+                          <i class="bi bi-file-earmark me-2"></i>
+                          Fichier précédent : <strong>{{ draftName }}</strong>
+                          <br><small class="text-warning">Veuillez le re-téléverser.</small>
+                        </div>
                         
                         <!-- ZONE DE DROP -->
                         <div class="drop-zone" 
-                             [class.drag-over]="isDragOverArray[i]"
-                             (dragover)="onDragOver($event, i)"
-                             (dragleave)="onDragLeave($event, i)"
-                             (drop)="onDrop($event, i)">
+                              [class.drag-over]="isDragOverArray[i]"
+                              (dragover)="onDragOver($event, i)"
+                              (dragleave)="onDragLeave($event, i)"
+                              (drop)="onDrop($event, i)">
                           
                           <div class="text-center p-4">
                             <i class="bi bi-cloud-upload display-6 text-muted mb-3"></i>
@@ -501,34 +526,31 @@
                             
                             <div class="file-input-wrapper">
                               <input type="file" 
-                                     [id]="'justificatif_' + i" 
-                                     class="d-none" 
-                                     (change)="onFileSelected($event, i)"
-                                     accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                                      [id]="'justificatif_' + i" 
+                                      class="d-none" 
+                                      (change)="onFileSelected($event, i)"
+                                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
                               <label [for]="'justificatif_' + i" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-folder2-open me-1"></i> Parcourir
                               </label>
                             </div>
                             
-                            <small class="text-danger"
-                                   *ngIf="!getLineFile(i) && expenseLines.at(i).touched">
-                              Justificatif obligatoire
-                            </small>
+<small class="text-danger"
+       *ngIf="!getLineFile(i) && !(editingNoteId && existingFacturePaths[i]) && expenseLines.at(i).touched">
+  Justificatif obligatoire
+</small>
                           </div>
                         </div>
 
-                        <!-- FICHIER SÉLECTIONNÉ -->
+                        <!-- FICHIER SÉLECTIONNÉ (nouveau) -->
                         <div *ngIf="getLineFile(i)" class="file-preview mt-3 p-3 bg-light rounded-2">
                           <div class="d-flex justify-content-between align-items-center">
                             <div>
                               <i [class]="getFileIcon(getLineFile(i)!.type) + ' me-2'"></i>
                               <span class="fw-medium">{{ getLineFile(i)!.name }}</span>
-                              <small class="text-muted ms-2">
-                                ({{ formatFileSize(getLineFile(i)!.size) }})
-                              </small>
+                              <small class="text-muted ms-2">({{ formatFileSize(getLineFile(i)!.size) }})</small>
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" 
-                                    (click)="removeLineFile(i)">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="removeLineFile(i)">
                               <i class="bi bi-x-lg"></i>
                             </button>
                           </div>
@@ -553,6 +575,33 @@
                 </div>
               </div>
 
+              <!-- CHECKBOX GLOBALE POUR LA LISIBILITÉ DES JUSTIFICATIFS -->
+              <div class="row mt-4">
+                <div class="col-12">
+                  <div class="card border-0 bg-light p-4">
+                    <div formGroupName="justificatifsConfirmation">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" 
+                                id="facturesReadableCheck" formControlName="facturesReadable">
+                        <label class="form-check-label" for="facturesReadableCheck">
+                          <i class="bi bi-check-circle me-1 text-success"></i>
+                          Tous les justificatifs sont lisibles et correspondent aux dépenses déclarées
+                        </label>
+                        <div *ngIf="justificatifsCheckboxes?.get('facturesReadable')?.invalid && justificatifsCheckboxes?.touched" 
+                              class="text-danger small mt-1">
+                          <i class="bi bi-exclamation-circle me-1"></i>
+                          Vous devez confirmer que tous les justificatifs sont lisibles
+                        </div>
+                      </div>
+                      <small class="text-muted d-block mt-2">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Cette confirmation s'applique à l'ensemble des justificatifs de la note.
+                      </small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <!-- BOUTON AJOUTER LIGNE -->
               <div class="text-center mb-5">
                 <button type="button" class="btn btn-outline-primary px-4" (click)="addExpenseLine()">
@@ -565,21 +614,37 @@
                 <div class="section-header mb-4">
                   <h3 class="h5 mb-0">
                     <i class="bi bi-file-earmark-check text-primary me-2"></i>Accord de la société
-                    <span class="badge bg-primary-soft text-primary ms-2">Obligatoire</span>
+                    <span class="badge bg-primary-soft text-primary ms-2">{{ editingNoteId ? 'Optionnel (modification)' : 'Obligatoire' }}</span>
                   </h3>
-                  <small class="text-muted">Joignez l'accord écrit de la société pour cette mission</small>
+                  <small class="text-muted">
+                    {{ editingNoteId ? 'Laissez vide pour conserver l\'accord existant' : 'Joignez l\'accord écrit de la société pour cette mission' }}
+                  </small>
                 </div>
 
                 <div class="card border-0 bg-light">
                   <div class="card-body p-4">
                     
+                    <!-- Fichier existant (mode édition) -->
+                    <div *ngIf="editingNoteId && existingAccordPath" class="alert alert-info mb-3">
+                      <i class="bi bi-file-earmark-check me-2"></i>
+                      Accord existant : <strong>{{ getFileNameFromPath(existingAccordPath) }}</strong>
+                      <br><small>Laissez vide pour conserver cet accord.</small>
+                    </div>
+                    
+                    <!-- Indication de l'accord du brouillon (uniquement en création) -->
+                    <div *ngIf="!editingNoteId && !accordFile && draftAccordFile" class="alert alert-info mb-3">
+                      <i class="bi bi-file-earmark-check me-2"></i>
+                      Accord précédent : <strong>{{ draftAccordFile.fileName }}</strong>
+                      <br><small class="text-warning">Veuillez le re-téléverser.</small>
+                    </div>
+                    
                     <!-- ZONE DE DÉPÔT DE L'ACCORD -->
                     <div class="accord-upload mb-4">
                       <div class="drop-zone" 
-                           [class.drag-over]="isAccordDragOver"
-                           (dragover)="onAccordDragOver($event)"
-                           (dragleave)="onAccordDragLeave($event)"
-                           (drop)="onAccordDrop($event)">
+                            [class.drag-over]="isAccordDragOver"
+                            (dragover)="onAccordDragOver($event)"
+                            (dragleave)="onAccordDragLeave($event)"
+                            (drop)="onAccordDrop($event)">
                         
                         <div class="text-center p-5" *ngIf="!accordFile">
                           <i class="bi bi-file-earmark-check display-1 text-muted mb-4"></i>
@@ -588,10 +653,10 @@
                           
                           <div class="file-input-wrapper">
                             <input type="file" 
-                                   id="accordFileInput" 
-                                   class="d-none" 
-                                   (change)="onAccordFileSelected($event)"
-                                   accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                                    id="accordFileInput" 
+                                    class="d-none" 
+                                    (change)="onAccordFileSelected($event)"
+                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
                             <label for="accordFileInput" class="btn btn-primary px-4">
                               <i class="bi bi-folder2-open me-2"></i>Parcourir
                             </label>
@@ -626,137 +691,28 @@
                       </div>
                     </div>
 
-                    <!-- MESSAGE DE VALIDATION SI ACCORD MANQUANT -->
-                    <div *ngIf="!accordFile && expenseNoteForm.touched" 
-                         class="alert alert-danger">
-                      <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                      L'accord de la société est obligatoire pour soumettre la note de frais
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- ===== SECTION CHECKBOXES DE CONFIRMATION ===== -->
-              <div class="confirmation-section mb-5" formGroupName="justificatifsConfirmation">
-                <div class="section-header mb-4">
-                  <h3 class="h5 mb-0">
-                    <i class="bi bi-check2-square text-primary me-2"></i>Confirmation des justificatifs
-                  </h3>
-                  <small class="text-muted">Veuillez confirmer les points suivants avant soumission</small>
-                </div>
-
-                <div class="card border-0 bg-light">
-                  <div class="card-body p-4">
-                    
-                    <!-- ACCORD -->
-                    <div class="confirmation-item mb-4">
-                      <h6 class="fw-semibold mb-3">
-                        <i class="bi bi-file-earmark-check me-2 text-primary"></i>
-                        Accord de la société
-                      </h6>
-                      
-                      <div class="form-check mb-2">
+                    <!-- CHECKBOX DE LISIBILITÉ DE L'ACCORD -->
+                    <div formGroupName="justificatifsConfirmation">
+                      <div class="form-check mt-3">
                         <input class="form-check-input" type="checkbox" 
-                               id="accordAddedCheck" formControlName="accordAdded">
-                        <label class="form-check-label" for="accordAddedCheck">
-                          J'ai bien ajouté le fichier d'accord de la société
-                        </label>
-                      </div>
-                      
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" 
-                               id="accordReadableCheck" formControlName="accordReadable">
+                                id="accordReadableCheck" formControlName="accordReadable">
                         <label class="form-check-label" for="accordReadableCheck">
+                          <i class="bi bi-check-circle me-1 text-primary"></i>
                           Le fichier d'accord est lisible et contient toutes les informations nécessaires
                         </label>
-                      </div>
-                      
-                      <!-- Message d'erreur pour l'accord -->
-                      <div *ngIf="justificatifsCheckboxes?.get('accordAdded')?.invalid && justificatifsCheckboxes?.touched" 
-                           class="text-danger small mt-2">
-                        <i class="bi bi-exclamation-circle me-1"></i>
-                        Vous devez confirmer que l'accord a été ajouté
-                      </div>
-                    </div>
-
-                    <div class="border-top my-4"></div>
-
-                    <!-- FACTURES -->
-                    <div class="confirmation-item mb-4">
-                      <h6 class="fw-semibold mb-3">
-                        <i class="bi bi-file-earmark-text me-2 text-success"></i>
-                        Factures et justificatifs
-                      </h6>
-                      
-                      <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" 
-                               id="facturesAddedCheck" formControlName="facturesAdded">
-                        <label class="form-check-label" for="facturesAddedCheck">
-                          J'ai bien ajouté un justificatif pour chaque ligne de frais
-                          <span class="text-muted">({{ lineFiles.size }} sur {{ expenseLines.length }} lignes)</span>
-                        </label>
-                      </div>
-                      
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" 
-                               id="facturesReadableCheck" formControlName="facturesReadable">
-                        <label class="form-check-label" for="facturesReadableCheck">
-                          Tous les justificatifs sont lisibles et correspondent aux dépenses déclarées
-                        </label>
-                      </div>
-                      
-                      <!-- Message d'erreur pour les factures -->
-                      <div *ngIf="justificatifsCheckboxes?.get('facturesAdded')?.invalid && justificatifsCheckboxes?.touched" 
-                           class="text-danger small mt-2">
-                        <i class="bi bi-exclamation-circle me-1"></i>
-                        Vous devez confirmer que toutes les factures ont été ajoutées
-                      </div>
-                    </div>
-
-                    <div class="border-top my-4"></div>
-
-                    <!-- RÉCAPITULATIF DES CONFIRMATIONS -->
-                    <div class="confirmation-summary">
-                      <div class="d-flex align-items-center justify-content-between">
-                        <span class="fw-semibold">Progression des confirmations :</span>
-                        <span class="badge" 
-                              [ngClass]="{
-                                'bg-success': justificatifsCheckboxes?.valid,
-                                'bg-warning': !justificatifsCheckboxes?.valid
-                              }">
-                          {{ getCheckedConfirmationsCount() }}/4 confirmé(s)
-                        </span>
-                      </div>
-                      
-                      <div class="progress mt-2" style="height: 8px;">
-                        <div class="progress-bar" 
-                             [ngClass]="{
-                               'bg-success': justificatifsCheckboxes?.valid,
-                               'bg-warning': !justificatifsCheckboxes?.valid
-                             }"
-                             [style.width.%]="(getCheckedConfirmationsCount() / 4) * 100">
+                        <div *ngIf="justificatifsCheckboxes?.get('accordReadable')?.invalid && justificatifsCheckboxes?.touched" 
+                              class="text-danger small mt-1">
+                          <i class="bi bi-exclamation-circle me-1"></i>
+                          Vous devez confirmer que l'accord est lisible
                         </div>
                       </div>
+                    </div>
 
-                      <!-- Message final -->
-                      <div class="alert mt-3 mb-0" 
-                           [ngClass]="{
-                             'alert-success': justificatifsCheckboxes?.valid,
-                             'alert-warning': !justificatifsCheckboxes?.valid
-                           }">
-                        <i class="bi" 
-                           [ngClass]="{
-                             'bi-check-circle-fill': justificatifsCheckboxes?.valid,
-                             'bi-exclamation-triangle-fill': !justificatifsCheckboxes?.valid
-                           }" 
-                           class="me-2"></i>
-                        <span *ngIf="justificatifsCheckboxes?.valid">
-                          Toutes les confirmations sont validées. Vous pouvez soumettre votre note.
-                        </span>
-                        <span *ngIf="!justificatifsCheckboxes?.valid">
-                          Veuillez cocher toutes les cases de confirmation avant de soumettre.
-                        </span>
-                      </div>
+                    <!-- MESSAGE DE VALIDATION SI ACCORD MANQUANT EN MODE CRÉATION -->
+                    <div *ngIf="!editingNoteId && !accordFile && expenseNoteForm.touched" 
+                          class="alert alert-danger mt-3">
+                      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                      L'accord de la société est obligatoire pour soumettre la note de frais
                     </div>
                   </div>
                 </div>
@@ -777,7 +733,38 @@
                   </div>
                 </div>
               </div>
-
+<!-- Progress bar for justificatifs -->
+<!-- Barre de progression des justificatifs (fichiers + lisibilité) -->
+<div class="mb-4">
+  <label class="form-label fw-semibold">
+    Progression des justificatifs
+    <span class="text-muted">({{ justificatifsProgress.completed }}/{{ justificatifsProgress.total }})</span>
+  </label>
+  <div class="progress" style="height: 20px;">
+    <div
+      class="progress-bar"
+      role="progressbar"
+      [style.width.%]="justificatifsProgress.percentage"
+      [attr.aria-valuenow]="justificatifsProgress.percentage"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [ngClass]="{
+        'bg-success': justificatifsProgress.percentage === 100,
+        'bg-warning': justificatifsProgress.percentage > 0 && justificatifsProgress.percentage < 100,
+        'bg-danger': justificatifsProgress.percentage === 0
+      }"
+    >
+      {{ justificatifsProgress.percentage | number:'1.0-0' }}%
+    </div>
+  </div>
+  <!-- Détail optionnel (affiché en petit) -->
+  <div class="d-flex justify-content-between mt-2 small text-muted">
+    <span><i class="bi bi-file-earmark"></i> Fichiers: {{ lineFiles.size + (accordFile ? 1 : 0) }}/{{ expenseLines.length + 1 }}</span>
+    <span><i class="bi bi-check-square"></i> Lisibilité: 
+      {{ (justificatifsCheckboxes.get('accordReadable')?.value ? 1 : 0) + (justificatifsCheckboxes.get('facturesReadable')?.value ? 1 : 0) }}/2
+    </span>
+  </div>
+</div>
               <!-- BOUTONS D'ACTION -->
               <div class="action-buttons pt-4 border-top">
                 <div class="d-flex justify-content-between">
@@ -793,7 +780,7 @@
                     <button type="submit" class="btn btn-primary px-5" 
                             [disabled]="!isFormValid || isSubmitting">
                       <span *ngIf="!isSubmitting">
-                        <i class="bi bi-send-check me-2"></i>Soumettre la note
+                        <i class="bi bi-send-check me-2"></i>{{ editingNoteId ? 'Mettre à jour' : 'Soumettre la note' }}
                       </span>
                       <span *ngIf="isSubmitting">
                         <span class="spinner-border spinner-border-sm me-2" role="status"></span>

@@ -150,7 +150,13 @@ export class ExpenseApiService {
       this.getHeadersWithEmployeeId()
     );
   }
-
+// Récupérer une note par ID
+getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
+  return this.http.get<ExpenseNote>(
+    `${this.BASE_URL}/expenses/${noteId}`,
+    this.getHeadersWithEmployeeId()
+  );
+}
   validateExpenseNote(noteId: number): Observable<ExpenseNote> {
     return this.http.put<ExpenseNote>(
       `${this.BASE_URL}/expenses/validate/${noteId}`,
@@ -283,6 +289,26 @@ validateExpenseNoteWithComment(noteId: number, comment?: string): Observable<Exp
     url,
     {},
     this.getHeaders()
+  );
+}
+deleteNote(noteId: number, employeeId: string): Observable<any> {
+  const url = `${this.BASE_URL}/expenses/${noteId}?employeeId=${employeeId}`;
+  return this.http.delete(url, this.getHeadersWithEmployeeId());
+}updateExpenseNoteWithFiles(noteId: number, employeeId: string, formData: FormData): Observable<ExpenseNote> {
+  const token = this.getToken();
+  const headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  }).set('X-Employee-Id', employeeId); // Optionnel
+
+  return this.http.put<ExpenseNote>(
+    `${this.BASE_URL}/expenses/${noteId}/upload?employeeId=${employeeId}`,
+    formData,
+    {
+      headers: headers,
+      reportProgress: true,
+      observe: 'body',
+      responseType: 'json'
+    }
   );
 }
 
