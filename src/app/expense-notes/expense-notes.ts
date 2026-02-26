@@ -24,6 +24,7 @@ import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../model/pr
 import { DepartmentResponse } from '../model/department.model';
 import { ExpenseLine } from '../add-note/add-note';
 import { catchError, forkJoin, of } from 'rxjs';
+import { UserDetailsModalComponent } from '../Dashboard/demo/pages/users/user-details-modal.component';
 
 @Component({
   selector: 'app-expense-notes',
@@ -41,6 +42,7 @@ import { catchError, forkJoin, of } from 'rxjs';
     NavRightComponent,
     DetailsPopup,
     CurrencyConvertPipe,
+    UserDetailsModalComponent 
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
@@ -129,6 +131,11 @@ export class ExpenseNotes implements OnInit {
   // Ajoutez ces propriétés avec les autres (vers ligne 65-70)
 showValidateModal = false;
 validateComment = '';
+
+showNewUserDetailsPopup = false;
+selectedUserForNewPopup: UserDto | null = null;
+
+
   constructor(
     private keycloak: KeycloakService,
     private userService: UserApiService,
@@ -449,51 +456,57 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
     return this.users[this.selectedNote.employeeId] || 'Chargement…';
   }
 
-  openUserDetailsPopup(employeeId: string): void {
-    if (!employeeId) return;
-    
-    this.loadingUserDetails = true;
-    
-    if (this.userDetails[employeeId]) {
-      this.selectedUser = this.userDetails[employeeId];
-      this.showUserDetailsPopup = true;
+ openUserDetailsPopup(employeeId: string): void {
+  if (!employeeId) return;
+  
+  this.loadingUserDetails = true;
+  
+  if (this.userDetails[employeeId]) {
+    // ✅ Utiliser le nouveau modal
+    this.selectedUserForNewPopup = this.userDetails[employeeId];
+    this.showNewUserDetailsPopup = true;
+    this.loadingUserDetails = false;
+    document.body.style.overflow = 'hidden';
+    return;
+  }
+  
+  this.userService.getUserById(employeeId).subscribe({
+    next: (user) => {
+      this.userDetails[employeeId] = user;
+      // ✅ Utiliser le nouveau modal
+      this.selectedUserForNewPopup = user;
+      this.showNewUserDetailsPopup = true;
       this.loadingUserDetails = false;
       document.body.style.overflow = 'hidden';
-      return;
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement détails utilisateur:', err);
+      this.loadingUserDetails = false;
+      
+      // Fallback avec utilisateur par défaut
+      const defaultUser: UserDto = {
+        id: employeeId,
+        username: this.users[employeeId] || `Employé #${employeeId}`,
+        email: '',
+        enabled: true,
+        firstName: '',
+        lastName: '',
+        emailVerified: false,
+        roles: []
+      };
+      
+      this.selectedUserForNewPopup = defaultUser;
+      this.showNewUserDetailsPopup = true;
+      document.body.style.overflow = 'hidden';
     }
-    
-    this.userService.getUserById(employeeId).subscribe({
-      next: (user) => {
-        this.userDetails[employeeId] = user;
-        this.selectedUser = user;
-        this.showUserDetailsPopup = true;
-        this.loadingUserDetails = false;
-        document.body.style.overflow = 'hidden';
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement détails utilisateur:', err);
-        this.loadingUserDetails = false;
-        this.selectedUser = {
-          id: employeeId,
-          username: this.users[employeeId] || `Employé #${employeeId}`,
-          email: '',
-          enabled: true,
-          firstName: '',
-          lastName: '',
-          emailVerified: false,
-          roles: []
-        } as UserDto;
-        this.showUserDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      }
-    });
-  }
+  });
+}
 
-  closeUserDetailsPopup(): void {
-    this.showUserDetailsPopup = false;
-    this.selectedUser = null;
-    document.body.style.overflow = 'auto';
-  }
+ closeNewUserDetailsPopup(): void {
+  this.showNewUserDetailsPopup = false;
+  this.selectedUserForNewPopup = null;
+  document.body.style.overflow = 'auto';
+}
 
   getInitials(user: UserDto): string {
     if (!user) return 'U';
@@ -1125,7 +1138,7 @@ loadNotes(): void {
   @HostListener('document:keydown.escape')
   onEscapePress() {
     if (this.showUserDetailsPopup) {
-      this.closeUserDetailsPopup();
+      this.closeNewUserDetailsPopup();
     }
     if (this.showProjectDetailsPopup) {
       this.closeProjectDetailsPopup();

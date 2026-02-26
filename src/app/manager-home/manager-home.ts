@@ -3,7 +3,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
@@ -27,6 +27,8 @@ import { CategoryService, Category } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { ProjectAdminService } from '../../services/project-admin.service';
+import { PasswordModalComponent } from '../Dashboard/demo/pages/password-modal/password-modal';
+import { ProfileService } from '../../services/profile.service';
 
 // Enregistrer tous les composants de Chart.js
 Chart.register(...registerables);
@@ -47,7 +49,8 @@ Chart.register(...registerables);
     NavRightComponent,
     BaseChartDirective,
     DetailsPopup,
-    CurrencyConvertPipe
+    CurrencyConvertPipe,
+    PasswordModalComponent
   ],
   templateUrl: './manager-home.html',
   styleUrl: './manager-home.scss',
@@ -78,7 +81,9 @@ export class ManagerHome implements OnInit {
   showRejectModal = false;
   rejectComment = '';
   downloadingFile: string | null = null;
-
+ // Ajoutez ces propriétés
+  showPasswordModal = false;
+  passwordError = '';
   // public props
   menuClass: boolean;
   collapseStyle: string;
@@ -98,6 +103,9 @@ export class ManagerHome implements OnInit {
     public expenseService: ExpenseApiService,
     private keycloak: KeycloakService,
     private userService: UserApiService,
+        private router: Router,
+        private route: ActivatedRoute,
+    private profileService: ProfileService
   ) {
     this.menuClass = false;
     this.collapseStyle = 'none';
@@ -338,8 +346,44 @@ export class ManagerHome implements OnInit {
   // ============ LIFECYCLE ============
 
   ngOnInit(): void {
+     // Vérifier si on doit forcer le changement
+    this.route.queryParams.subscribe(params => {
+      if (params['forcePasswordChange'] === 'true') {
+        this.openPasswordChangeModal();
+      }
+    });
     this.initializeCurrency();
     this.loadAllData();
+  }
+openPasswordChangeModal(): void {
+    this.showPasswordModal = true;
+    this.passwordError = '';
+  }
+
+  onPasswordChange(passwordData: {currentPassword: string, newPassword: string}): void {
+    this.profileService.changePassword({
+      currentPassword: passwordData.currentPassword,
+      newPassword: passwordData.newPassword,
+      confirmPassword: passwordData.newPassword
+    }).subscribe({
+      next: () => {
+        this.showPasswordModal = false;
+        
+        // Rediriger vers l'URL demandée
+        const redirectUrl = localStorage.getItem('redirectUrl') || '/dashboard';
+        localStorage.removeItem('redirectUrl');
+        
+        // Enlever le paramètre de l'URL
+        this.router.navigateByUrl(redirectUrl);
+      },
+      error: (err) => {
+        this.passwordError = err.error?.error || 'Erreur lors du changement de mot de passe';
+      }
+    });
+  }
+
+  closePasswordModal(): void {
+    this.showPasswordModal = false;
   }
 
   // ============ CHARGEMENT DES DONNÉES ============

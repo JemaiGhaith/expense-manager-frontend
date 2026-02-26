@@ -16,6 +16,8 @@ import { ProjectResponse, ProjectStatusLabels, ProjectStatus } from '../../../..
 import { ProjectFormModalComponent } from '../project-form-modal/project-form-modal';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { get } from 'http';
+import { ProjectEmployeesModalComponent } from '../project-employees-modal.component';
+import { UserApiService } from '../../../../../../services/user-api.service';
 
 // ==================== INTERFACE DATE RANGE ====================
 interface DateRange {
@@ -36,7 +38,8 @@ interface DateRange {
     NavBarComponent,
     NavigationComponent,
     BreadcrumbComponent,
-    Footer
+    Footer,
+    ProjectEmployeesModalComponent
   ]
 })
 export class ProjectListComponent implements OnInit {
@@ -60,6 +63,8 @@ export class ProjectListComponent implements OnInit {
   paginatedProjects: ProjectResponse[] = [];
   departments: DepartmentResponse[] = [];
   departmentMap: Map<number, string> = new Map();
+  showEmployeesModal: boolean = false;
+selectedProjectForEmployees: { id: number; name: string } | null = null;
   
   // ==================== STATISTIQUES ====================
   totalProjects: number = 0;
@@ -99,7 +104,8 @@ export class ProjectListComponent implements OnInit {
     private departmentAdminService: DepartmentAdminService,
     private modalService: NgbModal,
     private router: Router,
-    private currencyService: CurrencyService // AJOUTER
+    private currencyService: CurrencyService,
+     private userApiService: UserApiService // AJOUTER
 
   ) {
     this.windowWidth = window.innerWidth;
@@ -497,7 +503,18 @@ formatCurrency(amount: number | null | undefined): string {
     }
   }
   
-  
+  viewProjectEmployees(project: ProjectResponse): void {
+  this.selectedProjectForEmployees = {
+    id: project.id!,
+    name: project.name
+  };
+  this.showEmployeesModal = true;
+}
+
+closeEmployeesModal(): void {
+  this.showEmployeesModal = false;
+  this.selectedProjectForEmployees = null;
+}
  /**
  * Convertit une date quel que soit son format en objet Date valide
  */

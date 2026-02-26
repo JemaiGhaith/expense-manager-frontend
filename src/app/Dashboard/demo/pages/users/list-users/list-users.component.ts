@@ -15,6 +15,7 @@ import { LayoutStateService } from '../../../../theme/shared/service/layout-stat
 import { DepartmentDetailsModalComponent } from '../../departments/department-details-modal/department-details-modal';
 import { DeleteConfirmationModalComponent } from '../delete-confirmation-modal/delete-confirmation-modal';
 import { UserAdminService } from '../../../../../../services/user-admin.service';
+import { UserDetailsModalComponent } from '../user-details-modal.component';
 
 @Component({
   selector: 'app-list-users',
@@ -28,6 +29,7 @@ import { UserAdminService } from '../../../../../../services/user-admin.service'
     BreadcrumbComponent,
     Footer,
     DepartmentDetailsModalComponent,
+    UserDetailsModalComponent,
     DeleteConfirmationModalComponent
 
   ],
@@ -49,7 +51,7 @@ export class ListUsersComponent implements OnInit {
   activeUsers: number = 0;
   inactiveUsers: number = 0;
   totalDepartments: number = 0;
- 
+
   // ==================== FILTRES ====================
   searchTerm: string = '';
   roleFilter: string = ''; // 'manager' ou 'employee'
@@ -81,11 +83,9 @@ export class ListUsersComponent implements OnInit {
   navCollapsedMob: boolean;
   windowWidth: number;
 
-  // ✅ OPTIONNEL : Version avec variables configurables
-  private readonly KEYCLOAK_BASE_URL = 'http://localhost:8090';
-  private readonly KEYCLOAK_CONSOLE_PATH = '/admin/master/console/#/coral-io_realm/users';
-
-
+  // Ajoutez ces propriétés
+  showUserDetailsModal = false;
+  selectedUserForDetails: UserDto | null = null;
   constructor(
     private userApiService: UserApiService,
     private userAdminService: UserAdminService,
@@ -110,6 +110,19 @@ export class ListUsersComponent implements OnInit {
 
 
   }
+
+  // Ajoutez ces méthodes
+  viewUserDetails(user: UserDto): void {
+    this.selectedUserForDetails = user;
+    this.showUserDetailsModal = true;
+  }
+
+  closeUserDetailsModal(): void {
+    this.showUserDetailsModal = false;
+    this.selectedUserForDetails = null;
+  }
+
+
 
 
   confirmDelete(user: UserDto): void {
@@ -189,7 +202,7 @@ export class ListUsersComponent implements OnInit {
     alert('❌ ' + message);
   }
 
-  
+
   // ==================== CHARGEMENT DES DONNÉES ====================
 
   loadDepartments(): Promise<void> {
@@ -280,26 +293,26 @@ export class ListUsersComponent implements OnInit {
     }
 
     // 🏢 FILTRE DÉPARTEMENT CORRIGÉ
-  if (this.departmentFilter && this.departmentFilter !== '') {
-    console.log('🎯 Application du filtre avec valeur:', this.departmentFilter);
-    
-    // Garder comme string (ne pas convertir en number)
-    const filterValue = String(this.departmentFilter).trim();
-    
-    filtered = filtered.filter(u => {
-      // Récupérer l'ID comme string
-      const userDeptId = u.departmentId?.toString() || null;
-      
-      // Comparaison en string
-      const match = userDeptId === filterValue;
-      
-      if (match) {
-        console.log(`      ✅ ${u.username} correspond (dépt: ${userDeptId})`);
-      }
-      
-      return match;
-    });
-  }
+    if (this.departmentFilter && this.departmentFilter !== '') {
+      console.log('🎯 Application du filtre avec valeur:', this.departmentFilter);
+
+      // Garder comme string (ne pas convertir en number)
+      const filterValue = String(this.departmentFilter).trim();
+
+      filtered = filtered.filter(u => {
+        // Récupérer l'ID comme string
+        const userDeptId = u.departmentId?.toString() || null;
+
+        // Comparaison en string
+        const match = userDeptId === filterValue;
+
+        if (match) {
+          console.log(`      ✅ ${u.username} correspond (dépt: ${userDeptId})`);
+        }
+
+        return match;
+      });
+    }
 
     // ✅ Filtre statut
     if (this.statusFilter === 'ACTIF') {
@@ -471,32 +484,6 @@ export class ListUsersComponent implements OnInit {
   parseInt(value: string): number {
     return parseInt(value, 10);
   }
-
-  // ==================== ACTIONS ====================
-  getKeycloakUserUrl(userId: string | undefined): string {
-    if (!userId) return '#';
-    // NE PAS utiliser router.navigate, retourner l'URL directe
-    return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
-  }
-
-  getKeycloakEditUrl(userId: string | undefined): string {
-    if (!userId) return '#';
-    return `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
-  }
-
-  // ✅ SOLUTION DE CONTOURNEMENT SI LES LIENS NE FONCTIONNENT PAS
-  openKeycloakUser(userId: string | undefined): void {
-    if (!userId) return;
-    const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
-
-  openKeycloakEdit(userId: string | undefined): void {
-    if (!userId) return;
-    const url = `http://localhost:8090/admin/master/console/#/coral-io_realm/users/${userId}/settings`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
-
 
 
 

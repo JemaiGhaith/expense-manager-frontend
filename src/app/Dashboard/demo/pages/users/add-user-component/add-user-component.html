@@ -38,7 +38,7 @@
                 <div class="col-sm-12">
                   <app-card cardTitle="Informations de l'utilisateur">
                     
-                    <form [formGroup]="userForm" (ngSubmit)="onSubmit()" class="needs-validation" novalidate>
+                    <form [formGroup]="userForm"  class="needs-validation" novalidate>
                       
                       <!-- Section Identifiants -->
                       <h5 class="mt-3">Informations de connexion</h5>
@@ -286,24 +286,25 @@
                              style="width: 100%"></div>
                       </div>
 
-                      <!-- Boutons d'action -->
-                      <div class="row mt-4">
-                        <div class="col-12 d-flex justify-content-end gap-2">
-                          <button type="button" class="btn btn-outline-secondary" (click)="onClose()" [disabled]="submitting">
-                            <i class="feather icon-x me-2"></i>Annuler
-                          </button>
-                          <button type="submit" class="btn btn-primary" [disabled]="submitting">
-                            <span *ngIf="submitting">
-                              <span class="spinner-border spinner-border-sm me-2"></span>
-                              Création en cours...
-                            </span>
-                            <span *ngIf="!submitting">
-                              <i class="feather icon-save me-2"></i>
-                              Créer l'utilisateur
-                            </span>
-                          </button>
-                        </div>
-                      </div>
+                     <!-- Boutons d'action - MODIFIÉ -->
+<div class="row mt-4">
+  <div class="col-12 d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-outline-secondary" (click)="onClose()" [disabled]="submitting">
+      <i class="feather icon-x me-2"></i>Annuler
+    </button>
+    <!-- ✅ SUPPRIMER (ngSubmit) et (click) simultanés -->
+    <button type="button" class="btn btn-primary" [disabled]="submitting" (click)="openConfirmModal()">
+      <span *ngIf="submitting">
+        <span class="spinner-border spinner-border-sm me-2"></span>
+        Création en cours...
+      </span>
+      <span *ngIf="!submitting">
+        <i class="feather icon-save me-2"></i>
+        Créer l'utilisateur
+      </span>
+    </button>
+  </div>
+</div>
 
                     </form>
 
@@ -340,7 +341,17 @@
     </div> <!-- ✅ FERMETURE CORRECTE de pcoded-content -->
   </div> <!-- ✅ FERMETURE CORRECTE de pcoded-wrapper -->
 </div> <!-- ✅ FERMETURE CORRECTE de pcoded-main-container -->
-<!-- ✅ MODAL DE SUCCÈS -->
+<!-- ✅ NOUVEAU : MODAL DE CONFIRMATION -->
+<app-confirm-modal
+  *ngIf="showConfirmModal"
+  title="Confirmation de création"
+  message="Êtes-vous sûr de vouloir créer cet utilisateur ? Un email contenant ses identifiants lui sera envoyé automatiquement."
+  [details]="'Nom: ' + (userForm.get('firstName')?.value || '') + ' ' + (userForm.get('lastName')?.value || '') + '\nEmail: ' + (userForm.get('email')?.value || '')"
+  type="info"
+  confirmText="Créer l'utilisateur"
+  (confirm)="confirmCreateUser()"
+  (cancel)="closeConfirmModal()">
+</app-confirm-modal>
 <!-- ✅ MODAL DE SUCCÈS AVEC #successModal -->
 <app-success-modal
   #successModal

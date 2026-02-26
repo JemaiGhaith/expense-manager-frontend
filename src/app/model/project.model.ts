@@ -61,3 +61,18 @@ export interface Department {
   name: string;
   code: string;
 }
+
+
+export interface ProjectResponseDTO {
+  id: number;
+  name: string;
+  code: string;
+  departmentId: number;
+  status: ProjectStatus;
+  description?: string;
+  budget?: number;
+  startDate?: string;
+  endDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}

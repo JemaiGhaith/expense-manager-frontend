@@ -307,15 +307,19 @@
                         <span class="badge {{ getStatusBadgeClass(project.status) }}">
                           {{ getStatusText(project.status) }}
                         </span>
-                       <span class="created-date">
-  <i class="feather icon-clock"></i>
-  {{ formatDate(project.createdAt) }}
-</span>
+                        <span class="created-date">
+                          <i class="feather icon-clock"></i>
+                          {{ formatDate(project.createdAt) }}
+                        </span>
                       </div>
                     </div>
 
                     <!-- Actions -->
                     <div class="project-actions">
+                      <button class="btn-action btn-employees" (click)="viewProjectEmployees(project)"
+                        title="Voir les employés assignés">
+                        <i class="feather icon-users"></i>
+                      </button>
                       <button class="btn-action btn-edit" (click)="openEditProject(project)">
                         <i class="feather icon-edit-2"></i>
                       </button>
@@ -381,7 +385,10 @@
 <app-project-form-modal *ngIf="showFormPopup" [project]="selectedProject" [editMode]="editMode"
   (close)="onFormPopupClose()" (saved)="onProjectSaved($event)">
 </app-project-form-modal>
-
+<!-- MODAL EMPLOYÉS DU PROJET -->
+<app-project-employees-modal *ngIf="showEmployeesModal" [projectId]="selectedProjectForEmployees?.id"
+  [projectName]="selectedProjectForEmployees?.name || ''" (close)="closeEmployeesModal()">
+</app-project-employees-modal>
 <app-footer [ngClass]="{
     'navbar-collapsed': navCollapsed
   }"></app-footer>

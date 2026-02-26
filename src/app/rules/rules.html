@@ -15,6 +15,8 @@
         <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
+                        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
+
         <li><a [routerLink]="['/rules']" class="active">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
@@ -395,7 +397,7 @@
               </span>
               <input type="text" 
                      class="form-control border-start-0 ps-0" 
-                     placeholder="Rechercher une règle..."
+                     placeholder="  Rechercher une règle..."
                      [(ngModel)]="searchTerm"
                      (ngModelChange)="filterRules(activeFilter)">
             </div>
@@ -1017,7 +1019,7 @@
               </span>
               <input type="text" 
                      class="form-control border-start-0 ps-0" 
-                     placeholder="Rechercher une règle..."
+                     placeholder="  Rechercher une règle..."
                      [(ngModel)]="searchTerm"
                      (ngModelChange)="filterRules(activeFilter)">
             </div>
@@ -1721,7 +1723,6 @@
         style="bottom: 20px; right: 20px; background-color: #de511a; color: white; border-radius: 50%; width: 60px; height: 60px;">
   <i class="bi bi-chat-dots-fill fs-4"></i>
 </button>
-
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
   <div class="logout-popup">

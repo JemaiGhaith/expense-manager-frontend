@@ -453,38 +453,28 @@ export class AddNote implements OnInit {
   // ====================
   // DATA LOAD
   // ====================
-  loadProjects(): void {
-    if (!this.currentDepartmentId) {
-      console.warn('⚠️ Département non défini, chargement de tous les projets actifs');
-      this.expenseApi.getProjects().subscribe({
-        next: (data: any[]) => {
-          this.projects = data
-            .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
-            .map(({ id, name, code }) => ({ id, name, code }));
-          console.log('✅ Projets actifs (fallback) chargés:', this.projects.length);
-        },
-        error: (err) => {
-          console.error('❌ Erreur chargement projets:', err);
-          this.projects = [];
-        }
-      });
-      return;
-    }
+ loadProjects(): void {
 
-    console.log(`📡 Chargement des projets du département ${this.currentDepartmentId}...`);
-    this.expenseApi.getProjectsByDepartment(this.currentDepartmentId).subscribe({
-      next: (data: any[]) => {
-        this.projects = data
-          .filter(project => project.status === 'ACTIF' || project.status === 'Actif')
-          .map(({ id, name, code }) => ({ id, name, code }));
-        console.log(`✅ Projets du département ${this.currentDepartmentId} chargés:`, this.projects.length);
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement projets par département:', err);
-        this.projects = [];
-      }
-    });
-  }
+  console.log('📡 Chargement des projets assignés à l’employé...');
+
+  this.expenseApi.getProjects().subscribe({
+    next: (data: any[]) => {
+
+      this.projects = data
+        .filter(project => 
+          project.status?.toUpperCase() === 'ACTIF'
+        )
+        .map(({ id, name, code }) => ({ id, name, code }));
+
+      console.log('✅ Projets assignés chargés:', this.projects.length);
+    },
+
+    error: (err) => {
+      console.error('❌ Erreur chargement projets:', err);
+      this.projects = [];
+    }
+  });
+}
 
   loadCategories(): void {
     console.log('📥 Chargement des catégories pour employés...');

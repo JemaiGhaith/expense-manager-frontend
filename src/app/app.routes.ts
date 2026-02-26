@@ -17,6 +17,8 @@ import { ManagerProfileComponent } from './profiles/manager-profile/manager-prof
 import { EmployeeProfileComponent } from './profiles/employee-profile/employee-profile';
 
 import { Rules } from './rules/rules';
+import { PasswordChangeGuard } from './guards/password-change.guard';
+import { EmployeeProjectsComponent } from './employee-projects.component/employee-projects.component';
 
 export const routes: Routes = [
   {
@@ -38,15 +40,21 @@ export const routes: Routes = [
     path: 'Myexpense-notes', 
     component: MyExpenseNotes 
   },
+  
+  { 
+    path: 'my-projects', 
+    component: EmployeeProjectsComponent 
+  },
   { 
     path: 'manager-home', 
     component: ManagerHome,
-    canActivate: [canActivateAuthRole],
+    canActivate: [canActivateAuthRole,PasswordChangeGuard],
     data: { role: 'MANAGER' }
   },
   { 
     path: 'employee-home', 
     component: EmployeeHome,
+     canActivate: [PasswordChangeGuard],
   },
   { 
     path: 'expense-notes', 

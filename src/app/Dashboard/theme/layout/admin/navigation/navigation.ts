@@ -111,24 +111,7 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-{
-    id: 'admin-profile',
-    title: 'Profile',
-    type: 'group',
-    icon: 'icon-group',
-    children: [
-      {
-        id: 'admin-profile',
-        title: 'Profile',
-        type: 'item',
-        url: '/dashboard/admin-profile',
-        icon: 'feather icon-tag',
-        classes: 'nav-item',
-        breadcrumbs: true
-      }
-    ]
-  },
-  // ===== GESTION DES PROJETS =====
+    // ===== GESTION DES PROJETS =====
   {
     id: 'projects-management',
     title: 'Gestion des projets',
@@ -146,6 +129,24 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
+{
+    id: 'admin-profile',
+    title: 'Profile',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'admin-profile',
+        title: 'Profile',
+        type: 'item',
+        url: '/dashboard/admin-profile',
+        icon: 'feather icon-tag',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
+
 
   // ===== AUTHENTIFICATION =====
   {

@@ -149,6 +149,20 @@ updateMyProfile(profileData: any): Observable<any> {
   });
 }
 
-
+// Dans profile.service.ts
+checkPasswordStatus(): Observable<{ temporary: boolean }> {
+  const userId = this.getUserIdFromToken();
+  if (!userId) {
+    throw new Error('Utilisateur non authentifié');
+  }
+  
+  const token = localStorage.getItem('kc_token');
+  return this.http.get<{ temporary: boolean }>(
+    `${this.BASE_URL}/${userId}/password-status`,
+    {
+      headers: { Authorization: `Bearer ${token || ''}` }
+    }
+  );
+}
 
 }

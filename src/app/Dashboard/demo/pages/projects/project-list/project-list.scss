@@ -724,3 +724,11 @@ $gray-900: #212529;
     color: $gray-600;
   }
 }
+.btn-action.btn-employees {
+  color: #17a2b8;
+  
+  &:hover {
+    background: #17a2b8;
+    color: white;
+  }
+}

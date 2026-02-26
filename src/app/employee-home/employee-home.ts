@@ -7,7 +7,7 @@ import { ExpenseNote, ExpenseStatus, ExpenseLine } from '../model/expense-note.m
 import { AuthService } from '../../services/auth.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, ChartType, registerables } from 'chart.js';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { map, catchError, of, forkJoin, switchMap } from 'rxjs';
 import { NotificationService } from '../../services/notification.service';
 import { DetailsPopup } from '../details-popup/details-popup';
@@ -15,6 +15,8 @@ import { Project } from '../add-note/add-note';
 import { CategoryService, Category } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { ProfileService } from '../../services/profile.service';
+import { PasswordModalComponent } from '../Dashboard/demo/pages/password-modal/password-modal';
 
 Chart.register(...registerables);
 
@@ -28,7 +30,8 @@ Chart.register(...registerables);
     FormsModule, 
     BaseChartDirective,
     DetailsPopup,
-    CurrencyConvertPipe // ✅ AJOUTÉ
+    CurrencyConvertPipe,
+    PasswordModalComponent // ✅ AJOUTÉ
   ],
   templateUrl: './employee-home.html',
   styleUrls: ['./employee-home.scss'],
@@ -172,13 +175,54 @@ export class EmployeeHome implements OnInit {
     '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
     '#6A4C93', '#FF595E', '#FF9AA2', '#A8E6CF'
   ];
+ // Propriétés pour le modal
+  showPasswordModal = false;
+  passwordError = '';
 
-  constructor(public expenseService: ExpenseApiService) {}
+  constructor(public expenseService: ExpenseApiService, private route: ActivatedRoute,
+    private router: Router,
+    private profileService: ProfileService) {}
 
   ngOnInit(): void {
+     // Vérifier si on doit forcer le changement
+    this.route.queryParams.subscribe(params => {
+      if (params['forcePasswordChange'] === 'true') {
+        this.openPasswordChangeModal();
+      }
+    });
     this.initializeUserData();
     this.initializeCurrency(); // ✅ AJOUTÉ
     this.loadAllData();
+  }
+  openPasswordChangeModal(): void {
+    this.showPasswordModal = true;
+    this.passwordError = '';
+  }
+
+  onPasswordChange(passwordData: {currentPassword: string, newPassword: string}): void {
+    this.profileService.changePassword({
+      currentPassword: passwordData.currentPassword,
+      newPassword: passwordData.newPassword,
+      confirmPassword: passwordData.newPassword
+    }).subscribe({
+      next: () => {
+        this.showPasswordModal = false;
+        
+        // Rediriger vers l'URL demandée
+        const redirectUrl = localStorage.getItem('redirectUrl') || '/dashboard';
+        localStorage.removeItem('redirectUrl');
+        
+        // Enlever le paramètre de l'URL
+        this.router.navigateByUrl(redirectUrl);
+      },
+      error: (err) => {
+        this.passwordError = err.error?.error || 'Erreur lors du changement de mot de passe';
+      }
+    });
+  }
+
+  closePasswordModal(): void {
+    this.showPasswordModal = false;
   }
 
   private initializeUserData(): void {

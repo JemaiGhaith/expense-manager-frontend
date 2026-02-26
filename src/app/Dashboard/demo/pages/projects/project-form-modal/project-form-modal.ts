@@ -12,7 +12,8 @@ import { UserApiService, UserDto } from '../../../../../../services/user-api.ser
   selector: 'app-project-form-modal',
   templateUrl: './project-form-modal.html',
   styleUrls: ['./project-form-modal.scss'],
-  imports: [CommonModule, ReactiveFormsModule, FormsModule]
+  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  standalone: true
 })
 export class ProjectFormModalComponent implements OnInit {
 
@@ -51,6 +52,18 @@ export class ProjectFormModalComponent implements OnInit {
   departments: DepartmentResponse[] = [];
   loadingDepartments: boolean = false;
 
+  // ==================== POPUP DÉTAILS UTILISATEUR ====================
+  showUserDetailsPopup = false;
+  selectedUserForPopup: UserDto | null = null;
+  loadingUserProjects = false;
+  userProjects: any[] = [];
+  Math = Math; // Pour utiliser Math dans le template
+
+  // Pagination
+  currentPage = 1;
+  pageSize = 6;
+  totalPages = 0;
+
   constructor(
     private fb: FormBuilder,
     private projectAdminService: ProjectAdminService,
@@ -61,14 +74,123 @@ export class ProjectFormModalComponent implements OnInit {
     this.projectForm = this.createForm();
   }
 
-ngOnInit(): void {
-  this.initializeCurrency();
-  this.loadActiveDepartments();
-  this.loadUsers();
-  if (this.editMode && this.project) {
-    this.populateForm(); // <-- Ajoutez cette ligne
+  ngOnInit(): void {
+    this.initializeCurrency();
+    this.loadActiveDepartments();
+    this.loadUsers();
+    if (this.editMode && this.project) {
+      this.populateForm();
+    }
   }
+
+  // ==================== PAGINATION ====================
+
+  get paginatedUsers(): UserDto[] {
+    const startIndex = (this.currentPage - 1) * this.pageSize;
+    const endIndex = startIndex + this.pageSize;
+    return this.filteredUsers.slice(startIndex, endIndex);
+  }
+
+  get totalFilteredCount(): number {
+    return this.filteredUsers.length;
+  }
+
+  updatePagination(): void {
+    this.totalPages = Math.ceil(this.filteredUsers.length / this.pageSize);
+    if (this.currentPage > this.totalPages) {
+      this.currentPage = this.totalPages || 1;
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+    }
+  }
+
+  /**
+ * Génère la liste des pages à afficher avec gestion des ellipses
+ * Exemple: 1, 2, 3, 4, 5, ..., 10
+ */
+getPageNumbers(): (number | string)[] {
+  const pages: (number | string)[] = [];
+  const total = this.totalPages;
+  const current = this.currentPage;
+  
+  // Si moins de 6 pages, afficher toutes les pages
+  if (total <= 6) {
+    for (let i = 1; i <= total; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }
+  
+  // Toujours afficher la première page
+  pages.push(1);
+  
+  if (current > 3) {
+    // Si on est loin du début, mettre ...
+    pages.push('...');
+  }
+  
+  // Calculer les pages autour de la page courante
+  let start = Math.max(2, current - 1);
+  let end = Math.min(total - 1, current + 1);
+  
+  // Ajuster pour avoir toujours 3 pages affichées au milieu si possible
+  if (current <= 3) {
+    start = 2;
+    end = 4;
+  } else if (current >= total - 2) {
+    start = total - 3;
+    end = total - 1;
+  }
+  
+  // Ajouter les pages du milieu
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  
+  if (current < total - 2) {
+    // Si on est loin de la fin, mettre ...
+    pages.push('...');
+  }
+  
+  // Toujours afficher la dernière page
+  if (total > 1) {
+    pages.push(total);
+  }
+  
+  return pages;
 }
+/**
+ * Vérifie si une valeur est un nombre (pour distinguer les pages des ellipses)
+ */
+isNumber(value: number | string): value is number {
+  return typeof value === 'number';
+}
+  onSearchChange(): void {
+    this.filterUsers();
+    this.currentPage = 1;
+  }
+
+  clearSearch(): void {
+    this.searchUserTerm = '';
+    this.filterUsers();
+    this.currentPage = 1;
+  }
 
   // ==================== GESTION DES UTILISATEURS ====================
 
@@ -77,8 +199,9 @@ ngOnInit(): void {
     this.userApiService.getAllUsers().subscribe({
       next: (data) => {
         this.users = data.filter(u => u.enabled);
-        this.filterUsers();
-        this.loadingUsers = false;
+this.filteredUsers = [...this.users]; // ✅ Initialiser filteredUsers
+      this.updatePagination(); // ✅ Calculer la pagination
+            this.loadingUsers = false;
         
         // Si en mode édition, charger les membres déjà affectés
         if (this.editMode && this.project) {
@@ -115,11 +238,14 @@ ngOnInit(): void {
         user.departmentName?.toLowerCase().includes(term)
       );
     }
+    this.updatePagination();
   }
 
   toggleUserSelection(userId: string, event: any): void {
     if (event.target.checked) {
-      this.selectedMemberIds.push(userId);
+      if (!this.selectedMemberIds.includes(userId)) {
+        this.selectedMemberIds.push(userId);
+      }
     } else {
       this.selectedMemberIds = this.selectedMemberIds.filter(id => id !== userId);
     }
@@ -136,6 +262,93 @@ ngOnInit(): void {
   deselectAllFiltered(): void {
     const filteredIds = this.filteredUsers.map(u => u.id).filter(id => id !== undefined) as string[];
     this.selectedMemberIds = this.selectedMemberIds.filter(id => !filteredIds.includes(id));
+  }
+
+  isUserSelected(userId: string): boolean {
+    return this.selectedMemberIds.includes(userId);
+  }
+
+  // ==================== POPUP DÉTAILS UTILISATEUR ====================
+
+  getInitials(user: UserDto): string {
+    if (!user) return 'U';
+    
+    if (user.firstName && user.lastName) {
+      return (user.firstName[0] + user.lastName[0]).toUpperCase();
+    }
+    if (user.firstName) {
+      return user.firstName.substring(0, 2).toUpperCase();
+    }
+    if (user.username) {
+      return user.username.substring(0, 2).toUpperCase();
+    }
+    return 'U';
+  }
+
+  getUserColor(user: UserDto): string {
+    const colors = ['#de511a', '#2c3e50', '#27ae60', '#e67e22', '#3498db', '#9b59b6', '#e74c3c'];
+    const index = (user?.id?.length || 0) % colors.length;
+    return colors[index];
+  }
+
+  getUserRole(user: UserDto): string {
+    if (user.roles?.includes('ADMIN')) return 'Administrateur';
+    if (user.roles?.includes('MANAGER')) return 'Manager';
+    return 'Employé';
+  }
+
+  isAdmin(user: UserDto): boolean {
+    return user?.roles?.some(r => r.toUpperCase() === 'ADMIN') || false;
+  }
+
+  isUserManager(user: UserDto): boolean {
+    return user?.roles?.some(r => r.toUpperCase() === 'MANAGER') && !this.isAdmin(user) || false;
+  }
+
+  getRoleDisplay(user: UserDto): string {
+    if (this.isAdmin(user)) return 'Administrateur';
+    if (this.isUserManager(user)) return 'Manager';
+    return 'Employé';
+  }
+
+  openUserDetails(event: MouseEvent, user: UserDto): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectedUserForPopup = user;
+    this.showUserDetailsPopup = true;
+    this.loadUserProjects(user.id!);
+  }
+
+  closeUserDetailsPopup(): void {
+    this.showUserDetailsPopup = false;
+    this.selectedUserForPopup = null;
+    this.userProjects = [];
+  }
+
+  loadUserProjects(userId: string): void {
+    this.loadingUserProjects = true;
+    this.projectAdminService.getUserProjects(userId).subscribe({
+      next: (projects) => {
+        this.userProjects = projects;
+        this.loadingUserProjects = false;
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projets:', err);
+        this.loadingUserProjects = false;
+        this.userProjects = [];
+      }
+    });
+  }
+
+  copyToClipboard(text: string | number | undefined): void {
+    if (!text) return;
+    
+    const textString = text.toString();
+    navigator.clipboard.writeText(textString).then(() => {
+      console.log('✅ Copié :', textString);
+    }).catch(err => {
+      console.error('❌ Erreur copie:', err);
+    });
   }
 
   // ==================== DEVISE ====================

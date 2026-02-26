@@ -1,0 +1,560 @@
+<!-- ===== HEADER WITH USER PROFILE ===== -->
+<header id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
+  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
+    
+    <!-- Logo -->
+    <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
+      <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
+    </a>
+
+    <!-- Navigation -->
+    <nav id="navmenu" class="navmenu">
+      <ul>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
+        <li><a [routerLink]="['/my-projects']" class="active">Mes projets</a></li>
+        <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+    </nav>
+
+    <!-- User Profile & Notifications -->
+    <div class="user-profile d-flex align-items-center gap-3">
+      
+      <!-- Notifications Dropdown -->
+      <div class="dropdown position-relative">
+        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
+                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="feather icon-bell fs-5"></i>
+          <span *ngIf="notificationCount > 0" 
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
+            {{ notificationCount }}
+          </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
+            style="width: 320px;" aria-labelledby="notificationDropdown">
+          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
+            <h6 class="mb-0 fw-semibold">Notifications</h6>
+            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
+          </li>
+          <li class="dropdown-notifications">
+            <div style="max-height: 300px; overflow-y: auto;">
+              <div *ngFor="let notification of notifications" 
+                   class="notification-item px-4 py-3 border-bottom">
+                <div class="d-flex align-items-start">
+                  <div class="me-3">
+                    <span class="badge" 
+                          [ngClass]="{
+                            'bg-danger': notification.type === 'rejected',
+                            'bg-warning': notification.type === 'pending',
+                            'bg-success': notification.type === 'approved',
+                            'bg-info': notification.type === 'missing_docs'
+                          }">
+                      <i class="feather" 
+                         [ngClass]="{
+                           'icon-x-circle': notification.type === 'rejected',
+                           'icon-clock': notification.type === 'pending',
+                           'icon-check-circle': notification.type === 'approved',
+                           'icon-paperclip': notification.type === 'missing_docs'
+                         }"></i>
+                    </span>
+                  </div>
+                  <div class="flex-grow-1">
+                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
+                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
+                    <small class="text-muted">{{ notification.time }}</small>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="notifications.length === 0" class="text-center py-4">
+                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucune notification</p>
+              </div>
+            </div>
+          </li>
+          <li class="dropdown-footer bg-light py-2 px-4">
+            <a href="#" class="btn btn-sm btn-outline-primary w-100">Voir toutes les notifications</a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- User Profile Dropdown -->
+      <div class="dropdown">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
+                type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <div class="avatar position-relative">
+            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                 style="width: 40px; height: 40px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%);">
+              <span class="text-white fw-semibold">{{ getInitials() }}</span>
+            </div>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                  style="width: 10px; height: 10px;"></span>
+          </div>
+          <div class="user-info d-none d-md-block text-start">
+            <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
+            <div class="d-flex align-items-center gap-1">
+              <small class="text-muted" style="font-size: 0.7rem;">{{ currentCurrency?.code || 'TND' }} {{ currentCurrency?.symbol || 'DT' }}</small>
+            </div>
+          </div>
+          <i class="feather icon-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown" style="min-width: 240px;">
+          <li class="dropdown-header bg-light py-3 px-4">
+            <div class="d-flex align-items-center">
+              <div class="me-3">
+                <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                     style="width: 48px; height: 48px;">
+                  <span class="text-white fw-semibold fs-5">{{ getInitials() }}</span>
+                </div>
+              </div>
+              <div>
+                <h6 class="mb-0 fw-semibold">{{ employeeName }}</h6>
+                <small class="text-muted">Employé</small>
+              </div>
+            </div>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          
+          <!-- CURRENCY SELECTOR SECTION -->
+          <li class="px-3 py-2">
+            <h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6>
+            <div class="currency-list">
+              <div *ngFor="let currency of currencies" class="mb-1">
+                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" 
+                   (click)="changeCurrency(currency.code)" 
+                   [class.active]="currency.code === currentCurrency?.code"
+                   style="cursor: pointer; padding: 0.5rem 0.75rem;">
+                  <div class="d-flex align-items-center">
+                    <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+                    <span>{{ currency.name }}</span>
+                  </div>
+                  <span class="badge" 
+                        [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+                    {{ currency.code }}
+                  </span>
+                </a>
+              </div>
+            </div>
+          </li>
+          
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" routerLink="/employee-profile">
+              <i class="feather icon-user me-2"></i> Mon profil
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" href="#">
+              <i class="feather icon-settings me-2"></i> Paramètres
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']">
+              <i class="feather icon-info me-2"></i> Règles de remboursement
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
+              <i class="feather icon-log-out me-2"></i> Déconnexion
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== CONTENU PRINCIPAL ===== -->
+<div class="main-content">
+  <div class="container-fluid py-4">
+    
+    <!-- Page Header -->
+    <div class="page-header mb-4">
+      <h1 class="fw-semibold" style="color: #de511a;"> Mes Projets</h1>
+      <p class="lead text-muted">Visualisez et gérez vos projets assignés</p>
+    </div>
+
+   <!-- ===== CALENDRIER COMPACT ===== -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-semibold mb-0" style="color: #de511a;">
+            <i class="feather icon-calendar me-2"></i>Calendrier des projets
+          </h5>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary" (click)="previousMonth()">
+              <i class="feather icon-chevron-left"></i>
+            </button>
+            <span class="fw-medium mx-2">{{ currentMonthName }} {{ currentYear }}</span>
+            <button class="btn btn-sm btn-outline-secondary" (click)="nextMonth()">
+              <i class="feather icon-chevron-right"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-primary" (click)="goToToday()">Aujourd'hui</button>
+          </div>
+        </div>
+
+        <!-- Légende compacte -->
+        <div class="d-flex gap-3 mb-2 small">
+          <span><span class="legend-dot" style="background: #28a745;"></span> En cours</span>
+          <span><span class="legend-dot" style="background: #ffc107;"></span> Inactif</span>
+          <span><span class="legend-dot" style="background: #6c757d;"></span> Clôturé</span>
+          <span><span class="legend-dot" style="background: #de511a;"></span> Aujourd'hui</span>
+        </div>
+
+    <!-- Jours de la semaine -->
+    <div class="calendar-weekdays small text-muted" style="font-size: 0.65rem; margin-bottom: 2px;">
+      <div>L</div><div>M</div><div>M</div><div>J</div><div>V</div><div>S</div><div>D</div>
+    </div>
+
+    <!-- Grille du calendrier ultra compact -->
+    <div class="calendar-grid" style="gap: 2px;">
+      <div *ngFor="let day of calendarDays" 
+           class="calendar-day" 
+           [class.empty]="!day.date"
+           [class.today]="isToday(day.date)"
+           style="min-height: 45px; padding: 2px;">
+        <div class="day-number" style="font-size: 0.65rem; width: 14px; height: 14px;">{{ day.dayNumber || '' }}</div>
+        <div class="day-projects" style="gap: 1px;">
+          <div *ngFor="let project of day.projects.slice(0, 2)" 
+               class="project-dot" 
+               [ngClass]="{
+                 'bg-success': project.status === 'ACTIF',
+                 'bg-warning': project.status === 'INACTIF',
+                 'bg-secondary': project.status === 'CLOTURE'
+               }"
+               style="width: 12px; height: 12px; border-radius: 3px;"
+               [title]="project.name"
+               (click)="$event.stopPropagation(); showProjectDetails(project)"></div>
+          <span *ngIf="day.projects.length > 2" class="more-dots" style="font-size: 0.55rem; padding: 0px 2px;">+{{ day.projects.length - 2 }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <!-- ===== STATISTIQUES ET PIE CHART ===== -->
+    <div class="row g-4 mb-4">
+      <!-- Stats cards -->
+      <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center">
+              <div class="flex-shrink-0">
+                <div class="bg-primary-soft rounded-circle p-3">
+                  <i class="feather icon-briefcase text-primary fs-4"></i>
+                </div>
+              </div>
+              <div class="flex-grow-1 ms-3">
+                <h6 class="text-muted mb-1">Total projets</h6>
+                <h4 class="fw-bold mb-0">{{ projects.length }}</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center">
+              <div class="flex-shrink-0">
+                <div class="bg-success-soft rounded-circle p-3" style="background-color: rgba(40, 167, 69, 0.1);">
+                  <i class="feather icon-play-circle text-success fs-4"></i>
+                </div>
+              </div>
+              <div class="flex-grow-1 ms-3">
+                <h6 class="text-muted mb-1">En cours</h6>
+                <h4 class="fw-bold mb-0 text-success">{{ getProjectsByStatus('ACTIF').length }}</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center">
+              <div class="flex-shrink-0">
+                <div class="bg-warning-soft rounded-circle p-3" style="background-color: rgba(255, 193, 7, 0.1);">
+                  <i class="feather icon-pause-circle text-warning fs-4"></i>
+                </div>
+              </div>
+              <div class="flex-grow-1 ms-3">
+                <h6 class="text-muted mb-1">Inactifs</h6>
+                <h4 class="fw-bold mb-0 text-warning">{{ getProjectsByStatus('INACTIF').length }}</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-md-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center">
+              <div class="flex-shrink-0">
+                <div class="bg-secondary-soft rounded-circle p-3" style="background-color: rgba(108, 117, 125, 0.1);">
+                  <i class="feather icon-check-circle text-secondary fs-4"></i>
+                </div>
+              </div>
+              <div class="flex-grow-1 ms-3">
+                <h6 class="text-muted mb-1">Clôturés</h6>
+                <h4 class="fw-bold mb-0 text-secondary">{{ getProjectsByStatus('CLOTURE').length }}</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie Chart et Projets du mois -->
+    <div class="row g-4 mb-4">
+      <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="fw-semibold mb-3" style="color: #de511a;">
+              <i class="feather icon-pie-chart me-2"></i>Répartition
+            </h5>
+            <div class="d-flex justify-content-center align-items-center">
+              <div class="pie-chart-container position-relative" style="width: 150px; height: 150px;">
+                <div class="pie-chart" [style.background]="getPieChartGradient()"></div>
+                <div class="pie-center position-absolute top-50 start-50 translate-middle text-center bg-white rounded-circle d-flex flex-column align-items-center justify-content-center"
+                     style="width: 90px; height: 90px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                  <span class="fw-bold fs-4">{{ projects.length }}</span>
+                  <small class="text-muted">total</small>
+                </div>
+              </div>
+              <div class="ms-3">
+                <div class="mb-2 small">
+                  <span class="d-inline-block me-2" style="width: 10px; height: 10px; background: #28a745; border-radius: 3px;"></span>
+                  En cours: {{ getProjectsByStatus('ACTIF').length }}
+                </div>
+                <div class="mb-2 small">
+                  <span class="d-inline-block me-2" style="width: 10px; height: 10px; background: #ffc107; border-radius: 3px;"></span>
+                  Inactifs: {{ getProjectsByStatus('INACTIF').length }}
+                </div>
+                <div class="small">
+                  <span class="d-inline-block me-2" style="width: 10px; height: 10px; background: #6c757d; border-radius: 3px;"></span>
+                  Clôturés: {{ getProjectsByStatus('CLOTURE').length }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-8">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="fw-semibold mb-0" style="color: #de511a;">
+                <i class="feather icon-list me-2"></i>Projets du mois
+              </h5>
+              <span class="badge bg-primary-soft">{{ getCurrentMonthProjectsReal().length}} projet(s)</span>
+            </div>
+            
+            <div class="month-projects-list" style="max-height: 200px; overflow-y: auto;">
+              <div *ngFor="let project of getCurrentMonthProjectsReal()" 
+                   class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="project-badge-sm" [ngClass]="{
+                    'bg-success': project.status === 'ACTIF',
+                    'bg-warning': project.status === 'INACTIF',
+                    'bg-secondary': project.status === 'CLOTURE'
+                  }">{{ getProjectInitials(project.name) }}</span>
+                  <span class="fw-medium small">{{ project.name }}</span>
+                </div>
+                <span class="badge" [ngClass]="{
+                  'bg-success': project.status === 'ACTIF',
+                  'bg-warning': project.status === 'INACTIF',
+                  'bg-secondary': project.status === 'CLOTURE'
+                }">{{ getStatusLabel(project.status) }}</span>
+              </div>
+              <div *ngIf="getCurrentMonthProjectsReal().length === 0" class="text-center py-3">
+                <small class="text-muted">Aucun projet ce mois-ci</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== LISTE DES PROJETS AVEC PAGINATION ===== -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h5 class="fw-semibold mb-0" style="color: #de511a;">
+            <i class="feather icon-briefcase me-2"></i>Mes projets
+          </h5>
+          <div class="d-flex gap-2">
+            <!-- Filtres -->
+            <select class="form-select form-select-sm" style="width: auto;" [(ngModel)]="statusFilter" (ngModelChange)="filterProjects()">
+              <option value="ALL">Tous</option>
+              <option value="ACTIF">En cours</option>
+              <option value="INACTIF">Inactifs</option>
+              <option value="CLOTURE">Clôturés</option>
+            </select>
+            <!-- Recherche -->
+            <div class="input-group input-group-sm" style="width: 200px;">
+              <span class="input-group-text bg-white border-end-0">
+                <i class="feather icon-search text-muted"></i>
+              </span>
+              <input type="text" class="form-control border-start-0" 
+                     placeholder="Rechercher..."
+                     [(ngModel)]="searchTerm"
+                     (ngModelChange)="filterProjects()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div *ngIf="loading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted mt-3">Chargement de vos projets...</p>
+        </div>
+
+        <!-- Liste des projets -->
+        <div *ngIf="!loading && paginatedProjects.length === 0" class="text-center py-5">
+          <i class="feather icon-folder display-1 text-muted opacity-25 mb-3"></i>
+          <h6 class="fw-semibold mb-2">Aucun projet trouvé</h6>
+          <p class="text-muted small">{{ searchTerm ? 'Aucun résultat pour votre recherche' : 'Vous n\'avez pas encore de projets assignés' }}</p>
+        </div>
+
+        <div *ngIf="!loading && paginatedProjects.length > 0" class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Projet</th>
+                <th>Code</th>
+                <th>Statut</th>
+                <th>Dates</th>
+                <th>Notes</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let project of paginatedProjects" (click)="showProjectDetails(project)" style="cursor: pointer;">
+                <td class="fw-medium">{{ project.name }}</td>
+                <td><span class="badge bg-light text-dark">{{ project.code }}</span></td>
+                <td>
+                  <span class="badge" [ngClass]="{
+                    'bg-success': project.status === 'ACTIF',
+                    'bg-warning text-dark': project.status === 'INACTIF',
+                    'bg-secondary': project.status === 'CLOTURE'
+                  }">{{ getStatusLabel(project.status) }}</span>
+                </td>
+                <td>
+  <small>
+    {{ project.startDate | date:'dd/MM/yyyy' }} - 
+    {{ project.endDate ? (project.endDate | date:'dd/MM/yyyy') : '...' }}
+  </small>
+</td>
+                <td><span class="badge bg-primary-soft">{{ getProjectExpenseCount(project.id) }}</span></td>
+                <td class="text-end">
+                  <button class="btn btn-outline-primary btn-sm" 
+                          [routerLink]="['/my-expense-notes']" 
+                          [queryParams]="{project: project.id}"
+                          (click)="$event.stopPropagation()">
+                    <i class="feather icon-eye"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div *ngIf="totalPages > 1" class="pagination-container mt-4">
+          <nav aria-label="Pagination">
+            <ul class="pagination justify-content-center">
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" href="javascript:void(0)" (click)="changePage(currentPage - 1)">
+                  <i class="feather icon-chevron-left"></i>
+                </a>
+              </li>
+              <li *ngFor="let page of pages" class="page-item" [class.active]="page === currentPage">
+                <a class="page-link" href="javascript:void(0)" (click)="changePage(page)">{{ page }}</a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" href="javascript:void(0)" (click)="changePage(currentPage + 1)">
+                  <i class="feather icon-chevron-right"></i>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+
+        <div *ngIf="filteredProjects.length > 0" class="text-muted small text-center mt-2">
+          Affichage {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, filteredProjects.length) }} sur {{ filteredProjects.length }} projets
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÉTAILS PROJET -->
+<div class="details-overlay" *ngIf="selectedProject" (click)="closeProjectModal()">
+  <div class="details-popup" style="max-width: 450px;" (click)="$event.stopPropagation()"> <!-- Réduit à 450px -->
+    <div class="details-header">
+      <h4>{{ selectedProject.name }}</h4>
+      <button class="btn-close" (click)="closeProjectModal()"></button>
+    </div>
+    <div class="details-body">
+      <table class="table table-sm">
+        <tr>
+          <td class="text-muted label-col">Code :</td> <!-- Ajout classe label-col -->
+          <td class="fw-medium value-col">{{ selectedProject.code }}</td> <!-- Ajout classe value-col -->
+        </tr>
+        <tr>
+          <td class="text-muted label-col">Statut :</td>
+          <td class="value-col">
+            <span class="badge" [ngClass]="{
+              'bg-success': selectedProject.status === 'ACTIF',
+              'bg-warning text-dark': selectedProject.status === 'INACTIF',
+              'bg-secondary': selectedProject.status === 'CLOTURE'
+            }">{{ getStatusLabel(selectedProject.status) }}</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="text-muted label-col">Description :</td>
+          <td class="value-col">{{ selectedProject.description || '—' }}</td>
+        </tr>
+        <tr>
+          <td class="text-muted label-col">Début :</td>
+          <td class="value-col">{{ selectedProject.startDate | date:'dd/MM/yyyy' }}</td>
+        </tr>
+        <tr>
+          <td class="text-muted label-col">Fin :</td>
+          <td class="value-col">{{ selectedProject.endDate ? (selectedProject.endDate | date:'dd/MM/yyyy') : '—' }}</td>
+        </tr>
+        <tr>
+          <td class="text-muted label-col">Notes de frais :</td>
+          <td class="value-col">{{ getProjectExpenseCount(selectedProject.id) }}</td>
+        </tr>
+      </table>
+    </div>
+    <div class="details-footer">
+      <button class="btn btn-primary" 
+              [routerLink]="['/Myexpense-notes']" 
+              [queryParams]="{project: selectedProject.id}">
+        Voir les notes soumises dans ce projet
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

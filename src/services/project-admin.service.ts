@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { ProjectResponse, ProjectRequest, ProjectStatus } from '../app/model/project.model';
+import { catchError, Observable, of } from 'rxjs';
+import { ProjectResponse, ProjectRequest, ProjectStatus, ProjectResponseDTO } from '../app/model/project.model';
 
 @Injectable({
   providedIn: 'root'
@@ -201,4 +201,51 @@ export class ProjectAdminService {
       }
     );
   }
+
+    /**
+ * Récupère les projets actifs d'un employé
+ */
+/**
+ * Récupère les projets actifs d'un employé
+ */
+getUserProjects(userId: string): Observable<ProjectResponseDTO[]> {
+  const token = localStorage.getItem('kc_token');
+  
+  // ✅ Utiliser le nouvel endpoint
+  return this.http.get<ProjectResponseDTO[]>(
+    `${this.BASE_URL}/assignments/employee/${userId}/projects`,
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}`
+      }
+    }
+  ).pipe(
+    catchError(err => {
+      console.error('❌ Erreur récupération projets:', err);
+      return of([]);
+    })
+  );
+}
+
+/**
+ * Récupère TOUS les projets assignés à un employé (actifs, inactifs et clôturés)
+ */
+getUserAllProjects(userId: string): Observable<ProjectResponseDTO[]> {
+  const token = localStorage.getItem('kc_token');
+  
+  // ✅ Nouvel endpoint pour tous les projets
+  return this.http.get<ProjectResponseDTO[]>(
+    `${this.BASE_URL}/assignments/employee/${userId}/all-projects`, // Nouvel endpoint
+    {
+      headers: {
+        Authorization: `Bearer ${token || ''}`
+      }
+    }
+  ).pipe(
+    catchError(err => {
+      console.error('❌ Erreur récupération tous les projets:', err);
+      return of([]);
+    })
+  );
+}
 }
