@@ -96,6 +96,7 @@ export class ManagerHome implements OnInit {
 
   // ✅ expose enum to template
   ExpenseStatus = ExpenseStatus;
+  managerDepartmentId: number | null = null;
 
   ui = { showLogoutConfirm: false };
 
@@ -346,6 +347,8 @@ export class ManagerHome implements OnInit {
   // ============ LIFECYCLE ============
 
   ngOnInit(): void {
+        this.managerDepartmentId = this.authService.getManagerDepartmentId();
+
      // Vérifier si on doit forcer le changement
     this.route.queryParams.subscribe(params => {
       if (params['forcePasswordChange'] === 'true') {
@@ -405,8 +408,15 @@ openPasswordChangeModal(): void {
       switchMap(projects => {
         this.projects = projects;
         console.log('Projects loaded:', projects);
-        return this.expenseService.getAllExpenseNotes();
-      }),
+ // ✅ Utiliser l'endpoint approprié selon qu'on a un département ou non
+        if (this.managerDepartmentId) {
+          console.log(`📊 Chargement des notes pour le département #${this.managerDepartmentId}`);
+          return this.expenseService.getNotesByDepartment(this.managerDepartmentId);
+        } else {
+          console.log('📊 Chargement de toutes les notes (fallback)');
+          return this.expenseService.getAllExpenseNotes();
+        }
+      }),     
       switchMap(notes => {
         console.log('Expense notes fetched:', notes);
 

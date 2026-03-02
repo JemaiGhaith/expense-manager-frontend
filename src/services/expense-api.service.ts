@@ -311,5 +311,11 @@ deleteNote(noteId: number, employeeId: string): Observable<any> {
     }
   );
 }
-
+ // ✅ NOUVEAU : Récupère les notes par département
+  getNotesByDepartment(departmentId: number): Observable<any[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/expenses/department/${departmentId}`,
+      this.getHeaders()
+    );
+  }
 }

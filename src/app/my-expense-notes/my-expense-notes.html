@@ -247,6 +247,18 @@
     </div>
   </div>
 </div>
+<!-- Indicateur de filtre actif (optionnel) -->
+<div *ngIf="projectFilter" class="alert alert-info alert-dismissible fade show py-2 mb-3" role="alert">
+  <div class="d-flex align-items-center">
+    <i class="feather icon-filter me-2"></i>
+    <span>
+      <strong>Filtre actif :</strong> Projet "{{ getProjectName(projectFilter) }}" 
+      <a href="javascript:void(0)" class="text-primary ms-2" (click)="clearFilters()">
+        <i class="feather icon-x"></i> Effacer le filtre
+      </a>
+    </span>
+  </div>
+</div>
     <!-- LOADING -->
     <div *ngIf="loading" class="text-center py-5">
       <div class="spinner-border text-primary" role="status">

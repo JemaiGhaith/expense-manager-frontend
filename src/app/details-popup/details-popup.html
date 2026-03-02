@@ -12,7 +12,7 @@
         </div>
         <button type="button" class="btn-close" (click)="onClose()"></button>
       </div>
-      
+
       <div class="modal-body p-4">
         <!-- En-tête de la note -->
         <div class="row mb-4">
@@ -28,7 +28,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- SECTION PROJET - PREND TOUTE LA LARGEUR SI PAS MANAGER -->
           <div class="col-md-6" [class.col-md-12]="!isManager">
             <div class="card border-0 bg-light">
@@ -37,7 +37,7 @@
                   <i class="feather icon-briefcase me-2"></i>Projet
                 </h6>
                 <p class="mb-0 fw-medium">{{ note ? getProjectName(note.projectId) : '' }}</p>
-                <p class="text-muted small mb-0">Statut: 
+                <p class="text-muted small mb-0">Statut:
                   <span class="badge" [ngClass]="getStatusClass(note?.status)">
                     {{ getStatusText(note?.status) }}
                   </span>
@@ -70,17 +70,13 @@
                     </div>
                   </div>
                   <div class="d-flex gap-2">
-                    <button class="btn btn-outline-success btn-sm"
-                            (click)="onPreviewAccord()"
-                            [disabled]="downloadingFile === note?.accordPath"
-                            title="Voir l'accord">
+                    <button class="btn btn-outline-success btn-sm" (click)="onPreviewAccord()"
+                      [disabled]="downloadingFile === note?.accordPath" title="Voir l'accord">
                       <i class="feather icon-eye"></i>
                       <span class="ms-1 d-none d-md-inline">Voir</span>
                     </button>
-                    <button class="btn btn-outline-primary btn-sm"
-                            (click)="onDownloadAccord()"
-                            [disabled]="downloadingFile === note?.accordPath"
-                            title="Télécharger l'accord">
+                    <button class="btn btn-outline-primary btn-sm" (click)="onDownloadAccord()"
+                      [disabled]="downloadingFile === note?.accordPath" title="Télécharger l'accord">
                       <span *ngIf="downloadingFile === note?.accordPath">
                         <span class="spinner-border spinner-border-sm me-1"></span>
                       </span>
@@ -124,13 +120,29 @@
               <h3 class="fw-bold mb-0" style="color: #de511a;">
                 {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
               </h3>
-              <small class="text-muted" *ngIf="currentCurrency?.code !== 'TND'">
-                ({{ note?.totalAmount | number:'1.2-2' }} TND)
-              </small>
+
             </div>
           </div>
         </div>
-
+        <!-- Dans la section en-tête de la note, après le montant total -->
+     <!-- Dans details-popup.html -->
+<div *ngIf="note && note.projectId && isManager" class="row mb-3">
+  <div class="col-12">
+    <div *ngIf="note && note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" 
+         class="alert alert-danger border-0 mb-0">
+      <div class="d-flex align-items-center">
+        <i class="feather icon-alert-octagon me-3 fs-5"></i>
+        <div>
+          <h6 class="fw-semibold mb-1">⚠️ Dépassement de budget projet</h6>
+          <p class="mb-0 small">
+            Le montant de cette note ({{ note.totalAmount | number:'1.2-2' }} TND) 
+            dépasse le budget du projet ({{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND)
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
         <!-- Description -->
         <div class="mb-4" *ngIf="note?.noteDescription">
           <h6 class="fw-semibold mb-3">
@@ -159,35 +171,29 @@
                   </option>
                 </select>
               </div>
-              
+
               <div class="col-md-3">
                 <label class="form-label small mb-1">Recherche</label>
-                <input type="text" class="form-control form-control-sm" 
-                       placeholder="Description..." 
-                       [(ngModel)]="searchTerm" 
-                       (input)="onFilterChange()">
+                <input type="text" class="form-control form-control-sm" placeholder="Description..."
+                  [(ngModel)]="searchTerm" (input)="onFilterChange()">
               </div>
-              
+
               <div class="col-md-2">
                 <label class="form-label small mb-1">Min montant</label>
-                <input type="number" class="form-control form-control-sm" 
-                       placeholder="Min"
-                       [(ngModel)]="minAmount" 
-                       (change)="onFilterChange()">
+                <input type="number" class="form-control form-control-sm" placeholder="Min" [(ngModel)]="minAmount"
+                  (change)="onFilterChange()">
               </div>
-              
+
               <div class="col-md-2">
                 <label class="form-label small mb-1">Max montant</label>
-                <input type="number" class="form-control form-control-sm" 
-                       placeholder="Max"
-                       [(ngModel)]="maxAmount" 
-                       (change)="onFilterChange()">
+                <input type="number" class="form-control form-control-sm" placeholder="Max" [(ngModel)]="maxAmount"
+                  (change)="onFilterChange()">
               </div>
-              
+
               <div class="col-12 mt-2">
                 <div class="d-flex justify-content-between align-items-center">
                   <div class="small text-muted">
-                    {{ getStats().total }} ligne(s) filtrée(s) - 
+                    {{ getStats().total }} ligne(s) filtrée(s) -
                     Total: {{ getStats().totalAmount | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                     <span class="ms-3">Avec justificatif: {{ getStats().withJustificatif }}</span>
                   </div>
@@ -197,98 +203,98 @@
                     </button>
                   </div>
                 </div>
-                
+
               </div>
-              
+
             </div>
           </div>
         </div>
-<!-- ===== COMMENTAIRE DU MANAGER ===== -->
-<div *ngIf="note?.managerComment" class="row mb-3">
-  <div class="col-12">
-    <div class="card border-0 manager-comment-card" 
-         [ngClass]="{
+        <!-- ===== COMMENTAIRE DU MANAGER ===== -->
+        <div *ngIf="note?.managerComment" class="row mb-3">
+          <div class="col-12">
+            <div class="card border-0 manager-comment-card" [ngClass]="{
            'comment-refused': note?.status === 'REFUSEE',
            'comment-approved': note?.status === 'VALIDEE',
            'comment-pending': note?.status === 'EN_ATTENTE'
          }">
-      <div class="card-body py-3">
-        <div class="d-flex align-items-start">
-          <!-- Icône selon le statut -->
-          <div class="comment-icon me-3">
-            <i class="feather" 
-               [ngClass]="{
+              <div class="card-body py-3">
+                <div class="d-flex align-items-start">
+                  <!-- Icône selon le statut -->
+                  <div class="comment-icon me-3">
+                    <i class="feather" [ngClass]="{
                  'icon-x-circle text-danger': note?.status === 'REFUSEE',
                  'icon-check-circle text-success': note?.status === 'VALIDEE',
                  'icon-clock text-warning': note?.status === 'EN_ATTENTE',
                  'icon-message-circle text-primary': note?.status !== 'REFUSEE' && note?.status !== 'VALIDEE' && note?.status !== 'EN_ATTENTE'
                }"></i>
-          </div>
-          
-          <!-- Contenu du commentaire -->
-          <div class="comment-content flex-grow-1">
-            <!-- En-tête avec badge - ✅ PLUS DE TEXT-UPPERCASE -->
-            <div class="d-flex align-items-center mb-2">
-              <h6 class="fw-semibold mb-0 small text-muted">
-                <i class="feather icon-message-square me-1"></i>
-                Commentaire du manager
-              </h6>
-              <span class="badge ms-2" 
-                    [ngClass]="{
+                  </div>
+
+                  <!-- Contenu du commentaire -->
+                  <div class="comment-content flex-grow-1">
+                    <!-- En-tête avec badge - ✅ PLUS DE TEXT-UPPERCASE -->
+                    <div class="d-flex align-items-center mb-2">
+                      <h6 class="fw-semibold mb-0 small text-muted">
+                        <i class="feather icon-message-square me-1"></i>
+                        Commentaire du manager
+                      </h6>
+                      <span class="badge ms-2" [ngClass]="{
                       'bg-danger': note?.status === 'REFUSEE',
                       'bg-success': note?.status === 'VALIDEE',
                       'bg-warning text-dark': note?.status === 'EN_ATTENTE'
                     }">
-                {{ getCommentStatusLabel() }}
-              </span>
-            </div>
-            
-            <!-- Texte du commentaire -->
-            <div class="comment-text p-2 rounded-2 mb-2">
-              <i class="feather icon-message-square quote-icon"></i>
-              <p class="mb-0 small fst-italic">
-                "{{ note?.managerComment }}"
-              </p>
-            </div>
-            
-            <!-- Pied du commentaire -->
-            <div class="d-flex justify-content-between align-items-center">
-              <small class="text-muted">
-                <i class="feather icon-clock me-1"></i>
-                {{ note?.updatedAt ? (note?.updatedAt | date:'dd/MM/yyyy HH:mm') : (note?.createdAt | date:'dd/MM/yyyy HH:mm') }}
-              </small>
-              <small class="text-muted">
-                <i class="feather icon-user me-1"></i>
-                Manager
-              </small>
+                        {{ getCommentStatusLabel() }}
+                      </span>
+                    </div>
+
+                    <!-- Texte du commentaire -->
+                    <div class="comment-text p-2 rounded-2 mb-2">
+                      <i class="feather icon-message-square quote-icon"></i>
+                      <p class="mb-0 small fst-italic">
+                        "{{ note?.managerComment }}"
+                      </p>
+                    </div>
+
+                    <!-- Pied du commentaire -->
+                    <div class="d-flex justify-content-between align-items-center">
+                      <small class="text-muted">
+                        <i class="feather icon-clock me-1"></i>
+                        {{ note?.updatedAt ? (note?.updatedAt | date:'dd/MM/yyyy HH:mm') : (note?.createdAt |
+                        date:'dd/MM/yyyy HH:mm') }}
+                      </small>
+                      <small class="text-muted">
+                        <i class="feather icon-user me-1"></i>
+                        Manager
+                      </small>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
 
-<!-- Message si pas de commentaire mais statut nécessitant un commentaire -->
-<div *ngIf="note && !note?.managerComment && (note?.status === 'REFUSEE' || note?.status === 'VALIDEE')" class="row mb-3">
-  <div class="col-12">
-    <div class="alert alert-warning border-0 mb-0 py-2">
-      <div class="d-flex align-items-center">
-        <i class="feather icon-alert-triangle me-2 text-warning"></i>
-        <small>
-          <span class="fw-semibold">Aucun commentaire</span> - Cette note a été {{ note?.status === 'REFUSEE' ? 'refusée' : 'validée' }} sans commentaire.
-        </small>
-      </div>
-    </div>
-  </div>
-</div>
+        <!-- Message si pas de commentaire mais statut nécessitant un commentaire -->
+        <div *ngIf="note && !note?.managerComment && (note?.status === 'REFUSEE' || note?.status === 'VALIDEE')"
+          class="row mb-3">
+          <div class="col-12">
+            <div class="alert alert-warning border-0 mb-0 py-2">
+              <div class="d-flex align-items-center">
+                <i class="feather icon-alert-triangle me-2 text-warning"></i>
+                <small>
+                  <span class="fw-semibold">Aucun commentaire</span> - Cette note a été {{ note?.status === 'REFUSEE' ?
+                  'refusée' : 'validée' }} sans commentaire.
+                </small>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <!-- Lignes de frais -->
         <h6 class="fw-semibold mb-3">
-          <i class="feather icon-list me-2"></i>Lignes de frais 
+          <i class="feather icon-list me-2"></i>Lignes de frais
           <span class="badge bg-primary ms-2">{{ filteredLines.length }}/{{ allLines.length }}</span>
         </h6>
-        
+
         <!-- Loading -->
         <div *ngIf="loading" class="text-center py-3">
           <div class="spinner-border text-primary" role="status">
@@ -296,7 +302,7 @@
           </div>
           <p class="text-muted mt-2">Chargement des détails...</p>
         </div>
-        
+
         <!-- Table -->
         <div *ngIf="!loading && filteredLines.length > 0">
           <div class="table-responsive">
@@ -318,7 +324,8 @@
                   <!-- Ligne principale -->
                   <tr>
                     <td>
-                      <span class="badge bg-primary rounded-circle" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
+                      <span class="badge bg-primary rounded-circle"
+                        style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
                         {{ i + 1 }}
                       </span>
                     </td>
@@ -329,36 +336,30 @@
                     </td>
                     <td>{{ line.description }}</td>
                     <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
-                   <td [ngClass]="getMontantClass(line)">
-  <div class="d-flex flex-column">
-    <span>{{ convertAmount(line.amount) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
-    
-    <!-- Indicateur de dépassement -->
-    <div *ngIf="checkPlafondDepassement(line)" 
-         class="depassement-indicator mt-1"
-         [attr.title]="'Dépasse le plafond de ' + (getMontantDepassement(line) | number:'1.2-2') + ' TND'">
-      <span class="badge bg-warning text-dark">
-        <i class="feather icon-alert-triangle me-1"></i>
-        +{{ getMontantDepassement(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-        ({{ getPourcentageDepassement(line) }}%)
-      </span>
-    </div>
-    
-    <!-- Montant en TND si devise différente -->
-    <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted">
-      {{ line.amount | number:'1.2-2' }} TND
-    </small>
-  </div>
-</td>
-<td>
-  <span *ngIf="getCategoryPlafond(line.categoryId)" class="text-muted">
-    {{ convertAmount(getCategoryPlafond(line.categoryId)) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-    <small *ngIf="currentCurrency?.code !== 'TND'" class="d-block">
-      {{ getCategoryPlafond(line.categoryId) | number:'1.2-2' }} TND
-    </small>
-  </span>
-  <span *ngIf="!getCategoryPlafond(line.categoryId)" class="text-muted">-</span>
-</td>
+                    <td [ngClass]="getMontantClass(line)">
+                      <div class="d-flex flex-column">
+                        <span>{{ convertAmount(line.amount) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+
+                        <!-- Indicateur de dépassement - sans mention de TND -->
+                        <div *ngIf="checkPlafondDepassement(line)" class="depassement-indicator mt-1"
+                          [attr.title]="'Dépasse le plafond de ' + (getMontantDepassement(line) | number:'1.2-2') + ' ' + currentCurrency?.symbol">
+                          <span class="badge bg-warning text-dark">
+                            <i class="feather icon-alert-triangle me-1"></i>
+                            +{{ getMontantDepassement(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                            ({{ getPourcentageDepassement(line) }}%)
+                          </span>
+                        </div>
+
+
+                      </div>
+                    </td>
+                    <td>
+                      <span *ngIf="getCategoryPlafond(line.categoryId)" class="text-muted">
+                        {{ getCategoryPlafond(line.categoryId) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+
+                      </span>
+                      <span *ngIf="!getCategoryPlafond(line.categoryId)" class="text-muted">-</span>
+                    </td>
                     <td>
                       <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
                         <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
@@ -370,16 +371,12 @@
                     </td>
                     <td>
                       <div *ngIf="line.justificatifPath" class="d-flex gap-1">
-                        <button class="btn btn-outline-success btn-sm"
-                                (click)="onPreviewFile(line.justificatifPath!)"
-                                [disabled]="downloadingFile === line.justificatifPath"
-                                title="Voir le fichier">
+                        <button class="btn btn-outline-success btn-sm" (click)="onPreviewFile(line.justificatifPath!)"
+                          [disabled]="downloadingFile === line.justificatifPath" title="Voir le fichier">
                           <i class="feather icon-eye"></i>
                         </button>
-                        <button class="btn btn-outline-primary btn-sm"
-                                (click)="onDownloadFile(line.justificatifPath!)"
-                                [disabled]="downloadingFile === line.justificatifPath"
-                                title="Télécharger">
+                        <button class="btn btn-outline-primary btn-sm" (click)="onDownloadFile(line.justificatifPath!)"
+                          [disabled]="downloadingFile === line.justificatifPath" title="Télécharger">
                           <span *ngIf="downloadingFile === line.justificatifPath">
                             <span class="spinner-border spinner-border-sm"></span>
                           </span>
@@ -391,12 +388,12 @@
                       <span *ngIf="!line.justificatifPath" class="text-muted small">-</span>
                     </td>
                   </tr>
-                  
+
                   <!-- ✅ DÉTAILS DYNAMIQUES AVEC MONTANTS CONVERTIS -->
                   <tr *ngIf="showCategoryDetails(line)">
                     <td colspan="9" class="p-0 border-0">
                       <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
-                        
+
                         <!-- 🔥 BOUCLE DYNAMIQUE SUR LES CHAMPS -->
                         <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
                           <div class="row g-3">
@@ -408,102 +405,108 @@
                               </span>
                             </div>
                           </div>
-                          
+
                           <!-- ✅ Calculs spéciaux avec conversion -->
                           <div class="row g-3 mt-2">
                             <!-- Prix par nuit -->
-                            <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
-                                 class="col-md-4 col-lg-3">
+                            <div
+                              *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')"
+                              class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par nuit</small>
                               <span class="fw-medium">
                                 {{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                                 <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
+                                  ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') ||
+                                  getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
                                 </small>
                               </span>
                             </div>
-                            
+
                             <!-- Prix par personne -->
-                            <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" 
-                                 class="col-md-4 col-lg-3">
+                            <div
+                              *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')"
+                              class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Prix par personne</small>
                               <span class="fw-medium">
                                 {{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                                 <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
+                                  ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') ||
+                                  getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
                                 </small>
                               </span>
                             </div>
-                            
+
                             <!-- Coût au km -->
-                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" 
-                                 class="col-md-4 col-lg-3">
+                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Coût au km</small>
                               <span class="fw-medium">
                                 {{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km
                                 <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)
+                                  ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }}
+                                  TND/km)
                                 </small>
                               </span>
                             </div>
-                            
+
                             <!-- Type de transport -->
-                            <div *ngIf="hasField(line.categoryId, 'transport_type') || hasField(line.categoryId, 'transportType')" 
-                                 class="col-md-4 col-lg-3">
+                            <div
+                              *ngIf="hasField(line.categoryId, 'transport_type') || hasField(line.categoryId, 'transportType')"
+                              class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Type de transport</small>
                               <span class="fw-medium">
-                                {{ getFieldValue(line, 'transport_type') || getFieldValue(line, 'transportType') || 'Non spécifié' }}
+                                {{ getFieldValue(line, 'transport_type') || getFieldValue(line, 'transportType') || 'Non
+                                spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Destination -->
-                            <div *ngIf="hasField(line.categoryId, 'destination')" 
-                                 class="col-md-4 col-lg-3">
+                            <div *ngIf="hasField(line.categoryId, 'destination')" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Destination</small>
                               <span class="fw-medium">
                                 {{ getFieldValue(line, 'destination') || 'Non spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Départ -->
-                            <div *ngIf="hasField(line.categoryId, 'depart')" 
-                                 class="col-md-4 col-lg-3">
+                            <div *ngIf="hasField(line.categoryId, 'depart')" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Départ</small>
                               <span class="fw-medium">
                                 {{ getFieldValue(line, 'depart') || 'Non spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Nom de l'hôtel -->
-                            <div *ngIf="hasField(line.categoryId, 'hotel_name') || hasField(line.categoryId, 'hotelName')" 
-                                 class="col-md-4 col-lg-3">
+                            <div
+                              *ngIf="hasField(line.categoryId, 'hotel_name') || hasField(line.categoryId, 'hotelName')"
+                              class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Hôtel</small>
                               <span class="fw-medium">
-                                {{ getFieldValue(line, 'hotel_name') || getFieldValue(line, 'hotelName') || 'Non spécifié' }}
+                                {{ getFieldValue(line, 'hotel_name') || getFieldValue(line, 'hotelName') || 'Non
+                                spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Type de repas -->
-                            <div *ngIf="hasField(line.categoryId, 'repas_type') || hasField(line.categoryId, 'repasType')" 
-                                 class="col-md-4 col-lg-3">
+                            <div
+                              *ngIf="hasField(line.categoryId, 'repas_type') || hasField(line.categoryId, 'repasType')"
+                              class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Type de repas</small>
                               <span class="fw-medium">
-                                {{ getFieldValue(line, 'repas_type') || getFieldValue(line, 'repasType') || 'Non spécifié' }}
+                                {{ getFieldValue(line, 'repas_type') || getFieldValue(line, 'repasType') || 'Non
+                                spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Véhicule -->
-                            <div *ngIf="hasField(line.categoryId, 'vehicule')" 
-                                 class="col-md-4 col-lg-3">
+                            <div *ngIf="hasField(line.categoryId, 'vehicule')" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Véhicule</small>
                               <span class="fw-medium">
                                 {{ getFieldValue(line, 'vehicule') || 'Non spécifié' }}
                               </span>
                             </div>
-                            
+
                             <!-- Détail -->
-                            <div *ngIf="hasField(line.categoryId, 'detail')" 
-                                 class="col-md-4 col-lg-3">
+                            <div *ngIf="hasField(line.categoryId, 'detail')" class="col-md-4 col-lg-3">
                               <small class="text-muted d-block">Détail</small>
                               <span class="fw-medium">
                                 {{ getFieldValue(line, 'detail') || 'Non spécifié' }}
@@ -511,16 +514,15 @@
                             </div>
                           </div>
                         </ng-container>
-                        
+
                         <!-- Message si aucun champ -->
-                        <div *ngIf="getCategoryFields(line.categoryId).length === 0" 
-                             class="text-center py-2">
+                        <div *ngIf="getCategoryFields(line.categoryId).length === 0" class="text-center py-2">
                           <small class="text-muted">
                             <i class="feather icon-info me-1"></i>
                             Aucun champ spécifique pour cette catégorie
                           </small>
                         </div>
-                        
+
                         <!-- Fichier justificatif -->
                         <div class="mt-2 small text-muted" *ngIf="line.justificatifPath">
                           <i class="feather icon-paperclip me-1"></i>
@@ -534,15 +536,15 @@
             </table>
           </div>
         </div>
-        
+
         <!-- No lines -->
         <div *ngIf="!loading && filteredLines.length === 0" class="text-center py-4">
           <i class="feather icon-list display-4 text-muted opacity-25 mb-3"></i>
           <p class="text-muted">Aucune ligne de frais trouvée</p>
         </div>
-      
+
       </div>
-      
+
       <!-- Actions -->
       <div class="modal-footer border-top">
         <div class="d-flex justify-content-between w-100">
@@ -551,7 +553,7 @@
               <i class="feather icon-x me-2"></i>Fermer
             </button>
           </div>
-          
+
           <div class="d-flex gap-2" *ngIf="isManager && note?.status === 'EN_ATTENTE'">
             <button class="btn btn-success" (click)="validate.emit(note!)">
               <i class="feather icon-check-circle me-2"></i>Valider
@@ -560,7 +562,7 @@
               <i class="feather icon-x-circle me-2"></i>Refuser
             </button>
           </div>
-          
+
           <div *ngIf="isManager && note?.status !== 'EN_ATTENTE'">
             <span class="text-muted small">Note déjà traitée</span>
           </div>

@@ -230,4 +230,31 @@ export class AuthService {
     console.log('Employee ID:', this.getEmployeeId());
     console.log('==================');
   }
+
+
+
+  getManagerDepartmentId(): number | null {
+    try {
+      const token = localStorage.getItem('kc_token');
+      if (!token) return null;
+      
+      // Décoder le token JWT
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      
+      // Récupérer le département depuis les attributs
+      // Le nom de l'attribut dépend de votre configuration Keycloak
+      const departmentId = payload.departmentId || 
+                          payload.department_id ||
+                          payload['departmentId'] ||
+                          payload['department_id'];
+      
+      return departmentId ? Number(departmentId) : null;
+      
+    } catch (e) {
+      console.error('Erreur lors de la récupération du département:', e);
+      return null;
+    }
+  }
+  
+  
 }

@@ -87,7 +87,7 @@ Math = Math;
 
   constructor(
     private projectAdminService: ProjectAdminService,
-    private expenseService: ExpenseApiService
+    private expenseService: ExpenseApiService,
   ) {}
 
   ngOnInit(): void {
@@ -500,7 +500,19 @@ getExpenseNotesByProjectData(): { labels: string[], data: number[], colors: stri
     colors: sortedProjects.map((_, index) => colors[index % colors.length])
   };
 }
-
+// Ajoutez cette méthode
+goToProjectNotes(projectId: number): void {
+  // Fermer le popup
+  this.closeProjectModal();
+  
+  // Rediriger vers la page des notes avec le projectId en paramètre
+  this.router.navigate(['/Myexpense-notes'], { 
+    queryParams: { 
+      project: projectId,
+      fromProjects: '1'  // Optionnel : pour savoir qu'on vient de la page projets
+    } 
+  });
+}
 // Calculer la largeur des barres pour le graphique
 getBarWidth(count: number): string {
   const maxCount = Math.max(...this.getExpenseNotesByProjectData().data, 1);
