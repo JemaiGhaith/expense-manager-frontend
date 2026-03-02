@@ -708,3 +708,13 @@
     </div>
   </div>
 </div>
+
+<!-- ... votre code existant ... -->
+
+<!-- Modal de changement de mot de passe -->
+<app-password-modal 
+  *ngIf="showPasswordModal"
+  [error]="passwordError"
+  (confirm)="onPasswordChange($event)"
+  (close)="closePasswordModal()">
+</app-password-modal>

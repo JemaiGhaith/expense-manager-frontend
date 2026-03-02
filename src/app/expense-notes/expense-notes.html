@@ -108,7 +108,7 @@
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
             <div class="nav-group ps-3">
-              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="['/rules']">
                 <i class="feather icon-info me-3 text-info"></i>
                 <span>Règles de remboursement</span>
               </a>
@@ -238,52 +238,66 @@
       </div>
 
       <!-- Filtres -->
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body p-4">
-          <div class="row g-3">
-            <div class="col-md-3">
-              <label class="form-label">Statut</label>
-              <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
-                <option value="ALL">Tous les statuts</option>
-                <option value="EN_ATTENTE">En attente</option>
-                <option value="VALIDEE">Validées</option>
-                <option value="REFUSEE">Refusées</option>
-                <option value="REMBOURSEE">Remboursées</option>
-              </select>
-            </div>
+      <!-- Filtres -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-4">
+    <div class="row g-3">
+      <!-- Statut -->
+      <div class="col-md-2">
+        <label class="form-label">Statut</label>
+        <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
+          <option value="ALL">Tous les statuts</option>
+          <option value="EN_ATTENTE">En attente</option>
+          <option value="VALIDEE">Validées</option>
+          <option value="REFUSEE">Refusées</option>
+          <option value="REMBOURSEE">Remboursées</option>
+        </select>
+      </div>
 
-            <div class="col-md-3">
-              <label class="form-label">Date début</label>
-              <input type="date" class="form-control" [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
-            </div>
+      <!-- Projet -->
+      <div class="col-md-2">
+        <label class="form-label">Projet</label>
+        <select class="form-select" [(ngModel)]="projectFilter" (ngModelChange)="onFilterChange()">
+          <option [ngValue]="null">Tous les projets</option>
+          <option *ngFor="let project of projects" [ngValue]="project.id">{{ project.name }}</option>
+        </select>
+      </div>
 
-            <div class="col-md-3">
-              <label class="form-label">Date fin</label>
-              <input type="date" class="form-control" [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
-            </div>
+      <!-- Date début -->
+      <div class="col-md-2">
+        <label class="form-label">Date début</label>
+        <input type="date" class="form-control" [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
+      </div>
 
-            <div class="col-md-3">
-              <label class="form-label">Recherche</label>
-              <div class="input-group">
-                <span class="input-group-text"><i class="feather icon-search"></i></span>
-                <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm"
-                  (ngModelChange)="onFilterChange()">
-              </div>
-            </div>
+      <!-- Date fin -->
+      <div class="col-md-2">
+        <label class="form-label">Date fin</label>
+        <input type="date" class="form-control" [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
+      </div>
 
-            <div class="col-12">
-              <div class="d-flex justify-content-end gap-2">
-                <button class="btn btn-outline-secondary" (click)="clearFilters()">
-                  <i class="feather icon-x me-2"></i>Réinitialiser
-                </button>
-                <button class="btn btn-primary" (click)="loadNotes()">
-                  <i class="feather icon-refresh-cw me-2"></i>Actualiser
-                </button>
-              </div>
-            </div>
-          </div>
+      <!-- Recherche -->
+      <div class="col-md-4">
+        <label class="form-label">Recherche</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="feather icon-search"></i></span>
+          <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm"
+            (ngModelChange)="onFilterChange()">
         </div>
       </div>
+
+      <div class="col-12">
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn btn-outline-secondary" (click)="clearFilters()">
+            <i class="feather icon-x me-2"></i>Réinitialiser
+          </button>
+          <button class="btn btn-primary" (click)="loadNotes()">
+            <i class="feather icon-refresh-cw me-2"></i>Actualiser
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
       <!-- Liste des notes -->
       <div class="card border-0 shadow-sm">
@@ -428,141 +442,6 @@
   (validate)="onValidateNote($event)" (reject)="onRejectNote($event)" (previewFile)="onPreviewFile($event)">
 </app-details-popup>
 
-<!-- ===== POPUP DÉTAILS UTILISATEUR ===== -->
-<div class="user-details-popup-overlay" *ngIf="showUserDetailsPopup" (click)="closeUserDetailsPopup()">
-  <div class="user-details-popup" (click)="$event.stopPropagation()">
-
-    <!-- En-tête du popup -->
-    <div class="popup-header" *ngIf="selectedUser">
-      <div class="d-flex align-items-center">
-        <div class="popup-avatar me-3" [ngStyle]="{'background-color': getUserColor(selectedUser)}">
-          {{ getInitials(selectedUser) }}
-        </div>
-        <div>
-          <h5 class="mb-1 fw-semibold">{{ selectedUser.firstName || '' }} {{ selectedUser.lastName || '' }}</h5>
-          <p class="text-muted small mb-0">&#64;{{ selectedUser.username || '' }}</p>
-        </div>
-      </div>
-      <button class="btn-close" (click)="closeUserDetailsPopup()"></button>
-    </div>
-
-    <!-- Corps du popup -->
-    <div class="popup-body" *ngIf="selectedUser">
-
-      <!-- Informations générales -->
-      <div class="info-section">
-        <h6 class="section-title">
-          <i class="feather icon-info me-2"></i>Informations générales
-        </h6>
-
-        <div class="info-grid">
-          <!-- Email avec actions -->
-          <div class="info-item full-width" *ngIf="selectedUser.email">
-            <span class="info-label">
-              <i class="feather icon-mail text-primary"></i>
-              Email
-            </span>
-            <div class="info-value email-actions">
-              <span class="email-text">{{ selectedUser.email }}</span>
-              <div class="action-buttons">
-                <a [href]="'mailto:' + selectedUser.email" class="action-btn" title="Envoyer un email" target="_blank">
-                  <i class="feather icon-mail"></i>
-                </a>
-                <button class="action-btn" (click)="copyToClipboard(selectedUser.email)" title="Copier l'adresse email">
-                  <i class="feather icon-copy"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Rôle -->
-          <div class="info-item">
-            <span class="info-label">
-              <i class="feather icon-shield text-success"></i>
-              Rôle
-            </span>
-            <span class="info-value">
-              <span class="badge role-badge" [ngClass]="{
-                'badge-admin': isAdmin(selectedUser),
-                'badge-manager': isUserManager(selectedUser),
-                'badge-employee': !isAdmin(selectedUser) && !isUserManager(selectedUser)
-              }">
-                <i class="feather" [ngClass]="{
-                  'icon-shield': isAdmin(selectedUser),
-                  'icon-users': isUserManager(selectedUser),
-                  'icon-user': !isAdmin(selectedUser) && !isUserManager(selectedUser)
-                }"></i>
-                {{ getRoleDisplay(selectedUser) }}
-              </span>
-            </span>
-          </div>
-
-          <!-- Statut -->
-          <div class="info-item">
-            <span class="info-label">
-              <i class="feather icon-activity text-warning"></i>
-              Statut
-            </span>
-            <span class="info-value">
-              <span class="badge" [ngClass]="selectedUser.enabled ? 'badge-active' : 'badge-inactive'">
-                <i class="feather" [ngClass]="selectedUser.enabled ? 'icon-check-circle' : 'icon-x-circle'"></i>
-                {{ selectedUser.enabled ? 'Actif' : 'Inactif' }}
-              </span>
-            </span>
-          </div>
-
-          <!-- DÉPARTEMENT - AJOUTÉ -->
-          <div class="info-item full-width" *ngIf="selectedUser.departmentId">
-            <span class="info-label">
-              <i class="feather icon-grid text-info"></i>
-              Département
-            </span>
-            <span class="info-value">
-              <span class="department-badge">
-                <i class="feather icon-grid me-1"></i>
-                {{ getDepartmentName(selectedUser.departmentId) }}
-              </span>
-              <button class="action-btn ms-2" (click)="viewDepartmentDetails(selectedUser.departmentId)"
-                title="Voir les détails du département">
-                <i class="feather icon-external-link"></i>
-              </button>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Identifiants système -->
-      <div class="info-section system-section">
-        <h6 class="section-title">
-          <i class="feather icon-hash me-2"></i>Identifiants système
-        </h6>
-
-        <div class="info-grid">
-          <!-- ID Utilisateur -->
-          <div class="info-item full-width" *ngIf="selectedUser.id">
-            <span class="info-label">
-              <i class="feather icon-key text-danger"></i>
-              ID Utilisateur
-            </span>
-            <div class="info-value code-value">
-              <code>{{ selectedUser.id }}</code>
-              <button class="action-btn ms-2" (click)="copyToClipboard(selectedUser.id)" title="Copier l'ID">
-                <i class="feather icon-copy"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pied du popup -->
-    <div class="popup-footer">
-      <button class="btn btn-outline-secondary" (click)="closeUserDetailsPopup()">
-        Fermer
-      </button>
-    </div>
-  </div>
-</div>
 
 <!-- ===== POPUP DÉTAILS PROJET ===== -->
 <div class="project-details-popup-overlay" *ngIf="showProjectDetailsPopup" (click)="closeProjectDetailsPopup()">
@@ -988,7 +867,12 @@
 <div class="modal-backdrop fade show" *ngIf="showValidateModal" style="z-index: 9999 !important;"
   (click)="closeValidateModal()"></div>
 
-
+<!-- ===== NOUVEAU POPUP DÉTAILS UTILISATEUR ===== -->
+<app-user-details-modal
+  *ngIf="showNewUserDetailsPopup"
+  [user]="selectedUserForNewPopup"
+  (close)="closeNewUserDetailsPopup()">
+</app-user-details-modal>
 
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm" style="z-index: 1070;">

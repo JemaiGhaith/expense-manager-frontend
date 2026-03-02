@@ -44,12 +44,6 @@ import { CommonModule } from '@angular/common';
             <p>Envoi de l'email en cours...</p>
           </div>
 
-          <!-- État: Email non envoyé -->
-          <div class="warning-box" *ngIf="!sending && !emailSent && !emailError">
-            <i class="feather icon-info"></i>
-            <p>Les identifiants n'ont pas encore été envoyés à l'utilisateur.</p>
-          </div>
-
           <!-- État: Email envoyé avec succès -->
           <div class="success-box" *ngIf="emailSent && !emailError">
             <i class="feather icon-check-circle"></i>
@@ -64,7 +58,7 @@ import { CommonModule } from '@angular/common';
             <i class="feather icon-alert-triangle"></i>
             <div>
               <p class="mb-1"><strong>❌ Erreur lors de l'envoi</strong></p>
-              <p class="small mb-0">{{ emailErrorMessage || 'Veuillez réessayer' }}</p>
+              <p class="small mb-0">{{ emailErrorMessage || 'Veuillez contacter l\'administrateur' }}</p>
             </div>
           </div>
 
@@ -76,48 +70,10 @@ import { CommonModule } from '@angular/common';
           </div>
         </div>
 
-        <!-- Footer -->
+        <!-- Footer - Un seul bouton Fermer -->
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="onClose()" [disabled]="sending">
             <i class="feather icon-x me-2"></i>Fermer
-          </button>
-          
-          <!-- Bouton d'envoi (visible seulement si email non envoyé et pas d'erreur) -->
-          <button class="btn btn-primary" 
-                  *ngIf="!emailSent && !emailError"
-                  (click)="onSendEmail()" 
-                  [disabled]="sending">
-            <span *ngIf="sending">
-              <span class="spinner-border spinner-border-sm me-2"></span>
-              Envoi en cours...
-            </span>
-            <span *ngIf="!sending">
-              <i class="feather icon-send me-2"></i>
-              Envoyer les coordonnées
-            </span>
-          </button>
-
-          <!-- Bouton réessayer (en cas d'erreur) -->
-          <button class="btn btn-warning" 
-                  *ngIf="emailError && !emailSent"
-                  (click)="onRetry()" 
-                  [disabled]="sending">
-            <span *ngIf="sending">
-              <span class="spinner-border spinner-border-sm me-2"></span>
-              Réessai...
-            </span>
-            <span *ngIf="!sending">
-              <i class="feather icon-refresh-cw me-2"></i>
-              Réessayer
-            </span>
-          </button>
-
-          <!-- Bouton déjà envoyé (désactivé) -->
-          <button class="btn btn-success" 
-                  *ngIf="emailSent && !emailError"
-                  disabled>
-            <i class="feather icon-check me-2"></i>
-            Email envoyé
           </button>
         </div>
 
@@ -150,47 +106,47 @@ import { CommonModule } from '@angular/common';
       animation: slideIn 0.3s ease;
     }
 
-    // ==================== STYLES CORRIGÉS ====================
-.modal-header {
-  padding: 1.5rem 1.5rem 0;
-  display: flex;
-  flex-direction: column;  // ✅ Changé de 'row' à 'column'
-  align-items: center;      // ✅ Centre horizontalement
-  position: relative;       // ✅ Pour positionner le bouton close
+    .modal-header {
+      padding: 1.5rem 1.5rem 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
 
-  .success-icon {
-    width: 60px;
-    height: 60px;
-    background: linear-gradient(135deg, #28a745, #20c997);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 2 auto 1rem auto;  // ✅ Centre avec marge en bas
+      .success-icon {
+        width: 60px;
+        height: 60px;
+        background: linear-gradient(135deg, #28a745, #20c997);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1rem auto;
 
-    i {
-      font-size: 2rem;
-      color: white;
+        i {
+          font-size: 2rem;
+          color: white;
+        }
+      }
+
+      .btn-close {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        background: transparent;
+        border: none;
+        font-size: 1.2rem;
+        cursor: pointer;
+        color: #6c757d;
+        padding: 0.5rem;
+        z-index: 10;
+
+        &:hover {
+          color: #dc3545;
+        }
+      }
     }
-  }
 
-  .btn-close {
-    position: absolute;      // ✅ Position absolue
-    top: 1rem;              // ✅ Distance du haut
-    right: 1rem;            // ✅ Distance de la droite
-    background: transparent;
-    border: none;
-    font-size: 1.2rem;
-    cursor: pointer;
-    color: #6c757d;
-    padding: 0.5rem;
-    z-index: 10;            // ✅ S'assure que le bouton est au-dessus
-
-    &:hover {
-      color: #dc3545;
-    }
-  }
-}
     .modal-body {
       padding: 1.5rem;
       text-align: center;
@@ -241,28 +197,6 @@ import { CommonModule } from '@angular/common';
             color: #2c3e50;
             font-family: monospace;
           }
-        }
-      }
-
-      .warning-box {
-        background: #fff3cd;
-        border: 1px solid #ffeeba;
-        border-radius: 8px;
-        padding: 1rem;
-        margin: 1rem 0;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-
-        i {
-          color: #856404;
-          font-size: 1.2rem;
-        }
-
-        p {
-          color: #856404;
-          margin: 0;
-          font-size: 0.9rem;
         }
       }
 
@@ -349,11 +283,10 @@ import { CommonModule } from '@angular/common';
     .modal-footer {
       padding: 1rem 1.5rem 1.5rem;
       display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
+      justify-content: center;
 
       .btn {
-        padding: 0.6rem 1.2rem;
+        padding: 0.6rem 2rem;
         border-radius: 8px;
         font-size: 0.9rem;
         font-weight: 500;
@@ -374,41 +307,11 @@ import { CommonModule } from '@angular/common';
           &:hover:not(:disabled) {
             background: #dee2e6;
           }
-        }
-
-        &.btn-primary {
-          background: linear-gradient(135deg, #2c3e50, #34495e);
-          color: white;
-
-          &:hover:not(:disabled) {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(44,62,80,0.2);
-          }
 
           &:disabled {
             opacity: 0.6;
             cursor: not-allowed;
           }
-        }
-
-        &.btn-warning {
-          background: #ffc107;
-          color: #212529;
-
-          &:hover:not(:disabled) {
-            background: #e0a800;
-          }
-
-          &:disabled {
-            opacity: 0.6;
-          }
-        }
-
-        &.btn-success {
-          background: #28a745;
-          color: white;
-          opacity: 0.8;
-          cursor: default;
         }
       }
     }
@@ -434,18 +337,18 @@ export class SuccessModalComponent implements OnInit, OnDestroy {
   @Input() message: string = '';
   @Input() userData: any = null;
   @Output() close = new EventEmitter<void>();
-  @Output() sendEmail = new EventEmitter<any>();
 
   sending = false;
   emailSent = false;
   emailError = false;
   emailErrorMessage = '';
   
-  countdown = 15;
+  countdown = 10;
   private countdownInterval: any;
 
   ngOnInit(): void {
-    // Initialisation
+    // Par défaut, on considère que l'email est en cours d'envoi
+    this.sending = true;
   }
 
   ngOnDestroy(): void {
@@ -467,23 +370,10 @@ export class SuccessModalComponent implements OnInit, OnDestroy {
     this.close.emit();
   }
 
-  onSendEmail(): void {
-    this.sending = true;
-    this.emailError = false;
-    this.emailErrorMessage = '';
-    this.sendEmail.emit(this.userData);
-  }
-
-  onRetry(): void {
-    this.onSendEmail();
-  }
-
   onEmailSent(): void {
     this.sending = false;
     this.emailSent = true;
     this.emailError = false;
-    
-    // Démarrer le compte à rebours
     this.startCountdown();
   }
 
@@ -492,13 +382,11 @@ export class SuccessModalComponent implements OnInit, OnDestroy {
     this.emailSent = false;
     this.emailError = true;
     this.emailErrorMessage = errorMessage || 'Erreur lors de l\'envoi de l\'email';
-    
-    // Arrêter tout compte à rebours existant
     this.clearCountdown();
   }
 
   private startCountdown(): void {
-    this.countdown = 15;
+    this.countdown = 10;
     this.countdownInterval = setInterval(() => {
       this.countdown--;
       if (this.countdown <= 0) {

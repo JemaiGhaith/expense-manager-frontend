@@ -9,7 +9,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { Project } from '../add-note/add-note';
 import { NotificationService, Notification } from '../../services/notification.service';
 import { forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, finalize, map, switchMap } from 'rxjs/operators';
 import { DetailsPopup } from '../details-popup/details-popup';
 import { Category, ExpenseNote } from '../model/expense-note.model';
 import { CategoryService } from '../../services/category.service'; // ✅ AJOUT IMPORTANT
@@ -62,6 +62,8 @@ export class MyExpenseNotes implements OnInit {
   searchTerm: string = '';
   startDate: string = '';
   endDate: string = '';
+  projectFilter: number | null = null;
+
   // Currency properties
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
@@ -200,60 +202,51 @@ changeCurrency(currencyCode: string): void {
   }
 
   loadNotes() {
-    this.loading = true;
-    this.expenseService.getNotesByEmployee(this.employeeId).subscribe({
-      next: data => {
-        this.allNotes = data;
-        
-        const notesWithExpenseLines$ = this.allNotes.map(note => 
-          this.expenseService.getExpenseLines(note.id!).pipe(
-            catchError(() => of([])),
-            map((lines: any[]) => ({
-              ...note,
-              expenseLines: lines,
-              projectName: this.getProjectName(note.projectId) // ✅ Ajout pour le template
-            }))
-          )
-        );
+  this.loading = true;
 
-        forkJoin(notesWithExpenseLines$).subscribe({
-          next: (notesWithLines) => {
-            this.allNotes = notesWithLines;
-            this.allNotes.sort((a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            );
-
-            this.notes = this.allNotes;
-            this.applyFilters();
-            this.generateNotifications();
-            this.loading = false;
-          },
-          error: (err) => {
-            console.error('Error loading expense lines:', err);
-            
-            // ✅ Même en cas d'erreur, ajouter projectName
-            this.allNotes = this.allNotes.map(note => ({
-              ...note,
-              projectName: this.getProjectName(note.projectId)
-            }));
-            
-            this.allNotes.sort((a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            );
-            this.notes = this.allNotes;
-            this.applyFilters();
-            this.generateNotifications();
-            this.loading = false;
-          }
-        });
-      },
-      error: (error) => {
-        console.error('Error loading notes:', error);
-        this.loading = false;
+  this.expenseService.getNotesByEmployee(this.employeeId).pipe(
+    switchMap(notes => {
+      this.allNotes = notes;
+      if (notes.length === 0) {
+        // Si pas de notes, on retourne un observable qui émet un tableau vide
+        return of([]);
       }
-    });
-  }
-
+      const notesWithExpenseLines$ = notes.map(note =>
+        this.expenseService.getExpenseLines(note.id!).pipe(
+          catchError(() => of([])), // en cas d'erreur sur une ligne, on met un tableau vide
+          map(lines => ({
+            ...note,
+            expenseLines: lines,
+            projectName: this.getProjectName(note.projectId)
+          }))
+        )
+      );
+      return forkJoin(notesWithExpenseLines$);
+    }),
+    finalize(() => {
+      // Quoi qu'il arrive, on arrête le chargement
+      this.loading = false;
+    })
+  ).subscribe({
+    next: (notesWithLines) => {
+      try {
+        this.allNotes = notesWithLines;
+        this.allNotes.sort((a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        this.notes = this.allNotes;
+        this.applyFilters();
+        this.generateNotifications();
+      } catch (e) {
+        console.error('Exception dans le traitement des notes:', e);
+      }
+    },
+    error: (err) => {
+      console.error('Erreur lors du chargement des notes:', err);
+      // Le finalize s'occupe de loading = false
+    }
+  });
+}
   // ====================
   // NOTIFICATIONS
   // ====================
@@ -387,16 +380,26 @@ changeCurrency(currencyCode: string): void {
   // ====================
   // FILTRES
   // ====================
-  applyFilters(): void {
-    let filtered = [...this.allNotes];
-    
-    if (this.statusFilter !== 'ALL') {
-      filtered = filtered.filter(note => note.status === this.statusFilter);
-    }
-    
+applyFilters(): void {
+  console.log('applyFilters – projectFilter =', this.projectFilter, 'type:', typeof this.projectFilter);
+  let filtered = [...this.allNotes];
+
+  if (this.statusFilter !== 'ALL') {
+    filtered = filtered.filter(note => note.status === this.statusFilter);
+  }
+
+  if (this.projectFilter !== null) {
+    console.log('Filtrage par projet avec la valeur :', this.projectFilter);
+    filtered = filtered.filter(note => {
+      console.log('note.projectId =', note.projectId, 'type:', typeof note.projectId);
+      // Comparaison tolérante aux types
+      return Number(note.projectId) === Number(this.projectFilter);
+    });
+  }
+
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
-      filtered = filtered.filter(note => 
+      filtered = filtered.filter(note =>
         note.id?.toString().includes(term) ||
         this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
         note.noteDescription?.toLowerCase().includes(term) ||
@@ -404,21 +407,22 @@ changeCurrency(currencyCode: string): void {
         this.getStatusText(note.status).toLowerCase().includes(term)
       );
     }
-    
+
     if (this.startDate) {
       const start = new Date(this.startDate);
       filtered = filtered.filter(note => new Date(note.createdAt || '') >= start);
     }
-    
+
     if (this.endDate) {
       const end = new Date(this.endDate);
       end.setHours(23, 59, 59, 999);
       filtered = filtered.filter(note => new Date(note.createdAt || '') <= end);
     }
-    
+
     this.filteredNotes = filtered;
     this.updatePagination();
   }
+
 
   onFilterChange(): void {
     this.currentPage = 1;
@@ -427,6 +431,7 @@ changeCurrency(currencyCode: string): void {
 
   clearFilters(): void {
     this.statusFilter = 'ALL';
+    this.projectFilter = null;        // ← ajout
     this.searchTerm = '';
     this.startDate = '';
     this.endDate = '';
