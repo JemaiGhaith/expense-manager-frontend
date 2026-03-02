@@ -466,32 +466,57 @@ getCategoryPlafond(categoryId: number): number {
   /**
    * ✅ Formater la valeur d'un champ pour l'affichage
    */
-  formatFieldValue(field: CategoryField, line: ExpenseLine): string {
-    const value = this.getFieldValue(line, field.fieldName);
-    
-    if (value === null || value === undefined || value === '') {
-      return '—';
-    }
-    
-    switch (field.fieldType) {
-      case 'NUMBER':
-        return typeof value === 'number' 
-          ? value.toLocaleString('fr-TN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-          : value.toString();
-      case 'DATE':
-        try {
-          return new Date(value).toLocaleDateString('fr-TN', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-          });
-        } catch {
-          return value.toString();
-        }
-      default:
-        return value.toString();
-    }
+
+formatFieldValue(field: CategoryField, line: ExpenseLine): string {
+  const value = this.getFieldValue(line, field.fieldName);
+  
+  if (value === null || value === undefined || value === '') {
+    return '—';
   }
+  
+  switch (field.fieldType) {
+    case 'NUMBER':
+      // Convertir en nombre si c'est une chaîne
+      let numValue: number;
+      
+      if (typeof value === 'string') {
+        // Remplacer la virgule par un point pour la conversion
+        numValue = parseFloat(value.replace(',', '.'));
+      } else {
+        numValue = value;
+      }
+      
+      // Vérifier si c'est un nombre valide
+      if (isNaN(numValue)) return value.toString();
+      
+      // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
+      // Si c'est un entier, on l'affiche sans décimales
+      if (Number.isInteger(numValue)) {
+        return numValue.toString();
+      } else {
+        // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
+        return numValue.toLocaleString('fr-TN', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 2
+        });
+      }
+      
+    case 'DATE':
+      try {
+        return new Date(value).toLocaleDateString('fr-TN', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric'
+        });
+      } catch {
+        return value.toString();
+      }
+      
+    default:
+      // Pour les textes, selects, etc. on retourne la valeur brute
+      return value.toString();
+  }
+}
 
   /**
    * ✅ Calculer le prix par nuit

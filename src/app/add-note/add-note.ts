@@ -262,76 +262,83 @@ export class AddNote implements OnInit {
   // ====================
   // CHARGEMENT NOTE POUR ÉDITION
   // ====================
-  loadNoteForEdit(noteId: number): void {
-    forkJoin({
-      note: this.expenseApi.getExpenseNoteById(noteId),
-      lines: this.expenseApi.getExpenseLines(noteId)
-    }).subscribe({
-      next: ({ note, lines }) => {
-        this.expenseNoteForm.patchValue({
-          projectId: note.projectId,
-          noteDescription: note.noteDescription || ''
-        });
+ loadNoteForEdit(noteId: number): void {
+  forkJoin({
+    note: this.expenseApi.getExpenseNoteById(noteId),
+    lines: this.expenseApi.getExpenseLines(noteId)
+  }).subscribe({
+    next: ({ note, lines }) => {
+      this.expenseNoteForm.patchValue({
+        projectId: note.projectId,
+        noteDescription: note.noteDescription || ''
+      });
 
-        while (this.expenseLines.length > 0) {
-          this.expenseLines.removeAt(0);
-        }
-
-        lines.forEach((line: any) => {
-          const lineGroup = this.createExpenseLine(line.categoryId, line.id);
-
-          const patchValues: any = {
-            amount: this.convertFromTNDToCurrent(line.amount),
-            expenseDate: line.expenseDate,
-            description: line.description || ''
-          };
-
-          const fields = this.getCategoryFields(line.categoryId);
-          const normalize = (str: string) => str.replace(/_/g, '').toLowerCase();
-
-          fields.forEach(field => {
-            const matchingKey = Object.keys(line).find(key => 
-              normalize(key) === normalize(field.fieldName)
-            );
-            if (matchingKey) {
-              patchValues[field.fieldName] = line[matchingKey];
-            }
-          });
-
-          lineGroup.patchValue(patchValues);
-          this.expenseLines.push(lineGroup);
-          this.originalAmountsInTND.set(this.expenseLines.length - 1, line.amount);
-        });
-
-        if (note.accordPath) {
-          this.existingAccordPath = note.accordPath;
-          this.justificatifsCheckboxes.patchValue({ 
-            accordAdded: true, 
-            accordReadable: true 
-          }, { emitEvent: false });
-        }
-
-        this.existingFacturePaths = lines
-          .map((l: any) => l.justificatifPath)
-          .filter((path: string) => path);
-
-        if (this.existingFacturePaths.length > 0) {
-          this.justificatifsCheckboxes.patchValue({ 
-            facturesReadable: true 
-          }, { emitEvent: false });
-        }
-
-        // Mettre à jour la checkbox des factures (facturesAdded)
-        this.updateFacturesAddedCheckbox();
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement note pour édition:', err);
-        this.showError('Impossible de charger la note pour modification');
-        this.router.navigate(['/Myexpense-notes']);
+      while (this.expenseLines.length > 0) {
+        this.expenseLines.removeAt(0);
       }
-    });
-  }
 
+      lines.forEach((line: any) => {
+        const lineGroup = this.createExpenseLine(line.categoryId, line.id);
+
+        const patchValues: any = {
+          amount: this.convertFromTNDToCurrent(line.amount),
+          expenseDate: line.expenseDate,
+          description: line.description || ''
+        };
+
+        const fields = this.getCategoryFields(line.categoryId);
+        
+        // ✅ Meilleur mapping des champs dynamiques
+        fields.forEach(field => {
+          // Essayer différentes variantes du nom de champ
+          const possibleKeys = [
+            field.fieldName,                                   // camelCase
+            field.fieldName.toLowerCase(),                     // lowercase
+            field.fieldName.replace(/([A-Z])/g, '_$1').toLowerCase(), // snake_case
+            field.fieldName.toLowerCase().replace(/[^a-z0-9]/g, '') // sans séparateurs
+          ];
+          
+          for (const key of possibleKeys) {
+            if (line[key] !== undefined) {
+              patchValues[field.fieldName] = line[key];
+              console.log(`✅ Mappé ${field.fieldName} =`, line[key]);
+              break;
+            }
+          }
+        });
+
+        lineGroup.patchValue(patchValues);
+        this.expenseLines.push(lineGroup);
+        this.originalAmountsInTND.set(this.expenseLines.length - 1, line.amount);
+      });
+
+      if (note.accordPath) {
+        this.existingAccordPath = note.accordPath;
+        this.justificatifsCheckboxes.patchValue({ 
+          accordAdded: true, 
+          accordReadable: true 
+        }, { emitEvent: false });
+      }
+
+      this.existingFacturePaths = lines
+        .map((l: any) => l.justificatifPath)
+        .filter((path: string) => path);
+
+      if (this.existingFacturePaths.length > 0) {
+        this.justificatifsCheckboxes.patchValue({ 
+          facturesReadable: true 
+        }, { emitEvent: false });
+      }
+
+      this.updateFacturesAddedCheckbox();
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement note pour édition:', err);
+      this.showError('Impossible de charger la note pour modification');
+      this.router.navigate(['/Myexpense-notes']);
+    }
+  });
+}
   // ====================
   // CURRENCY METHODS
   // ====================
@@ -1267,60 +1274,69 @@ export class AddNote implements OnInit {
     }
   }
 
-  private prepareFormDataForBackend(): FormData {
-    const formData = new FormData();
+private prepareFormDataForBackend(): FormData {
+  const formData = new FormData();
 
-    const note: ExpenseNote = {
-      employeeId: this.currentEmployeeId,
-      projectId: +this.expenseNoteForm.get('projectId')?.value,
-      status: ExpenseStatus.EN_ATTENTE,
-      totalAmount: this.calculateTotalAmountInTND(),
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
-    };
+  const note: ExpenseNote = {
+    employeeId: this.currentEmployeeId,
+    projectId: +this.expenseNoteForm.get('projectId')?.value,
+    status: ExpenseStatus.EN_ATTENTE,
+    totalAmount: this.calculateTotalAmountInTND(),
+    noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
+  };
 
-    const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
-      const line = l as FormGroup;
-      const categoryId = +line.get('categoryId')?.value;
-      const fields = this.getCategoryFields(categoryId);
+  const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
+    const line = l as FormGroup;
+    const categoryId = +line.get('categoryId')?.value;
+    const fields = this.getCategoryFields(categoryId);
 
-      let amountInTND = this.originalAmountsInTND.get(index);
-      if (!amountInTND) {
-        const displayAmount = line.get('amount')?.value;
-        amountInTND = this.convertFromCurrentToTND(displayAmount);
-        this.originalAmountsInTND.set(index, amountInTND);
-      }
-
-      const lineData: any = {
-        id: line.get('id')?.value,
-        categoryId: categoryId,
-        amount: amountInTND,
-        expenseDate: line.get('expenseDate')?.value,
-        description: line.get('description')?.value || '',
-        originalCurrency: this.currentCurrency?.code || 'TND'
-      };
-
-      fields.forEach(field => {
-        const value = line.get(field.fieldName)?.value;
-        console.log(`Ligne ${index} - champ ${field.fieldName} =`, value);
-        lineData[field.fieldName] = value || null;
-      });
-
-      return lineData;
-    });
-
-    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
-    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
-
-    if (this.accordFile) {
-      formData.append('accordFile', this.accordFile);
+    let amountInTND = this.originalAmountsInTND.get(index);
+    if (!amountInTND) {
+      const displayAmount = line.get('amount')?.value;
+      amountInTND = this.convertFromCurrentToTND(displayAmount);
+      this.originalAmountsInTND.set(index, amountInTND);
     }
 
+    const lineData: any = {
+      id: line.get('id')?.value,
+      categoryId: categoryId,
+      amount: amountInTND,
+      expenseDate: line.get('expenseDate')?.value,
+      description: line.get('description')?.value || '',
+      originalCurrency: this.currentCurrency?.code || 'TND'
+    };
+
+    fields.forEach(field => {
+      const value = line.get(field.fieldName)?.value;
+      console.log(`Ligne ${index} - champ ${field.fieldName} =`, value);
+      lineData[field.fieldName] = value || null;
+    });
+
+    return lineData;
+  });
+
+  formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+  formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
+
+  if (this.accordFile) {
+    formData.append('accordFile', this.accordFile);
+  }
+
+  // ✅ POUR LA CRÉATION - utiliser 'factureFiles' (comme attendu par uploadExpense)
+  if (!this.editingNoteId) {
+    this.lineFiles.forEach((file) => {
+      formData.append('factureFiles', file);
+    });
+  } 
+  // ✅ POUR LA MODIFICATION - utiliser 'factureFile_' + index (comme attendu par updateExpense)
+  else {
     this.lineFiles.forEach((file, index) => {
       formData.append('factureFile_' + index, file);
     });
-
-    return formData;
   }
+
+  return formData;
+}
 
   private getEmployeeId(): string {
     const id = localStorage.getItem('employeeId');
