@@ -317,5 +317,13 @@ deleteNote(noteId: number, employeeId: string): Observable<any> {
       `${this.BASE_URL}/expenses/department/${departmentId}`,
       this.getHeaders()
     );
-  }
+  }// À AJOUTER dans votre ExpenseApiService
+
+// Récupérer les notes par statut
+getNotesByStatus(status: string): Observable<ExpenseNote[]> {
+  return this.http.get<ExpenseNote[]>(
+    `${this.BASE_URL}/expenses/status/${status}`,
+    this.getHeaders()
+  );
+}
 }

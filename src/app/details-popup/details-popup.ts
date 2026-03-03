@@ -22,7 +22,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   @Input() users: Record<string, string> = {};
   @Input() expenseApi!: ExpenseApiService;
   @Input() isManager: boolean = false;
-
+  @Input() isAdmin: boolean = false;
   // ✅ Catégories chargées dynamiquement
   categories: Category[] = [];
 
@@ -108,7 +108,10 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     if (!budget) return false;
     return total > budget;
   }
-
+  closePopup(): void {
+    console.log('🟢 closePopup appelé');
+    this.close.emit();  // Déclenche l'événement
+  }
   /**
    * Récupère le budget d'un projet
    */
@@ -424,16 +427,6 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  /**
-   * ✅ Fermeture de la popup
-   */
-  onClose(): void {
-    this.close.emit();
-    this.resetFilters();
-    this.allLines = [];
-    this.filteredLines = [];
-    this.downloadingFile = null;
-  }
 
   // ====================
   // GESTION DES CATÉGORIES ET CHAMPS
@@ -948,4 +941,13 @@ formatFieldValue(field: CategoryField, line: ExpenseLine): string {
         return 'Commentaire';
     }
   }
+  // Modifier la méthode onClose() existante
+onClose(): void {
+  console.log('🟢 onClose appelé');
+  this.close.emit(); // Émet l'événement vers le parent
+  this.resetFilters();
+  this.allLines = [];
+  this.filteredLines = [];
+  this.downloadingFile = null;
+}
 }

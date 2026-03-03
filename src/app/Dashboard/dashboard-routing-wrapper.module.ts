@@ -45,7 +45,44 @@ const routes: Routes = [
         loadComponent: () =>
           import('./demo/other/sample-page/sample-page.component')
             .then(c => c.SamplePageComponent)
-      }
+      },
+            // ✅ NOUVELLE ROUTE - À METTRE EN DEHORS DE reimbursements
+      {
+        path: 'validated-notes',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/validated-notes-list/validated-notes-list')
+            .then(c => c.ValidatedNotesListComponent)
+      },      // ==================== GESTION DES REMBOURSEMENTS ====================
+      {
+        path: 'reimbursements-pending',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list')
+            .then(c => c.ReimbursementListComponent)
+      },
+      {
+        path: 'reimbursements-all',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list')
+            .then(c => c.ReimbursementListComponent)
+      },
+      {
+        path: 'reimbursements-order/:id',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/order-details/order-details')
+            .then(c => c.OrderDetailsComponent)
+      },
+      {
+        path: 'reimbursements-note/:noteId',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/reimbursement-form/reimbursement-form')
+            .then(c => c.ReimbursementFormComponent)
+      },
+      {
+        path: 'reimbursements-employee/:employeeId',
+        loadComponent: () =>
+          import('./demo/pages/reimbursements/employee-history/employee-history')
+            .then(c => c.EmployeeHistoryComponent)
+      },
     ]
   },
 
@@ -85,7 +122,6 @@ const routes: Routes = [
     import('./demo/pages/projects/project-list/project-list')
       .then(c => c.ProjectListComponent)
 },
-
 {
   path: 'departments',
   loadComponent: () =>

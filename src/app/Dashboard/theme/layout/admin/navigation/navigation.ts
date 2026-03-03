@@ -37,6 +37,51 @@ export const NavigationItems: NavigationItem[] = [
     ]
   },
 
+  // ===== GESTION DES REMBOURSEMENTS (COMME CATÉGORIES ET PROJETS) =====
+  {
+    id: 'reimbursements-management',
+    title: 'Gestion des remboursements',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+       {
+        id: 'validated-notes',
+        title: 'Notes à rembourser',
+        type: 'item',
+        url: '/dashboard/validated-notes',
+        icon: 'feather icon-check-circle',
+        classes: 'nav-item',
+        breadcrumbs: true,
+        badge: {
+          title: 'Nouvelles',
+          type: 'badge badge-success'
+        }
+      },
+      {
+        id: 'reimbursements-pending',
+        title: 'En attente de paiement',
+        type: 'item',
+        url: '/dashboard/reimbursements-pending',
+        icon: 'feather icon-clock',
+        classes: 'nav-item',
+        breadcrumbs: true,
+        badge: {
+          title: '3',
+          type: 'badge badge-warning'
+        }
+      },
+      {
+        id: 'reimbursements-all',
+        title: 'Tous les ordres',
+        type: 'item',
+        url: '/dashboard/reimbursements-all',
+        icon: 'feather icon-list',
+        classes: 'nav-item',
+        breadcrumbs: true
+      },
+    ]
+  },
+
   // ===== GESTION DES UTILISATEURS =====
   {
     id: 'users-management',
@@ -111,7 +156,8 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-    // ===== GESTION DES PROJETS =====
+
+  // ===== GESTION DES PROJETS =====
   {
     id: 'projects-management',
     title: 'Gestion des projets',
@@ -129,7 +175,9 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-{
+
+  // ===== PROFIL ADMIN =====
+  {
     id: 'admin-profile',
     title: 'Profile',
     type: 'group',
@@ -146,7 +194,6 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-
 
   // ===== AUTHENTIFICATION =====
   {

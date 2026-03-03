@@ -17,7 +17,7 @@
         <!-- En-tête de la note -->
         <div class="row mb-4">
           <!-- SECTION EMPLOYÉ - UNIQUEMENT SI MANAGER -->
-          <div class="col-md-6" *ngIf="isManager">
+          <div class="col-md-6" *ngIf="isManager || isAdmin">
             <div class="card border-0 bg-light">
               <div class="card-body">
                 <h6 class="fw-semibold mb-2">
@@ -30,7 +30,7 @@
           </div>
 
           <!-- SECTION PROJET - PREND TOUTE LA LARGEUR SI PAS MANAGER -->
-          <div class="col-md-6" [class.col-md-12]="!isManager">
+          <div class="col-md-6" [class.col-md-12]="!isManager && !isAdmin">
             <div class="card border-0 bg-light">
               <div class="card-body">
                 <h6 class="fw-semibold mb-2">
@@ -126,7 +126,7 @@
         </div>
         <!-- Dans la section en-tête de la note, après le montant total -->
      <!-- Dans details-popup.html -->
-<div *ngIf="note && note.projectId && isManager" class="row mb-3">
+<div *ngIf="note && note.projectId && isManager || isAdmin" class="row mb-3">
   <div class="col-12">
     <div *ngIf="note && note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" 
          class="alert alert-danger border-0 mb-0">
@@ -479,7 +479,7 @@
 
       </div>
 
-      <!-- Actions -->
+      <!-- Actions - MODIFIÉ POUR ADMIN -->
       <div class="modal-footer border-top">
         <div class="d-flex justify-content-between w-100">
           <div>
@@ -488,6 +488,17 @@
             </button>
           </div>
 
+          <!-- ✅ VERSION ADMIN : Pour les notes VALIDEE -->
+          <div class="d-flex gap-2" *ngIf="isAdmin && note?.status === 'VALIDEE'">
+            <button class="btn btn-success" (click)="validate.emit(note!)">
+              <i class="feather icon-dollar-sign me-2"></i>Rembourser
+            </button>
+            <button class="btn btn-outline-danger" (click)="reject.emit(note!)">
+              <i class="feather icon-x-circle me-2"></i>Rejeter
+            </button>
+          </div>
+
+          <!-- ✅ VERSION MANAGER (existante) : Pour les notes EN_ATTENTE -->
           <div class="d-flex gap-2" *ngIf="isManager && note?.status === 'EN_ATTENTE'">
             <button class="btn btn-success" (click)="validate.emit(note!)">
               <i class="feather icon-check-circle me-2"></i>Valider
@@ -497,8 +508,12 @@
             </button>
           </div>
 
-          <div *ngIf="isManager && note?.status !== 'EN_ATTENTE'">
-            <span class="text-muted small">Note déjà traitée</span>
+          <!-- Message pour les notes déjà traitées -->
+          <div *ngIf="isManager && note?.status !== 'VALIDEE' && note?.status !== 'EN_ATTENTE'">
+            <span class="text-muted small">
+              <i class="feather icon-info me-1"></i>
+              Note {{ note?.status === 'REFUSEE' ? 'refusée' : note?.status === 'REMBOURSEE' ? 'déjà remboursée' : '' }}
+            </span>
           </div>
         </div>
       </div>
