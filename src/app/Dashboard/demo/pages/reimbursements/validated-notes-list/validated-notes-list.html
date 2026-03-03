@@ -1,0 +1,243 @@
+
+<div class="row">
+  <div class="col-sm-12">
+    <div class="card">
+      <!-- EN-TÊTE -->
+      <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h5>
+            <i class="feather icon-check-circle me-2 text-success"></i>
+            Notes de frais validées
+          </h5>
+          <span class="badge bg-success">Prêtes à être remboursées</span>
+        </div>
+
+        <!-- BARRE DE RECHERCHE ET FILTRES -->
+        <div class="mt-3">
+          <div class="row g-2">
+            <div class="col-md-3">
+              <div class="input-group">
+                <span class="input-group-text">
+                  <i class="feather icon-search"></i>
+                </span>
+                <input 
+                  type="text" 
+                  class="form-control" 
+                  placeholder="Rechercher (employé, ID...)" 
+                  [(ngModel)]="searchTerm"
+                  (input)="applyFilters()"
+                >
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <select 
+                class="form-select"
+                [(ngModel)]="selectedProjectId"
+                (change)="applyFilters()"
+              >
+                <option [ngValue]="null">Tous les projets</option>
+                <option *ngFor="let project of projects" [ngValue]="project.id">
+                  {{ project.name }}
+                </option>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <div class="d-flex gap-2">
+                <input 
+                  type="date" 
+                  class="form-control" 
+                  placeholder="Date début"
+                  [(ngModel)]="dateRange.start"
+                  (change)="applyFilters()"
+                >
+                <input 
+                  type="date" 
+                  class="form-control" 
+                  placeholder="Date fin"
+                  [(ngModel)]="dateRange.end"
+                  (change)="applyFilters()"
+                >
+              </div>
+            </div>
+
+            <div class="col-md-2 text-end">
+              <button 
+                *ngIf="getActiveFiltersCount() > 0"
+                class="btn btn-outline-danger w-100"
+                (click)="clearFilters()"
+              >
+                <i class="feather icon-x-circle me-2"></i>
+                Effacer ({{ getActiveFiltersCount() }})
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- STATISTIQUES RAPIDES -->
+        <div class="row mb-4">
+          <div class="col-md-4">
+            <div class="card bg-light">
+              <div class="card-body p-3">
+                <h6 class="mb-1">Total notes validées</h6>
+                <h3 class="mb-0">{{ filteredNotes.length }}</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-success bg-opacity-10">
+              <div class="card-body p-3">
+                <h6 class="mb-1">Montant total</h6>
+                <h3 class="mb-0 text-success">
+                  {{ formatCurrency(getTotalAmount()) }}
+                </h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card bg-primary bg-opacity-10">
+              <div class="card-body p-3">
+                <h6 class="mb-1">Employés concernés</h6>
+                <h3 class="mb-0 text-primary">
+                  {{ getUniqueEmployeesCount() }}
+                </h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOADING -->
+        <div *ngIf="loading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Chargement...</span>
+          </div>
+        </div>
+
+        <!-- ERROR -->
+        <div *ngIf="error" class="alert alert-danger">
+          <i class="feather icon-alert-circle me-2"></i>
+          {{ error }}
+        </div>
+
+        <!-- TABLEAU -->
+        <div *ngIf="!loading && filteredNotes.length === 0" class="text-center py-5">
+          <i class="feather icon-inbox fs-1 text-muted"></i>
+          <p class="mt-3 text-muted">Aucune note validée trouvée</p>
+        </div>
+
+        <div *ngIf="!loading && filteredNotes.length > 0" class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>N° Note</th>
+                <th>Employé</th>
+                <th>Projet</th>
+                <th class="text-end">Montant</th>
+                <th>Date création</th>
+                <th>Statut</th>
+                <th class="text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let note of paginatedNotes">
+                <td class="fw-bold">#{{ note.id }}</td>
+                <td>
+                  <div>{{ formatUserId(note.employeeId) }}</div>
+                  <small class="text-muted">{{ note.employeeId }}</small>
+                </td>
+                <td>{{ getProjectName(note.projectId) }}</td>
+                <td class="text-end fw-bold text-success">{{ formatCurrency(note.totalAmount || 0) }}</td>
+                <td>{{ formatDate(note.createdAt) }}</td>
+                <td>
+                  <span [class]="'badge ' + getStatusBadgeClass(note.status)">
+                    {{ getStatusText(note.status) }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <button 
+                    class="btn btn-sm btn-outline-info me-1"
+                    (click)="viewNoteDetails(note)"
+                    title="Voir détails"
+                    [disabled]="!note.id"
+                  >
+                    <i class="feather icon-eye"></i>
+                  </button>
+                  <button 
+                    class="btn btn-sm btn-success me-1"
+                    (click)="goToReimbursement(note.id)"
+                    title="Rembourser"
+                    [disabled]="!note.id"
+                  >
+<i class="feather icon-check-circle"></i>                  </button>
+                  <button 
+                    class="btn btn-sm btn-outline-danger"
+                    (click)="rejectNote(note)"
+                    title="Rejeter"
+                    [disabled]="!note.id"
+                  >
+                    <i class="feather icon-x-circle"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PAGINATION -->
+        <div *ngIf="!loading && filteredNotes.length > 0" class="row mt-3 align-items-center">
+          <div class="col-md-6">
+            <p class="text-muted mb-0">
+              Affichage {{ getStartIndex() }} - {{ getEndIndex() }} sur {{ filteredNotes.length }} notes
+            </p>
+          </div>
+          <div class="col-md-6">
+            <div class="d-flex justify-content-end align-items-center gap-2">
+              <select 
+                class="form-select w-auto"
+                [(ngModel)]="itemsPerPage"
+                (change)="onItemsPerPageChange()"
+              >
+                <option *ngFor="let size of pageSizeOptions" [value]="size">
+                  {{ size }} par page
+                </option>
+              </select>
+
+              <nav>
+                <ul class="pagination mb-0">
+                  <li class="page-item" [class.disabled]="currentPage === 1">
+                    <a class="page-link" (click)="onPageChange(currentPage - 1)">
+                      <i class="feather icon-chevron-left"></i>
+                    </a>
+                  </li>
+                  <li class="page-item" *ngFor="let page of [].constructor(totalPages); let i = index"
+                      [class.active]="currentPage === i + 1">
+                    <a class="page-link" (click)="onPageChange(i + 1)">{{ i + 1 }}</a>
+                  </li>
+                  <li class="page-item" [class.disabled]="currentPage === totalPages">
+                    <a class="page-link" (click)="onPageChange(currentPage + 1)">
+                      <i class="feather icon-chevron-right"></i>
+                    </a>
+                  </li>
+                </ul>
+              </nav>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP DE DÉTAILS -->
+<!-- APRÈS (corrigé) -->
+<app-details-popup
+  [show]="showDetailsPopup"
+  [note]="selectedNote"
+  [isAdmin]="true" 
+  (close)="closeDetails()"
+  (validate)="goToReimbursement($event.id)"
+  (reject)="rejectNote($event)"
+></app-details-popup>

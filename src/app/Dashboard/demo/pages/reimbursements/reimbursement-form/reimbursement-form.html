@@ -1,0 +1,89 @@
+<div class="row">
+  <div class="col-sm-12">
+    <div class="card">
+      <div class="card-header">
+        <h5>
+          <i class="feather icon-dollar-sign me-2"></i>
+          Remboursement - Note #{{ note.id }}
+        </h5>
+        <p class="text-muted mb-0">
+          Employé: {{ note.employeeId }} | 
+          Projet: {{ note.projectName || note.projectId }}
+        </p>
+      </div>
+      <div class="card-body">
+        <!-- LOADING -->
+        <div *ngIf="loading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Chargement...</span>
+          </div>
+        </div>
+
+        <!-- ERROR -->
+        <div *ngIf="error" class="alert alert-danger">
+          <i class="feather icon-alert-circle me-2"></i>
+          {{ error }}
+        </div>
+
+        <!-- FORM -->
+        <div *ngIf="!loading">
+          <!-- LISTE DES LIGNES -->
+          <div class="mb-4">
+            <app-reimbursement-line-item
+              *ngFor="let line of lines"
+              [line]="line"
+              [limit]="limits[line.id]"
+              [initialAmount]="lineReimbursements[line.id]?.reimbursedAmount ?? null"
+              [initialComment]="lineReimbursements[line.id]?.comment ?? ''"
+              (reimbursementChange)="onLineChange($event.lineId, $event.amount, $event.comment)"
+            ></app-reimbursement-line-item>
+          </div>
+
+          <!-- RÉSUMÉ ET ACTIONS -->
+          <div class="card bg-light">
+            <div class="card-body">
+              <div class="row align-items-center">
+                <div class="col-md-6">
+                  <p class="mb-1">
+                    <strong>{{ getSelectedLinesCount() }}</strong> ligne(s) sélectionnée(s)
+                  </p>
+                  <h4 class="mb-0 text-primary">
+                    Total à rembourser: {{ formatCurrency(calculateTotal()) }}
+                  </h4>
+                </div>
+                <div class="col-md-6 text-end">
+                  <button
+                    class="btn btn-outline-secondary me-2"
+                    (click)="onCancel()"
+                  >
+                    <i class="feather icon-x me-2"></i>
+                    Annuler
+                  </button>
+                  <button
+                    class="btn btn-primary"
+                    [disabled]="submitting || getSelectedLinesCount() === 0"
+                    (click)="onSubmit()"
+                  >
+                    <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2"></span>
+                    <i class="feather icon-check me-2"></i>
+                    {{ submitting ? 'Création...' : 'Créer l\'ordre de paiement' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION -->
+<app-payment-confirmation-modal
+  [isOpen]="showPaymentModal"
+  [orderId]="createdOrderId"
+  [totalAmount]="calculateTotal()"
+  (onClose)="showPaymentModal = false"
+  (onConfirm)="onPaymentConfirm($event)"
+  (onSkip)="onPaymentSkip()"
+></app-payment-confirmation-modal>

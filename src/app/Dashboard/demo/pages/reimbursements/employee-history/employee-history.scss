@@ -1,0 +1,62 @@
+.card {
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.card-header {
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #dee2e6;
+  padding: 1rem 1.5rem;
+}
+
+.table th {
+  font-weight: 600;
+  color: #495057;
+  background-color: #f8f9fa;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+.badge {
+  padding: 0.5rem 0.75rem;
+  font-weight: 500;
+}
+
+.btn-group .btn.active {
+  font-weight: 600;
+}
+
+.btn-outline-warning.active {
+  background-color: #ffc107;
+  border-color: #ffc107;
+  color: #212529;
+}
+
+.btn-outline-success.active {
+  background-color: #28a745;
+  border-color: #28a745;
+  color: white;
+}
+
+.btn-outline-danger.active {
+  background-color: #dc3545;
+  border-color: #dc3545;
+  color: white;
+}
+
+.pagination {
+  .page-link {
+    cursor: pointer;
+    color: #666;
+    
+    &:hover {
+      background-color: #f8f9fa;
+    }
+  }
+  
+  .page-item.active .page-link {
+    background-color: #4680ff;
+    border-color: #4680ff;
+  }
+}

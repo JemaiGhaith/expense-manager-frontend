@@ -1,0 +1,94 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row">
+      <!-- LEFT SIDE: LINE INFO -->
+      <div class="col-md-6">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="mb-1">{{ line.description || 'Sans description' }}</h6>
+            <small class="text-muted">
+              <i class="feather icon-tag me-1"></i>
+              Catégorie: {{ limit.categoryName }}
+            </small>
+            <br>
+            <small class="text-muted">
+              <i class="feather icon-calendar me-1"></i>
+              Date: {{ line.expenseDate | date:'dd/MM/yyyy' }}
+            </small>
+          </div>
+          <div class="text-end">
+            <h5 class="mb-0">{{ formatCurrency(line.amount) }}</h5>
+            <small class="text-muted">Plafond: {{ formatCurrency(limit.categoryCeiling) }}</small>
+          </div>
+        </div>
+
+        <!-- CHAMPS DYNAMIQUES -->
+        <div *ngFor="let field of dynamicFields" class="mt-2 p-2 bg-light rounded small">
+          <strong>{{ field.key }}:</strong> {{ field.value }}
+        </div>
+
+        <!-- WARNING SI DÉPASSEMENT -->
+        <div *ngIf="limit.exceedsCeiling" class="mt-2 alert alert-warning py-2 small">
+          <i class="feather icon-alert-triangle me-1"></i>
+          {{ limit.warning }}
+        </div>
+
+        <!-- JUSTIFICATIF -->
+        <div *ngIf="line.justificatifPath" class="mt-2">
+          <a 
+            [href]="'/api/expenses/files/' + line.expenseNoteId + '/' + line.justificatifPath"
+            target="_blank"
+            class="small text-primary"
+          >
+            <i class="feather icon-file-text me-1"></i>
+            Voir le justificatif
+          </a>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE: REIMBURSEMENT OPTIONS -->
+      <div class="col-md-6 mt-3 mt-md-0">
+        <div class="btn-group w-100 mb-2">
+          <button [class]="getButtonClass('full')" (click)="setType('full')">
+            TOTAL
+          </button>
+          <button [class]="getButtonClass('partial')" (click)="setType('partial')">
+            PARTIEL
+          </button>
+          <button [class]="getButtonClass('none')" (click)="setType('none')">
+            NON
+          </button>
+        </div>
+
+        <div *ngIf="form.get('type')?.value === 'partial'" class="mb-2">
+          <label class="form-label small">
+            Montant partiel (max: {{ formatCurrency(getMaxPartialAmount()) }})
+          </label>
+          <input 
+            type="number"
+            class="form-control form-control-sm"
+            [formControl]="getPartialAmountControl()"
+            min="0.01"
+            [max]="getMaxPartialAmount()"
+            step="0.01"
+          />
+        </div>
+
+        <input 
+          type="text"
+          class="form-control form-control-sm"
+          [formControl]="getCommentControl()"
+          placeholder="Commentaire (optionnel)"
+        />
+
+        <!-- RÉCAPITULATIF -->
+        <div class="mt-2 pt-2 border-top small">
+          <strong>À rembourser:</strong>
+          <span [class]="'ms-2 fw-bold ' + getLineColor()">
+            {{ getLineTotal() }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
