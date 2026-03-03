@@ -20,20 +20,21 @@ import { CurrencyService, Currency } from '../../services/currency.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { DepartmentAdminService } from '../../services/department-admin.service';
 import { ProjectAdminService } from '../../services/project-admin.service';
-import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../model/project.model';
+import { ProjectResponse, ProjectStatus, ProjectStatusLabels, ProjectBudgetUsage } from '../model/project.model';
 import { DepartmentResponse } from '../model/department.model';
 import { ExpenseLine } from '../add-note/add-note';
 import { catchError, forkJoin, of } from 'rxjs';
 import { UserDetailsModalComponent } from '../Dashboard/demo/pages/users/user-details-modal.component';
-
+import { ProjectDetailsPopupComponent } from '../Dashboard/demo/pages/projects/project-details-popup.component';
+import { DepartmentDetailsPopupComponent } from '../Dashboard/demo/pages/departments/department-details-popup.component';
 @Component({
   selector: 'app-expense-notes',
   standalone: true,
   imports: [
-    CommonModule, 
-    RouterModule, 
-    ReactiveFormsModule, 
-    FormsModule,    
+    CommonModule,
+    RouterModule,
+    ReactiveFormsModule,
+    FormsModule,
     NgScrollbarModule,
     NavGroupComponent,
     CardComponent,
@@ -42,13 +43,19 @@ import { UserDetailsModalComponent } from '../Dashboard/demo/pages/users/user-de
     NavRightComponent,
     DetailsPopup,
     CurrencyConvertPipe,
-    UserDetailsModalComponent 
+    UserDetailsModalComponent,
+    ProjectDetailsPopupComponent,    // ✅ ADDED
+    DepartmentDetailsPopupComponent  // ✅ ADDED
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
 })
 export class ExpenseNotes implements OnInit {
-
+  
+  constructor(
+    private keycloak: KeycloakService,
+    private userService: UserApiService,
+  ) { }
   private authService = inject(AuthService);
   public expenseApi = inject(ExpenseApiService);
   public ui = inject(UiStateService);
@@ -56,7 +63,7 @@ export class ExpenseNotes implements OnInit {
   private currencyService = inject(CurrencyService);
   private departmentService = inject(DepartmentAdminService);
   private projectService = inject(ProjectAdminService);
-  
+
   expenseNotes: ExpenseNote[] = [];
   allNotes: ExpenseNote[] = [];
   filteredNotes: ExpenseNote[] = [];
@@ -65,11 +72,12 @@ export class ExpenseNotes implements OnInit {
   projects: ProjectResponse[] = [];
   users: Record<string, string> = {};
   departments: DepartmentResponse[] = [];
-  
+criticalProjectsList: ProjectBudgetUsage[] = [];
+
   // Cache pour les départements (ID -> Nom)
   private departmentNameCache: Map<number, string> = new Map();
   private departmentLoadingMap: Map<number, boolean> = new Map();
-  
+  Number = Number;
   // Données utilisateur pour le popup
   userDetails: Record<string, UserDto> = {};
 
@@ -86,7 +94,7 @@ export class ExpenseNotes implements OnInit {
 
   loading = true;
   error = false;
-  
+Math = Math;
   // Filtres
   statusFilter: string = 'ALL';
   searchTerm: string = '';
@@ -103,88 +111,308 @@ export class ExpenseNotes implements OnInit {
   // Pour le modal de refus
   showRejectModal = false;
   rejectComment = '';
-  
+
   // Pour le téléchargement
   downloadingFile: string | null = null;
 
   // Details popup control
   showDetailsPopup = false;
-  
+
   // User details popup
   showUserDetailsPopup = false;
   selectedUser: UserDto | null = null;
   loadingUserDetails = false;
-  
+
   // Project details popup
   showProjectDetailsPopup = false;
   selectedProject: ProjectResponse | null = null;
-  
+
   // Department details popup - AJOUTÉ
   showDepartmentDetailsPopup = false;
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
-  
+
   // Propriété pour le template
   isCurrentUserManager: boolean = true;
-  
+
   // Constantes
   projectStatusLabels = ProjectStatusLabels;
   // Ajoutez ces propriétés avec les autres (vers ligne 65-70)
-showValidateModal = false;
-validateComment = '';
+  showValidateModal = false;
+  validateComment = '';
 
-showNewUserDetailsPopup = false;
-selectedUserForNewPopup: UserDto | null = null;
-
-
-  constructor(
-    private keycloak: KeycloakService,
-    private userService: UserApiService,
-  ) {}
+  showNewUserDetailsPopup = false;
+  selectedUserForNewPopup: UserDto | null = null;
 
 
-// Ajoutez ces méthodes
-openValidateModal(): void {
-  if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
-  this.showValidateModal = true;
-  this.validateComment = '';
-}
 
-closeValidateModal(): void {
-  this.showValidateModal = false;
-  this.validateComment = '';
-}
+  // Ajoutez ces propriétés dans la classe
+  projectBudgets: Map<number, number> = new Map(); // Cache des budgets par projet
+  projectExpenseTotals: Map<number, number> = new Map(); // Cache des totaux par projet
+  loadingBudgets: boolean = false;
 
-validateNoteWithComment(): void {
-  if (!this.selectedNote) return;
-  
-  this.expenseApi.validateExpenseNoteWithComment(
-    this.selectedNote.id!, 
-    this.validateComment
-  ).subscribe({
-    next: (updatedNote) => {
-      this.handleValidationSuccess(updatedNote);
-    },
-    error: (err) => {
-      console.error('Erreur validation:', err);
-      this.showError('Erreur lors de la validation');
-    }
+  /**
+   * Charge les budgets des projets et calcule les totaux des notes
+   */
+ loadProjectBudgetsAndTotals(): void {
+  const projectIds = [...new Set(this.allNotes.map(note => Number(note.projectId)))];
+  this.loadingBudgets = true;
+  let completedRequests = 0;
+
+  if (projectIds.length === 0) {
+    this.loadingBudgets = false;
+    return;
+  }
+
+  projectIds.forEach(projectId => {
+    this.projectService.getProjectById(projectId).subscribe({
+      next: (project) => {
+        if (project.budget) {
+          this.projectBudgets.set(projectId, project.budget);
+          
+          // Calculer le total des notes pour ce projet
+          const projectNotes = this.allNotes.filter(note =>
+            Number(note.projectId) === projectId &&
+            (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.EN_ATTENTE)
+          );
+          
+          const total = projectNotes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
+          this.projectExpenseTotals.set(projectId, total);
+        }
+        
+        completedRequests++;
+        if (completedRequests === projectIds.length) {
+          this.loadingBudgets = false;
+          // ✅ Recalculer les projets critiques après avoir chargé tous les budgets
+          this.getCriticalProjects();
+        }
+      },
+      error: (err) => {
+        console.error(`❌ Erreur chargement budget projet ${projectId}:`, err);
+        completedRequests++;
+        if (completedRequests === projectIds.length) {
+          this.loadingBudgets = false;
+          this.getCriticalProjects();
+        }
+      }
+    });
   });
 }
 
-private handleValidationSuccess(updatedNote: ExpenseNote): void {
-  const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
-  if (index !== -1) {
-    this.allNotes[index] = updatedNote;
-    this.expenseNotes[index] = updatedNote;
+  /**
+   * Vérifie si le budget d'un projet est dépassé par ses notes
+   */
+  hasBudgetDepassement(projectId: number): boolean {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget) return false;
+    return total > budget;
   }
-  this.selectedNote = updatedNote;
-  this.showSuccess('Note validée avec succès !');
-  this.closeValidateModal();
-  this.applyFilters();
+
+  /**
+   * Calcule le montant du dépassement pour un projet
+   */
+  getBudgetDepassementAmount(projectId: number): number {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget || total <= budget) return 0;
+    return total - budget;
+  }
+
+  /**
+   * Calcule le pourcentage d'utilisation du budget
+   */
+  getBudgetUsagePercentage(projectId: number): number {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget || budget === 0) return 0;
+    return (total / budget) * 100;
+  }
+
+  /**
+   * Vérifie si une note spécifique est concernée par un dépassement de budget
+   */
+  /**
+ * Vérifie si le montant total de la note dépasse le budget du projet
+ * ✅ Comparaison directe : montant de la note > budget du projet
+ */
+  noteHasBudgetAlert(note: ExpenseNote): boolean {
+    if (!note.projectId) return false;
+
+    const projectId = Number(note.projectId);
+    const budget = this.projectBudgets.get(projectId);
+
+    if (!budget) return false;
+
+    // ✅ Comparaison directe : montant de la note > budget du projet
+    const depasse = (note.totalAmount || 0) > budget;
+
+    if (depasse) {
+      console.log(`⚠️ ALERTE - Note #${note.id}: ${note.totalAmount} TND > Budget ${budget} TND`);
+    }
+
+    return depasse;
+  }
+  /**
+   * Récupère le budget d'un projet (pour l'affichage)
+   */
+  getProjectBudget(projectId: number): number {
+    return this.projectBudgets.get(projectId) || 0;
+  }
+  /**
+   * Calcule le nombre total d'alertes pour une note (plafond + budget)
+   */
+  getTotalAlertCount(note: ExpenseNote): number {
+    const plafondAlerts = this.getNbLignesDepassement(note);
+    const budgetAlert = this.noteHasBudgetAlert(note) ? 1 : 0;
+
+    return plafondAlerts + budgetAlert;
+  }
+/**
+ * Récupère la liste des projets critiques (budget atteint ou proche d'être atteint)
+ * ✅ Seuil : utilisation ≥ 70%
+ */
+getCriticalProjects(): ProjectBudgetUsage[] {
+ const criticalProjects: ProjectBudgetUsage[] = [];
+  const SEUIL_CRITIQUE = 70; // 70%
+  
+  this.projects.forEach(project => {
+    const budget = project.budget;
+    if (!budget || budget <= 0) return; // Ignorer les projets sans budget
+    
+    const totalExpenses = this.projectExpenseTotals.get(project.id) || 0;
+    const usage = Math.round((totalExpenses / budget) * 100);
+    
+    // ✅ Ne garder que les projets avec usage ≥ 70%
+    if (usage >= SEUIL_CRITIQUE) {
+      const remaining = budget - totalExpenses;
+      
+      criticalProjects.push({
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        status: project.status,
+        budget: budget,
+        totalExpenses: totalExpenses,
+        usage: usage,
+        remaining: remaining
+      });
+    }
+  });
+  
+  // Trier par utilisation décroissante
+  this.criticalProjectsList = criticalProjects.sort((a, b) => b.usage - a.usage);
+  return this.criticalProjectsList;
+}
+getProjectsAboveThreshold(threshold: number = 70): ProjectBudgetUsage[] {
+  const filteredProjects: ProjectBudgetUsage[] = [];
+  
+  this.projects.forEach(project => {
+    const budget = project.budget;
+    if (!budget || budget <= 0) return;
+    
+    const totalExpenses = this.projectExpenseTotals.get(project.id) || 0;
+    const usage = Math.round((totalExpenses / budget) * 100);
+    
+    if (usage >= threshold) {
+      filteredProjects.push({
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        status: project.status,
+        budget: budget,
+        totalExpenses: totalExpenses,
+        usage: usage,
+        remaining: budget - totalExpenses
+      });
+    }
+  });
+  
+  return filteredProjects.sort((a, b) => b.usage - a.usage);
+}
+isProjectCritical(projectId: number): boolean {
+  const usage = this.getProjectBudgetUsage(projectId);
+  return usage >= 70;
 }
 
-  
+
+
+/**
+ * Récupère la classe CSS pour le badge de statut du projet à partir d'une chaîne
+ */
+getProjectStatusBadgeClassFromString(status: string): string {
+  switch (status) {
+    case 'ACTIF':
+      return 'bg-success';
+    case 'INACTIF':
+      return 'bg-warning text-dark';
+    case 'CLOTURE':
+      return 'bg-secondary';
+    default:
+      return 'bg-light text-dark';
+  }
+}
+
+/**
+ * Récupère le libellé du statut d'un projet à partir d'une chaîne
+ */
+getProjectStatusLabelFromString(status: string): string {
+  switch (status) {
+    case 'ACTIF':
+      return 'Actif';
+    case 'INACTIF':
+      return 'Inactif';
+    case 'CLOTURE':
+      return 'Clôturé';
+    default:
+      return status;
+  }
+}
+  // Ajoutez ces méthodes
+  openValidateModal(): void {
+    if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
+    this.showValidateModal = true;
+    this.validateComment = '';
+  }
+
+  closeValidateModal(): void {
+    this.showValidateModal = false;
+    this.validateComment = '';
+  }
+
+  validateNoteWithComment(): void {
+    if (!this.selectedNote) return;
+
+    this.expenseApi.validateExpenseNoteWithComment(
+      this.selectedNote.id!,
+      this.validateComment
+    ).subscribe({
+      next: (updatedNote) => {
+        this.handleValidationSuccess(updatedNote);
+      },
+      error: (err) => {
+        console.error('Erreur validation:', err);
+        this.showError('Erreur lors de la validation');
+      }
+    });
+  }
+
+  private handleValidationSuccess(updatedNote: ExpenseNote): void {
+    const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
+    if (index !== -1) {
+      this.allNotes[index] = updatedNote;
+      this.expenseNotes[index] = updatedNote;
+    }
+    this.selectedNote = updatedNote;
+    this.showSuccess('Note validée avec succès !');
+    this.closeValidateModal();
+    this.applyFilters();
+  }
+
+
   async ngOnInit(): Promise<void> {
     await this.initializeUserData();
     await this.loadCategories();
@@ -201,12 +429,12 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
   private async loadDepartments(): Promise<void> {
     try {
       this.departments = await this.departmentService.getAllDepartments().toPromise() || [];
-      
+
       // Initialiser le cache des noms de départements
       this.departments.forEach(dept => {
         this.departmentNameCache.set(dept.id, dept.name);
       });
-      
+
       console.log('✅ Départements chargés:', this.departments.length);
     } catch (error) {
       console.error('❌ Erreur chargement départements:', error);
@@ -255,7 +483,7 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
       next: (department) => {
         if (department) {
           this.departmentNameCache.set(id, department.name);
-          
+
           if (!this.departments.find(d => d.id === id)) {
             this.departments.push(department);
           }
@@ -277,14 +505,14 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
    */
   viewDepartmentDetails(departmentId: number | undefined): void {
     if (!departmentId) return;
-    
+
     console.log('🔍 Voir détails du département:', departmentId);
-    
+
     this.loadingDepartmentDetails = true;
-    
+
     // Chercher d'abord dans la liste existante
     const existingDept = this.departments.find(d => d.id === departmentId);
-    
+
     if (existingDept) {
       this.selectedDepartment = existingDept;
       this.showDepartmentDetailsPopup = true;
@@ -298,7 +526,7 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
           this.showDepartmentDetailsPopup = true;
           this.loadingDepartmentDetails = false;
           document.body.style.overflow = 'hidden';
-          
+
           // Ajouter au cache
           if (!this.departments.find(d => d.id === department.id)) {
             this.departments.push(department);
@@ -340,12 +568,12 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
    */
   getDepartmentColor(departmentId: number | undefined): string {
     if (!departmentId) return '#6c757d';
-    
+
     const colors = [
-      '#4299e1', '#48bb78', '#ed8936', '#9f7aea', 
+      '#4299e1', '#48bb78', '#ed8936', '#9f7aea',
       '#f56565', '#667eea', '#38b2ac', '#ed64a6'
     ];
-    
+
     return colors[departmentId % colors.length];
   }
 
@@ -353,7 +581,7 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
 
   viewProjectDetails(projectId: number): void {
     if (!projectId) return;
-    
+
     const project = this.projects.find(p => p.id === projectId);
     if (project) {
       this.selectedProject = project;
@@ -457,61 +685,61 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
     return this.users[this.selectedNote.employeeId] || 'Chargement…';
   }
 
- openUserDetailsPopup(employeeId: string): void {
-  if (!employeeId) return;
-  
-  this.loadingUserDetails = true;
-  
-  if (this.userDetails[employeeId]) {
-    // ✅ Utiliser le nouveau modal
-    this.selectedUserForNewPopup = this.userDetails[employeeId];
-    this.showNewUserDetailsPopup = true;
-    this.loadingUserDetails = false;
-    document.body.style.overflow = 'hidden';
-    return;
-  }
-  
-  this.userService.getUserById(employeeId).subscribe({
-    next: (user) => {
-      this.userDetails[employeeId] = user;
-      // ✅ Utiliser le nouveau modal
-      this.selectedUserForNewPopup = user;
-      this.showNewUserDetailsPopup = true;
-      this.loadingUserDetails = false;
-      document.body.style.overflow = 'hidden';
-    },
-    error: (err) => {
-      console.error('❌ Erreur chargement détails utilisateur:', err);
-      this.loadingUserDetails = false;
-      
-      // Fallback avec utilisateur par défaut
-      const defaultUser: UserDto = {
-        id: employeeId,
-        username: this.users[employeeId] || `Employé #${employeeId}`,
-        email: '',
-        enabled: true,
-        firstName: '',
-        lastName: '',
-        emailVerified: false,
-        roles: []
-      };
-      
-      this.selectedUserForNewPopup = defaultUser;
-      this.showNewUserDetailsPopup = true;
-      document.body.style.overflow = 'hidden';
-    }
-  });
-}
+  openUserDetailsPopup(employeeId: string): void {
+    if (!employeeId) return;
 
- closeNewUserDetailsPopup(): void {
-  this.showNewUserDetailsPopup = false;
-  this.selectedUserForNewPopup = null;
-  document.body.style.overflow = 'auto';
-}
+    this.loadingUserDetails = true;
+
+    if (this.userDetails[employeeId]) {
+      // ✅ Utiliser le nouveau modal
+      this.selectedUserForNewPopup = this.userDetails[employeeId];
+      this.showNewUserDetailsPopup = true;
+      this.loadingUserDetails = false;
+      document.body.style.overflow = 'hidden';
+      return;
+    }
+
+    this.userService.getUserById(employeeId).subscribe({
+      next: (user) => {
+        this.userDetails[employeeId] = user;
+        // ✅ Utiliser le nouveau modal
+        this.selectedUserForNewPopup = user;
+        this.showNewUserDetailsPopup = true;
+        this.loadingUserDetails = false;
+        document.body.style.overflow = 'hidden';
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement détails utilisateur:', err);
+        this.loadingUserDetails = false;
+
+        // Fallback avec utilisateur par défaut
+        const defaultUser: UserDto = {
+          id: employeeId,
+          username: this.users[employeeId] || `Employé #${employeeId}`,
+          email: '',
+          enabled: true,
+          firstName: '',
+          lastName: '',
+          emailVerified: false,
+          roles: []
+        };
+
+        this.selectedUserForNewPopup = defaultUser;
+        this.showNewUserDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      }
+    });
+  }
+
+  closeNewUserDetailsPopup(): void {
+    this.showNewUserDetailsPopup = false;
+    this.selectedUserForNewPopup = null;
+    document.body.style.overflow = 'auto';
+  }
 
   getInitials(user: UserDto): string {
     if (!user) return 'U';
-    
+
     if (user.firstName && user.lastName) {
       return (user.firstName[0] + user.lastName[0]).toUpperCase();
     }
@@ -546,19 +774,19 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
 
   copyToClipboard(text: string | number | undefined): void {
     if (!text) return;
-    
+
     const textString = text.toString();
     navigator.clipboard.writeText(textString).then(() => {
       const btn = event?.target as HTMLElement;
       const originalHtml = btn?.innerHTML;
-      
+
       if (btn) {
         btn.innerHTML = '<i class="feather icon-check"></i>';
         setTimeout(() => {
           btn.innerHTML = originalHtml || '<i class="feather icon-copy"></i>';
         }, 1500);
       }
-      
+
       console.log('✅ Copié :', textString);
     }).catch(err => {
       console.error('❌ Erreur copie:', err);
@@ -575,15 +803,15 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
   getCategoryColorClass(categoryId: number): string {
     const category = this.categories.find(c => c.id === categoryId);
     if (!category) return 'bg-secondary';
-    
+
     const name = category.name.toLowerCase();
-    
+
     if (name.includes('transport')) return 'bg-info';
     if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
     if (name.includes('restauration')) return 'bg-warning text-dark';
     if (name.includes('carburant')) return 'bg-secondary';
     if (name.includes('divers')) return 'bg-primary';
-    
+
     return 'bg-secondary';
   }
 
@@ -591,16 +819,16 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
 
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
-    
+
     const tnd = this.currencies.find(c => c.code === 'TND');
     if (tnd) {
       this.currentCurrency = tnd;
     }
-    
+
     this.currencyService.currentCurrency$.subscribe(currency => {
       this.currentCurrency = currency;
     });
-    
+
     const employeeId = localStorage.getItem('employeeId');
     if (employeeId) {
       this.currencyService.loadUserPreference(employeeId);
@@ -626,12 +854,12 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
     if (amount === null || amount === undefined) {
       amount = 0;
     }
-    
+
     if (showSymbol) {
       const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
       return this.currencyService.formatAmount(amount, currency, 'TND');
     }
-    
+
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
       minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
       maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
@@ -642,39 +870,122 @@ private handleValidationSuccess(updatedNote: ExpenseNote): void {
     const total = notes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
     return this.getConvertedAmount(total);
   }
-// ==================== VÉRIFICATION DES PLAFONDS ====================
+  // ==================== VÉRIFICATION DES PLAFONDS ====================
 
-/**
- * Vérifie si une ligne de frais dépasse le plafond de sa catégorie
+  /**
+   * Vérifie si une ligne de frais dépasse le plafond de sa catégorie
+   */
+  checkPlafondDepassement(line: ExpenseLine, categoryId: number): boolean {
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category || !category.plafond) return false;
+
+    // Comparaison directe (les montants sont déjà en TND dans la base)
+    return (line.amount || 0) > category.plafond;
+  }
+
+  /**
+   * Vérifie si une note a au moins une ligne en dépassement de plafond
+   */
+  hasPlafondDepassement(note: any): boolean {
+    if (!note.expenseLines || note.expenseLines.length === 0) {
+      console.log(`⚠️ Note #${note.id} - Pas de lignes de frais`);
+      return false;
+    }
+
+    const hasDepassement = note.expenseLines.some((line: ExpenseLine) => {
+      const depasse = this.checkPlafondDepassement(line, line.categoryId);
+      if (depasse) {
+        console.log(`✅ DÉPASSEMENT détecté sur note #${note.id}, ligne: ${line.amount} TND`);
+      }
+      return depasse;
+    });
+
+    return hasDepassement;
+  }
+
+  /**
+   * Récupère le nombre de lignes en dépassement pour une note
+   */
+  getNbLignesDepassement(note: any): number {
+    if (!note.expenseLines || note.expenseLines.length === 0) return 0;
+
+    return note.expenseLines.filter((line: ExpenseLine) =>
+      this.checkPlafondDepassement(line, line.categoryId)
+    ).length;
+  }
+
+
+  /**
+ * Récupère la liste des projets avec leur utilisation du budget
  */
-checkPlafondDepassement(line: ExpenseLine, categoryId: number): boolean {
-  const category = this.categories.find(c => c.id === categoryId);
-  if (!category || !category.plafond) return false;
+getProjectsWithBudgetUsage(): ProjectBudgetUsage[] {
+  const projectsWithBudget: ProjectBudgetUsage[] = [];
   
-  // Comparaison directe (les montants sont déjà en TND dans la base)
-  return (line.amount || 0) > category.plafond;
+  this.projects.forEach(project => {
+    const budget = project.budget;
+    if (!budget || budget <= 0) return; // Ignorer les projets sans budget
+    
+    const totalExpenses = this.projectExpenseTotals.get(project.id) || 0;
+    const usage = Math.round((totalExpenses / budget) * 100);
+    const remaining = budget - totalExpenses;
+    
+    projectsWithBudget.push({
+      id: project.id,
+      name: project.name,
+      code: project.code,
+      status: project.status,
+      budget: budget,
+      totalExpenses: totalExpenses,
+      usage: usage,
+      remaining: remaining
+    });
+  });
+  
+  // Trier par utilisation décroissante
+  return projectsWithBudget.sort((a, b) => b.usage - a.usage);
 }
 
 /**
- * Vérifie si une note a au moins une ligne en dépassement de plafond
+ * Récupère la classe CSS pour le badge de statut du projet
  */
-hasPlafondDepassement(note: any): boolean {
-  if (!note.expenseLines || note.expenseLines.length === 0) return false;
-  
-  return note.expenseLines.some((line: ExpenseLine) => 
-    this.checkPlafondDepassement(line, line.categoryId)
-  );
+getProjectStatusBadgeClass(status: string): string {
+  switch (status) {
+    case 'ACTIF':
+      return 'bg-success';
+    case 'INACTIF':
+      return 'bg-warning text-dark';
+    case 'CLOTURE':
+      return 'bg-secondary';
+    default:
+      return 'bg-light text-dark';
+  }
 }
 
 /**
- * Récupère le nombre de lignes en dépassement pour une note
+ * Vérifie si un projet a un budget critique (>= 80%)
  */
-getNbLignesDepassement(note: any): number {
-  if (!note.expenseLines || note.expenseLines.length === 0) return 0;
+isBudgetCritical(projectId: number): boolean {
+  const usage = this.getProjectBudgetUsage(projectId);
+  return usage >= 80;
+}
+
+/**
+ * Vérifie si un projet a dépassé son budget
+ */
+isBudgetExceeded(projectId: number): boolean {
+  const usage = this.getProjectBudgetUsage(projectId);
+  return usage >= 100;
+}
+
+/**
+ * Récupère le pourcentage d'utilisation du budget d'un projet
+ */
+getProjectBudgetUsage(projectId: number): number {
+  const budget = this.projectBudgets.get(projectId);
+  const total = this.projectExpenseTotals.get(projectId) || 0;
   
-  return note.expenseLines.filter((line: ExpenseLine) => 
-    this.checkPlafondDepassement(line, line.categoryId)
-  ).length;
+  if (!budget || budget === 0) return 0;
+  return Math.round((total / budget) * 100);
 }
   // ==================== MÉTHODES DE CHARGEMENT ====================
 
@@ -727,16 +1038,41 @@ getNbLignesDepassement(note: any): number {
       });
     });
   }
-loadNotes(): void {
+
+ loadNotes(): void {
   this.loading = true;
-  this.expenseApi.getAllExpenseNotes().subscribe({
+  
+  // Récupérer le département du manager connecté
+  const departmentId = this.authService.getManagerDepartmentId();
+  
+  if (!departmentId) {
+    console.warn('Manager sans département assigné - aucune note ne sera chargée');
+    this.allNotes = [];
+    this.expenseNotes = [];
+    this.loading = false;
+    this.applyFilters();
+    return;
+  }
+  
+  // Appeler l'API avec le département du manager
+  this.expenseApi.getNotesByDepartment(departmentId).subscribe({
     next: (data) => {
-      this.allNotes = data.sort((a, b) => 
+      this.allNotes = data.sort((a, b) =>
         new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime()
       );
-      
+
+      // Si pas de notes, on termine directement
+      if (this.allNotes.length === 0) {
+        this.expenseNotes = [];
+        this.loadProjectBudgetsAndTotals();
+        setTimeout(() => this.getCriticalProjects(), 1000);
+        this.applyFilters();
+        this.loading = false;
+        return;
+      }
+
       // Pour chaque note, charger ses lignes
-      const observables = this.allNotes.map(note => 
+      const observables = this.allNotes.map(note =>
         this.expenseApi.getExpenseLines(note.id!).pipe(
           catchError(err => {
             console.error(`Erreur chargement lignes pour note ${note.id}:`, err);
@@ -751,11 +1087,20 @@ loadNotes(): void {
             (note as any).expenseLines = linesArrays[index] || [];
           });
           this.expenseNotes = [...this.allNotes];
-          
+
+          // Charger les noms des employés
           this.allNotes.forEach(note => {
             this.getEmployeeName(note.employeeId);
           });
           
+          // Charger les budgets des projets
+          this.loadProjectBudgetsAndTotals();
+
+          // Recalculer les projets critiques après chargement
+          setTimeout(() => {
+            this.getCriticalProjects();
+          }, 1000);
+
           this.applyFilters();
           this.loading = false;
         },
@@ -777,62 +1122,90 @@ loadNotes(): void {
   // ==================== MÉTHODES DE FILTRAGE ====================
 
   get filteredNotesGetter(): ExpenseNote[] {
-  let filtered = [...this.allNotes];
-  
-  if (this.statusFilter !== 'ALL') {
-    filtered = filtered.filter(note => note.status === this.statusFilter);
-  }
-  
-  // Filtre par projet
-  if (this.projectFilter !== null) {
-    filtered = filtered.filter(note => Number(note.projectId) === Number(this.projectFilter));
-  }
-  
-  if (this.searchTerm) {
-    const term = this.searchTerm.toLowerCase();
-    filtered = filtered.filter(note => 
-      note.id?.toString().includes(term) ||
-      note.employeeId?.toString().toLowerCase().includes(term) ||
-      this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
-      note.noteDescription?.toLowerCase().includes(term) ||
-      (note.totalAmount?.toString() || '').includes(term)
-    );
-  }
-  
-  if (this.startDate) {
-    const start = new Date(this.startDate);
-    filtered = filtered.filter(note => {
-      const noteDate = new Date(note.createdAt || '');
-      return noteDate >= start;
-    });
-  }
-  
-  if (this.endDate) {
-    const end = new Date(this.endDate);
-    end.setHours(23, 59, 59, 999);
-    filtered = filtered.filter(note => {
-      const noteDate = new Date(note.createdAt || '');
-      return noteDate <= end;
-    });
-  }
-  
-  return filtered;
-}
+    let filtered = [...this.allNotes];
 
-// Mettez à jour clearFilters()
-clearFilters(): void {
-  this.statusFilter = 'ALL';
-  this.projectFilter = null;
-  this.searchTerm = '';
-  this.startDate = '';
-  this.endDate = '';
-  this.onFilterChange();
-}
+    if (this.statusFilter !== 'ALL') {
+      filtered = filtered.filter(note => note.status === this.statusFilter);
+    }
+
+    // Filtre par projet
+    if (this.projectFilter !== null) {
+      filtered = filtered.filter(note => Number(note.projectId) === Number(this.projectFilter));
+    }
+
+    if (this.searchTerm) {
+      const term = this.searchTerm.toLowerCase();
+      filtered = filtered.filter(note =>
+        note.id?.toString().includes(term) ||
+        note.employeeId?.toString().toLowerCase().includes(term) ||
+        this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
+        note.noteDescription?.toLowerCase().includes(term) ||
+        (note.totalAmount?.toString() || '').includes(term)
+      );
+    }
+
+    if (this.startDate) {
+      const start = new Date(this.startDate);
+      filtered = filtered.filter(note => {
+        const noteDate = new Date(note.createdAt || '');
+        return noteDate >= start;
+      });
+    }
+
+    if (this.endDate) {
+      const end = new Date(this.endDate);
+      end.setHours(23, 59, 59, 999);
+      filtered = filtered.filter(note => {
+        const noteDate = new Date(note.createdAt || '');
+        return noteDate <= end;
+      });
+    }
+
+    return filtered;
+  }
+
+  // Mettez à jour clearFilters()
+  clearFilters(): void {
+    this.statusFilter = 'ALL';
+    this.projectFilter = null;
+    this.searchTerm = '';
+    this.startDate = '';
+    this.endDate = '';
+    this.onFilterChange();
+  }
   applyFilters(): void {
     this.filteredNotes = this.filteredNotesGetter;
+    this.recalculateProjectTotals();
     this.applyPagination();
   }
+  /**
+   * Recalcule les totaux des projets après filtrage
+   */
+  recalculateProjectTotals(): void {
+    this.projectExpenseTotals.clear();
 
+    this.allNotes.forEach(note => {
+      if (note.projectId &&
+        (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.EN_ATTENTE)) {
+        const projectId = Number(note.projectId);
+        const currentTotal = this.projectExpenseTotals.get(projectId) || 0;
+        this.projectExpenseTotals.set(projectId, currentTotal + (note.totalAmount || 0));
+      }
+    });
+ this.getCriticalProjects();
+    // Déboguer les totaux après recalcul
+    console.log('📊 Totaux des projets après recalcul:');
+    this.projectExpenseTotals.forEach((total, projectId) => {
+      console.log(`  Projet ${projectId}: ${total} TND`);
+    });
+  }
+
+/**
+ * Getter simple pour le template - retourne la liste déjà calculée
+ */
+get criticalProjects(): ProjectBudgetUsage[] {
+  return this.criticalProjectsList;
+}
   applyPagination(): void {
     this.totalPages = Math.max(
       Math.ceil(this.filteredNotes.length / this.pageSize),
@@ -853,7 +1226,7 @@ clearFilters(): void {
     this.selectedNote = note;
     this.showDetailsPopup = true;
   }
-  
+
   closeDetails(): void {
     this.showDetailsPopup = false;
     this.selectedNote = null;
@@ -865,7 +1238,7 @@ clearFilters(): void {
   }
 
   onValidateNote(note: ExpenseNote): void {
-  this.openValidateModal(); // Au lieu de valider directement
+    this.openValidateModal(); // Au lieu de valider directement
   }
 
   onRejectNote(note: ExpenseNote): void {
@@ -878,7 +1251,7 @@ clearFilters(): void {
 
   validateNote(): void {
     if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
-    
+
     this.expenseApi.validateExpenseNote(this.selectedNote.id!).subscribe({
       next: (updatedNote) => {
         const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
@@ -896,21 +1269,21 @@ clearFilters(): void {
       }
     });
   }
-  
+
   openRejectModal(): void {
     if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
     this.showRejectModal = true;
     this.rejectComment = '';
   }
-  
+
   closeRejectModal(): void {
     this.showRejectModal = false;
     this.rejectComment = '';
   }
-  
+
   rejectNote(): void {
     if (!this.selectedNote || !this.rejectComment.trim()) return;
-    
+
     this.expenseApi.refuseExpenseNote(this.selectedNote.id!, this.rejectComment).subscribe({
       next: (updatedNote) => {
         const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
@@ -937,7 +1310,7 @@ clearFilters(): void {
       this.showError('Aucun fichier disponible');
       return;
     }
-    
+
     if (!this.selectedNote?.employeeId) {
       this.showError('Information employé manquante');
       return;
@@ -995,30 +1368,30 @@ clearFilters(): void {
       });
     });
   }
-  
+
   getFileIcon(filename: string): string {
     if (!filename) return 'bi bi-file-earmark';
-    
+
     if (filename.endsWith('.pdf')) return 'bi bi-filetype-pdf text-danger';
     if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'bi bi-filetype-jpg text-primary';
     if (filename.endsWith('.png')) return 'bi bi-filetype-png text-success';
     if (filename.endsWith('.doc') || filename.endsWith('.docx')) return 'bi bi-filetype-docx text-info';
-    
+
     return 'bi bi-file-earmark';
   }
-  
+
   getFileType(filename: string): string {
     if (!filename) return 'Fichier';
-    
+
     if (filename.endsWith('.pdf')) return 'PDF';
     if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'Image JPEG';
     if (filename.endsWith('.png')) return 'Image PNG';
     if (filename.endsWith('.doc')) return 'Document Word';
     if (filename.endsWith('.docx')) return 'Document Word';
-    
+
     return 'Fichier';
   }
-  
+
   // ==================== STATISTIQUES ====================
 
   getStats() {
@@ -1027,20 +1400,21 @@ clearFilters(): void {
     const validated = this.filteredNotes.filter(n => n.status === ExpenseStatus.VALIDEE).length;
     const rejected = this.filteredNotes.filter(n => n.status === ExpenseStatus.REFUSEE).length;
     const totalAmount = this.getConvertedTotalAmount(this.filteredNotes);
-    
-    return { total, pending, validated, rejected, totalAmount };
+    const notesWithBudgetAlert = this.filteredNotes.filter(n => this.noteHasBudgetAlert(n)).length;
+
+    return { total, pending, validated, rejected, totalAmount, notesWithBudgetAlert };
   }
-  
+
   // ==================== UTILITAIRES ====================
 
   private showSuccess(message: string): void {
     alert(`✅ ${message}`);
   }
-  
+
   private showError(message: string): void {
     alert(`❌ ${message}`);
   }
-  
+
   getStatusClass(status?: ExpenseStatus): string {
     switch (status) {
       case ExpenseStatus.VALIDEE: return 'bg-success';
@@ -1050,7 +1424,7 @@ clearFilters(): void {
       default: return 'bg-secondary';
     }
   }
-  
+
   getStatusText(status?: ExpenseStatus): string {
     switch (status) {
       case ExpenseStatus.VALIDEE: return 'Validée';
@@ -1060,7 +1434,28 @@ clearFilters(): void {
       default: return 'Inconnu';
     }
   }
-    
+  formatUserId(userId: string): string {
+    if (!userId) return '';
+
+    // Si c'est déjà un nom d'utilisateur (contient des espaces ou est court)
+    if (userId.includes(' ') || userId.length < 20) {
+      return userId;
+    }
+
+    // Pour les longs IDs (UUID, etc.)
+    const startLength = 5;
+    const endLength = 3;
+
+    // Adapter la longueur si l'ID est trop court
+    if (userId.length <= startLength + endLength) {
+      return userId;
+    }
+
+    const start = userId.substring(0, startLength);
+    const end = userId.substring(userId.length - endLength);
+
+    return `${start}...${end}`;
+  }
   // ==================== PAGINATION ====================
 
   goToPage(page: number): void {
@@ -1129,11 +1524,11 @@ clearFilters(): void {
   logout(): void {
     this.ui.showLogoutConfirm = true;
   }
-  
+
   cancelLogout(): void {
     this.ui.showLogoutConfirm = false;
   }
-  
+
   async confirmLogout(): Promise<void> {
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();

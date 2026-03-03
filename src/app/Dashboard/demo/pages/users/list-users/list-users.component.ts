@@ -16,6 +16,7 @@ import { DepartmentDetailsModalComponent } from '../../departments/department-de
 import { DeleteConfirmationModalComponent } from '../delete-confirmation-modal/delete-confirmation-modal';
 import { UserAdminService } from '../../../../../../services/user-admin.service';
 import { UserDetailsModalComponent } from '../user-details-modal.component';
+import { DepartmentDetailsPopupComponent } from '../../departments/department-details-popup.component';
 
 @Component({
   selector: 'app-list-users',
@@ -30,7 +31,8 @@ import { UserDetailsModalComponent } from '../user-details-modal.component';
     Footer,
     DepartmentDetailsModalComponent,
     UserDetailsModalComponent,
-    DeleteConfirmationModalComponent
+    DeleteConfirmationModalComponent,
+    DepartmentDetailsPopupComponent, // ✅ Changed from DepartmentDetailsModalComponent
 
   ],
   templateUrl: './list-users.component.html',

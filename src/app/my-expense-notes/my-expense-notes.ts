@@ -91,17 +91,29 @@ export class MyExpenseNotes implements OnInit {
   async ngOnInit(): Promise<void> { 
     await this.initializeUserData();
 
-    this.route.queryParams.subscribe(params => {
-      if (params['fromAdd'] === '1') {
-        this.jumpToLastPage = true;
-      }
-    });
+  this.route.queryParams.subscribe(params => {
+    if (params['fromAdd'] === '1') {
+      this.jumpToLastPage = true;
+    }
+    
+    // ✅ NOUVEAU : Vérifier si on vient de la page projets avec un projet sélectionné
+    if (params['project']) {
+      const projectId = Number(params['project']);
+      console.log('🔍 Filtrage par projet depuis les projets:', projectId);
+      
+      // Appliquer le filtre projet
+      setTimeout(() => {
+        this.projectFilter = projectId;
+        this.onFilterChange();
+      }, 1000); // Petit délai pour laisser les projets charger
+    }
+  });
 
-    // ✅ Charge les catégories avec CategoryService
-    await this.loadCategories();
-    await this.loadProjects();
-    this.loadNotes();
-  }
+  // ✅ Charge les catégories avec CategoryService
+  await this.loadCategories();
+  await this.loadProjects();
+  this.loadNotes();
+}
 
 private async initializeUserData(): Promise<void> {
   try {

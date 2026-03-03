@@ -2813,3 +2813,146 @@ h5, h6, p {
     font-size: 1.1rem;
   }
 }
+.row.mb-4 {  // La ligne qui contient les statistiques
+  margin-bottom: 0.1rem !important;  // Réduit de 1.5rem à 0.5rem
+}
+
+// Ou plus spécifiquement :
+.stats-row { // Si vous avez une classe spécifique
+  margin-bottom: 0.1rem !important;
+}
+/* ===== BUDGET ALERTS ===== */
+.budget-alerts {
+  margin-top: -0.5rem;  // Supprime la marge du haut
+  margin-bottom: 0.5rem; 
+  .budget-card {
+    border-left: 4px solid transparent;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+    
+    &.budget-critical {
+      border-left-color: #dc3545;
+      background: linear-gradient(to right, #fff, #dc354505);
+      
+      .budget-percentage {
+        color: #dc3545;
+      }
+    }
+    
+    &.budget-warning {
+      border-left-color: #ffc107;
+      background: linear-gradient(to right, #fff, #ffc10705);
+      
+      .budget-percentage {
+        color: #b45b0b;
+      }
+    }
+    
+    &.budget-info {
+      border-left-color: #0dcaf0;
+      
+      .budget-percentage {
+        color: #0a58ca;
+      }
+    }
+    
+    &.budget-normal {
+      border-left-color: #198754;
+      
+      .budget-percentage {
+        color: #198754;
+      }
+    }
+    
+    .budget-percentage {
+      font-size: 1.2rem;
+    }
+    
+    .alert-critical {
+      background-color: #dc354510;
+      border: 1px solid #dc354530;
+      color: #dc3545;
+      font-size: 0.8rem;
+      
+      i {
+        font-size: 0.9rem;
+      }
+    }
+    
+    .alert-warning {
+      background-color: #ffc10710;
+      border: 1px solid #ffc10730;
+      color: #b45b0b;
+      font-size: 0.8rem;
+    }
+ 
+  }
+  
+  .progress {
+    background-color: #e9ecef;
+    overflow: hidden;
+    
+    .progress-bar {
+      transition: width 0.5s ease;
+      position: relative;
+      overflow: visible;
+      
+      &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 2px;
+        height: 100%;
+        background-color: rgba(255, 255, 255, 0.5);
+      }
+    }
+  }
+}
+
+/* Animation pour les nouvelles alertes */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.budget-card {
+  animation: slideIn 0.3s ease;
+}
+
+/* Styles pour les alertes info (70-80%) */
+.budget-card.budget-info {
+  border-left-color: #0dcaf0;
+  background: linear-gradient(to right, #fff, #0dcaf005);
+  
+  .budget-percentage {
+    color: #0a58ca;
+  }
+}
+
+.alert-info {
+  background-color: #0dcaf010;
+  border: 1px solid #0dcaf030;
+  color: #0a58ca;
+  font-size: 0.8rem;
+}
+
+/* Message quand aucun projet critique */
+.text-center.py-4 {
+  i {
+    opacity: 0.7;
+  }
+  
+  p {
+    font-size: 0.9rem;
+  }
+}

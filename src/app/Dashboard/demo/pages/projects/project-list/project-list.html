@@ -383,8 +383,16 @@
 
 <!-- POPUP FORMULAIRE PROJET -->
 <app-project-form-modal *ngIf="showFormPopup" [project]="selectedProject" [editMode]="editMode"
-  (close)="onFormPopupClose()" (saved)="onProjectSaved($event)">
+  (close)="onFormPopupClose()" (saved)="onProjectSaved($event)"   (viewDepartment)="viewDepartmentDetails($event)">  <!-- ✅ AJOUTEZ CETTE LIGNE -->
+>
 </app-project-form-modal>
+<app-department-details-popup
+  *ngIf="showDepartmentPopup"
+  [department]="selectedDepartment"
+  [show]="showDepartmentPopup"
+  [loading]="loadingDepartment"
+  (close)="closeDepartmentPopup()">
+</app-department-details-popup>
 <!-- MODAL EMPLOYÉS DU PROJET -->
 <app-project-employees-modal *ngIf="showEmployeesModal" [projectId]="selectedProjectForEmployees?.id"
   [projectName]="selectedProjectForEmployees?.name || ''" (close)="closeEmployeesModal()">

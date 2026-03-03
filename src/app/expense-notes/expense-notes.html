@@ -22,11 +22,11 @@
             aria-expanded="false">
             <div class="bg-primary-soft rounded-circle p-2 me-1 d-flex align-items-center justify-content-center"
               style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
-              <i class="bi bi-currency-exchange" style="font-size: 1rem;"></i> <!-- Icône Bootstrap -->
+              <i class="bi bi-currency-exchange" style="font-size: 1rem;"></i>
             </div>
             <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">{{ currentCurrency?.code || 'TND'
               }}</span>
-            <i class="bi bi-chevron-down ms-1 small"></i> <!-- Icône Bootstrap -->
+            <i class="bi bi-chevron-down ms-1 small"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2" style="min-width: 200px;">
             <li class="dropdown-header text-muted small fw-bold px-3">Devise préférée</li>
@@ -237,67 +237,160 @@
         </div>
       </div>
 
-      <!-- Filtres -->
-      <!-- Filtres -->
-<div class="card border-0 shadow-sm mb-4">
-  <div class="card-body p-4">
-    <div class="row g-3">
-      <!-- Statut -->
-      <div class="col-md-2">
-        <label class="form-label">Statut</label>
-        <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
-          <option value="ALL">Tous les statuts</option>
-          <option value="EN_ATTENTE">En attente</option>
-          <option value="VALIDEE">Validées</option>
-          <option value="REFUSEE">Refusées</option>
-          <option value="REMBOURSEE">Remboursées</option>
-        </select>
-      </div>
 
-      <!-- Projet -->
-      <div class="col-md-2">
-        <label class="form-label">Projet</label>
-        <select class="form-select" [(ngModel)]="projectFilter" (ngModelChange)="onFilterChange()">
-          <option [ngValue]="null">Tous les projets</option>
-          <option *ngFor="let project of projects" [ngValue]="project.id">{{ project.name }}</option>
-        </select>
-      </div>
-
-      <!-- Date début -->
-      <div class="col-md-2">
-        <label class="form-label">Date début</label>
-        <input type="date" class="form-control" [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
-      </div>
-
-      <!-- Date fin -->
-      <div class="col-md-2">
-        <label class="form-label">Date fin</label>
-        <input type="date" class="form-control" [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
-      </div>
-
-      <!-- Recherche -->
-      <div class="col-md-4">
-        <label class="form-label">Recherche</label>
-        <div class="input-group">
-          <span class="input-group-text"><i class="feather icon-search"></i></span>
-          <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm"
-            (ngModelChange)="onFilterChange()">
+<!-- ===== ALERTES BUDGET PROJET (PROJETS CRITIQUES UNIQUEMENT) ===== -->
+<div class="budget-alerts mb-4" *ngIf="!loading && criticalProjectsList.length > 0">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <div class="d-flex align-items-center">
+        <div class="alert-icon me-3">
+          <i class="feather icon-alert-triangle fs-4" style="color: #de511a;"></i>
+        </div>
+        <div>
+          <h5 class="mb-0 fw-semibold">Alertes budgets projets</h5>
+          <p class="text-muted small mb-0">
+            {{ criticalProjects.length }} projet(s) avec budget critique (≥70%)
+          </p>
         </div>
       </div>
+    </div>
+    <div class="card-body p-1">
+      <div class="row g-4">
+        <div *ngFor="let project of criticalProjectsList" class="col-md-6 col-lg-4">
+          <div class="budget-card p-3 rounded-3 border" 
+               [ngClass]="{
+                 'budget-critical': project.usage >= 100,
+                 'budget-warning': project.usage >= 80 && project.usage < 100,
+                 'budget-info': project.usage >= 70 && project.usage < 80
+               }">
+            
+            <!-- En-tête -->
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h6 class="fw-semibold mb-1">{{ project.name }}</h6>
+                <span class="badge" [ngClass]="getProjectStatusBadgeClassFromString(project.status)">
+                  {{ getProjectStatusLabelFromString(project.status) }}
+                </span>
+              </div>
+              <span class="budget-percentage fw-bold">{{ project.usage }}%</span>
+            </div>
 
-      <div class="col-12">
-        <div class="d-flex justify-content-end gap-2">
-          <button class="btn btn-outline-secondary" (click)="clearFilters()">
-            <i class="feather icon-x me-2"></i>Réinitialiser
-          </button>
-          <button class="btn btn-primary" (click)="loadNotes()">
-            <i class="feather icon-refresh-cw me-2"></i>Actualiser
-          </button>
+            <!-- Progress bar -->
+            <div class="progress mb-2" style="height: 10px; border-radius: 10px;">
+              <div class="progress-bar" 
+                   [ngClass]="{
+                     'bg-danger': project.usage >= 100,
+                     'bg-warning': project.usage >= 80 && project.usage < 100,
+                     'bg-info': project.usage >= 70 && project.usage < 80
+                   }"
+                   [style.width.%]="project.usage > 100 ? 100 : project.usage">
+              </div>
+            </div>
+
+            <!-- Détails -->
+            <div class="d-flex justify-content-between small">
+              <span class="text-muted">
+                <i class="feather icon-dollar-sign me-1"></i>
+                {{ getConvertedAmount(project.totalExpenses) | number:'1.2-2' }} / 
+                {{ getConvertedAmount(project.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+              <span class="fw-medium" [ngClass]="{
+                'text-danger': project.usage >= 100,
+                'text-warning': project.usage >= 80 && project.usage < 100,
+                'text-info': project.usage >= 70 && project.usage < 80
+              }">
+                {{ project.remaining >= 0 ? 'Reste' : 'Dépassement' }}: 
+                {{ getConvertedAmount(Math.abs(project.remaining)) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+            </div>
+
+            <!-- Alertes spécifiques -->
+            <div *ngIf="project.usage >= 100" class="alert-critical mt-2 p-2 rounded-2">
+              <i class="feather icon-alert-octagon me-1"></i>
+              <small>⚠️ Budget dépassé de {{ getConvertedAmount(project.totalExpenses - project.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</small>
+            </div>
+
+            <div *ngIf="project.usage >= 80 && project.usage < 100" class="alert-warning mt-2 p-2 rounded-2">
+              <i class="feather icon-alert-triangle me-1"></i>
+              <small>⚠️ Attention : plus que {{ 100 - project.usage }}% du budget restant</small>
+            </div>
+
+            <div *ngIf="project.usage >= 70 && project.usage < 80" class="alert-info mt-2 p-2 rounded-2">
+              <i class="feather icon-info me-1"></i>
+              <small>ℹ️ Budget proche de la limite ({{ project.usage }}% utilisé)</small>
+            </div>
+          </div>
         </div>
+      </div>
+      
+      <!-- Message si aucun projet critique -->
+      <div *ngIf="criticalProjectsList.length === 0" class="text-center py-4">
+        <i class="feather icon-check-circle text-success fs-1 mb-3"></i>
+        <p class="text-muted mb-0">Tous les budgets sont sous contrôle (utilisation &lt; 70%)</p>
       </div>
     </div>
   </div>
 </div>
+      <!-- Filtres -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+          <div class="row g-3">
+            <!-- Statut -->
+            <div class="col-md-2">
+              <label class="form-label">Statut</label>
+              <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
+                <option value="ALL">Tous les statuts</option>
+                <option value="EN_ATTENTE">En attente</option>
+                <option value="VALIDEE">Validées</option>
+                <option value="REFUSEE">Refusées</option>
+                <option value="REMBOURSEE">Remboursées</option>
+              </select>
+            </div>
+
+            <!-- Projet -->
+            <div class="col-md-2">
+              <label class="form-label">Projet</label>
+              <select class="form-select" [(ngModel)]="projectFilter" (ngModelChange)="onFilterChange()">
+                <option [ngValue]="null">Tous les projets</option>
+                <option *ngFor="let project of projects" [ngValue]="project.id">{{ project.name }}</option>
+              </select>
+            </div>
+
+            <!-- Date début -->
+            <div class="col-md-2">
+              <label class="form-label">Date début</label>
+              <input type="date" class="form-control" [(ngModel)]="startDate" (ngModelChange)="onFilterChange()">
+            </div>
+
+            <!-- Date fin -->
+            <div class="col-md-2">
+              <label class="form-label">Date fin</label>
+              <input type="date" class="form-control" [(ngModel)]="endDate" (ngModelChange)="onFilterChange()">
+            </div>
+
+            <!-- Recherche -->
+            <div class="col-md-4">
+              <label class="form-label">Recherche</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="feather icon-search"></i></span>
+                <input type="text" class="form-control" placeholder="ID, Employé, Projet..." [(ngModel)]="searchTerm"
+                  (ngModelChange)="onFilterChange()">
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex justify-content-end gap-2">
+                <button class="btn btn-outline-secondary" (click)="clearFilters()">
+                  <i class="feather icon-x me-2"></i>Réinitialiser
+                </button>
+                <button class="btn btn-primary" (click)="loadNotes()">
+                  <i class="feather icon-refresh-cw me-2"></i>Actualiser
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Liste des notes -->
       <div class="card border-0 shadow-sm">
@@ -338,9 +431,9 @@
                 </thead>
                 <tbody>
                   <tr *ngFor="let note of paginatedNotes" (click)="selectNote(note)" style="cursor: pointer;"
-                    [class.table-warning]="hasPlafondDepassement(note)">
+                    [class.table-warning]="hasPlafondDepassement(note)" [class.table-danger]="noteHasBudgetAlert(note)">
                     <td class="fw-semibold">#{{ note.id }}</td>
-                    <td>{{ note.employeeId }}</td>
+                    <td>{{ formatUserId(note.employeeId) }}</td>
                     <td>
                       <span class="employee-name-link"
                         (click)="$event.stopPropagation(); openUserDetailsPopup(note.employeeId)">
@@ -362,17 +455,32 @@
                       </span>
                     </td>
                     <td>
-                      <div *ngIf="hasPlafondDepassement(note)" class="alert-indicator">
+                      <!-- Indicateur de dépassement de plafond -->
+                      <div *ngIf="hasPlafondDepassement(note)" class="alert-indicator d-inline-block me-1">
                         <span class="badge bg-warning text-dark"
-                          [attr.title]="getNbLignesDepassement(note) + ' ligne(s) dépasse(nt) le plafond'">
+                          [attr.title]="getNbLignesDepassement(note) + ' ligne(s) dépasse(nt) le plafond'"
+                          style="cursor: help;">
                           <i class="feather icon-alert-triangle me-1"></i>
                           {{ getNbLignesDepassement(note) }}
                         </span>
                       </div>
-                      <span *ngIf="!hasPlafondDepassement(note)" class="text-muted small">
+
+                      <!-- Indicateur de dépassement de budget projet -->
+                      <div *ngIf="noteHasBudgetAlert(note)" class="alert-indicator d-inline-block">
+                        <span class="badge bg-danger"
+                          [attr.title]="'Le montant de cette note (' + (note.totalAmount | number:'1.2-2') + ' TND) dépasse le budget du projet (' + (getProjectBudget(Number(note.projectId)) | number:'1.2-2') + ' TND)'"
+                          style="cursor: help;">
+                          <i class="feather icon-alert-octagon me-1"></i>
+                          Budget
+                        </span>
+                      </div>
+
+                      <!-- Aucune alerte -->
+                      <span *ngIf="!hasPlafondDepassement(note) && !noteHasBudgetAlert(note)" class="text-muted small">
                         <i class="feather icon-check-circle text-success"></i>
                       </span>
                     </td>
+
                     <td>
                       <button class="btn btn-outline-primary btn-sm"
                         (click)="selectNote(note); $event.stopPropagation()">
@@ -438,287 +546,31 @@
 
 <!-- ===== DÉTAILS POPUP COMPONENT ===== -->
 <app-details-popup [note]="selectedNote" [show]="showDetailsPopup" [projects]="projects" [users]="users"
-  [expenseApi]="expenseApi" [isManager]="isCurrentUserManager" (close)="onDetailsPopupClose()"
-  (validate)="onValidateNote($event)" (reject)="onRejectNote($event)" (previewFile)="onPreviewFile($event)">
+  [expenseApi]="expenseApi" [isManager]="isCurrentUserManager" [projectBudgets]="projectBudgets"
+  [projectExpenseTotals]="projectExpenseTotals" (close)="onDetailsPopupClose()" (validate)="onValidateNote($event)"
+  (reject)="onRejectNote($event)" (previewFile)="onPreviewFile($event)">
 </app-details-popup>
 
+<!-- ===== POPUP DÉTAILS PROJET (COMPOSANT STANDALONE) ===== -->
+<app-project-details-popup 
+  [project]="selectedProject"
+  [show]="showProjectDetailsPopup"
+  [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  (close)="closeProjectDetailsPopup()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-project-details-popup>
 
-<!-- ===== POPUP DÉTAILS PROJET ===== -->
-<div class="project-details-popup-overlay" *ngIf="showProjectDetailsPopup" (click)="closeProjectDetailsPopup()">
-  <div class="project-details-popup" (click)="$event.stopPropagation()">
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
+<app-department-details-popup
+  [department]="selectedDepartment"
+  [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails"
+  (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>
 
-    <!-- En-tête -->
-    <div class="popup-header" *ngIf="selectedProject">
-      <div class="d-flex align-items-center">
-        <div class="project-avatar me-3" [ngStyle]="{'background': getProjectStatusColor(selectedProject.status)}">
-          <i class="feather icon-folder"></i>
-        </div>
-        <div>
-          <h5 class="mb-1 fw-semibold">{{ selectedProject.name }}</h5>
-          <p class="text-muted small mb-0">{{ selectedProject.code }}</p>
-        </div>
-      </div>
-      <button class="btn-close" (click)="closeProjectDetailsPopup()"></button>
-    </div>
-
-    <!-- Corps -->
-    <div class="popup-body" *ngIf="selectedProject">
-
-      <!-- Informations générales -->
-      <div class="info-section">
-        <h6 class="section-title">
-          <i class="feather icon-info me-2"></i>Informations générales
-        </h6>
-
-        <div class="info-grid">
-          <!-- Statut (toujours présent) -->
-          <div class="info-item">
-            <span class="info-label">
-              <i class="feather icon-activity text-warning"></i>
-              Statut
-            </span>
-            <span class="info-value">
-              <span class="badge" [ngClass]="getProjectStatusClass(selectedProject.status)">
-                <i class="feather" [ngClass]="getProjectStatusIcon(selectedProject.status)"></i>
-                {{ getProjectStatusLabel(selectedProject.status) }}
-              </span>
-            </span>
-          </div>
-
-          <!-- Description (si existe) -->
-          <div class="info-item full-width" *ngIf="selectedProject.description">
-            <span class="info-label">
-              <i class="feather icon-align-left text-primary"></i>
-              Description
-            </span>
-            <div class="info-value description-text">
-              {{ selectedProject.description }}
-            </div>
-          </div>
-
-          <!-- Département (toujours présent) -->
-          <div class="info-item full-width" *ngIf="selectedProject.departmentId">
-            <span class="info-label">
-              <i class="feather icon-grid text-info"></i>
-              Département
-            </span>
-            <span class="info-value">
-              <span class="department-badge">
-                <i class="feather icon-grid me-1"></i>
-                {{ getDepartmentName(selectedProject.departmentId) }}
-              </span>
-              <button class="action-btn ms-2" (click)="viewDepartmentDetails(selectedProject.departmentId)"
-                title="Voir les détails du département">
-                <i class="feather icon-external-link"></i>
-              </button>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Budget et Dates (si existent) - VERSION CORRIGÉE -->
-      <div class="info-section" *ngIf="selectedProject.budget || selectedProject.startDate || selectedProject.endDate">
-        <h6 class="section-title">
-          <i class="feather icon-dollar-sign me-2"></i>Budget et période
-        </h6>
-
-        <!-- Budget (ligne 1) -->
-        <div class="budget-row" *ngIf="selectedProject.budget">
-          <div class="budget-item">
-            <span class="info-label">
-              <i class="feather icon-dollar-sign text-success"></i>
-              Budget
-            </span>
-            <span class="info-value budget-value">
-              {{ getConvertedAmount(selectedProject.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Dates (ligne 2) - deux colonnes côte à côte -->
-        <div class="dates-row" *ngIf="selectedProject.startDate || selectedProject.endDate">
-          <!-- Date début -->
-          <div class="date-item" *ngIf="selectedProject.startDate">
-            <span class="info-label">
-              <i class="feather icon-calendar text-primary"></i>
-              Date début
-            </span>
-            <span class="info-value">
-              {{ selectedProject.startDate | date:'dd/MM/yyyy' }}
-            </span>
-          </div>
-
-          <!-- Date fin -->
-          <div class="date-item" *ngIf="selectedProject.endDate">
-            <span class="info-label">
-              <i class="feather icon-calendar text-danger"></i>
-              Date fin
-            </span>
-            <span class="info-value">
-              {{ selectedProject.endDate | date:'dd/MM/yyyy' }}
-            </span>
-          </div>
-        </div>
-      </div>
-      <!-- Identifiants système (toujours présents) -->
-      <div class="info-section system-section">
-        <h6 class="section-title">
-          <i class="feather icon-hash me-2"></i>Identifiants système
-        </h6>
-
-        <div class="info-grid">
-          <!-- ID Projet -->
-          <div class="info-item full-width">
-            <span class="info-label">
-              <i class="feather icon-key text-danger"></i>
-              ID Projet
-            </span>
-            <div class="info-value code-value">
-              <code>{{ selectedProject.id }}</code>
-              <button class="action-btn ms-2" (click)="copyToClipboard(selectedProject.id)" title="Copier l'ID">
-                <i class="feather icon-copy"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pied -->
-    <div class="popup-footer">
-      <button class="btn btn-outline-secondary" (click)="closeProjectDetailsPopup()">
-        Fermer
-      </button>
-    </div>
-  </div>
-</div>
-<!-- ===== POPUP DÉTAILS DÉPARTEMENT ===== -->
-<!-- ===== POPUP DÉTAILS DÉPARTEMENT ===== -->
-<div class="department-details-popup-overlay" *ngIf="showDepartmentDetailsPopup"
-  (click)="closeDepartmentDetailsPopup()">
-  <div class="modal-overlay" (click)="closeDepartmentDetailsPopup()">
-    <div class="modal-container" (click)="$event.stopPropagation()">
-
-      <!-- Header -->
-      <div class="modal-header">
-        <div class="header-title">
-          <i class="feather icon-grid"></i>
-          <h3>{{ selectedDepartment?.name || 'Département' }}</h3>
-          <span class="department-code" *ngIf="selectedDepartment?.code">{{ selectedDepartment?.code }}</span>
-        </div>
-        <button class="btn-close" (click)="closeDepartmentDetailsPopup()">
-          <i class="feather icon-x"></i>
-        </button>
-      </div>
-
-      <!-- Body -->
-      <div class="modal-body" *ngIf="selectedDepartment">
-
-        <!-- Loading State -->
-        <div *ngIf="loadingDepartmentDetails" class="loading-state">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Chargement...</span>
-          </div>
-          <p>Chargement des détails du département...</p>
-        </div>
-
-        <!-- Content -->
-        <ng-container *ngIf="!loadingDepartmentDetails">
-
-          <!-- Status Badge -->
-          <div class="status-row">
-            <span class="badge" [ngClass]="selectedDepartment?.status === 'ACTIF' ? 'badge-active' : 'badge-inactive'">
-              <i class="feather"
-                [ngClass]="selectedDepartment?.status === 'ACTIF' ? 'icon-check-circle' : 'icon-x-circle'"></i>
-              {{ selectedDepartment?.status === 'ACTIF' ? 'Actif' : 'Inactif' }}
-            </span>
-            <span class="dept-id">#{{ selectedDepartment?.id }}</span>
-          </div>
-
-          <!-- Description -->
-          <div class="info-row" *ngIf="selectedDepartment?.description">
-            <div class="info-label">
-              <i class="feather icon-file-text"></i>
-              <span>Description</span>
-            </div>
-            <div class="info-value description">
-              {{ selectedDepartment?.description }}
-            </div>
-          </div>
-
-          <!-- Contact Email - AVEC ACTIONS COMPLÈTES -->
-          <div class="info-row" *ngIf="selectedDepartment?.email">
-            <div class="info-label">
-              <i class="feather icon-mail"></i>
-              <span>Email</span>
-            </div>
-            <div class="info-value email-actions">
-              <span class="email-text">{{ selectedDepartment?.email }}</span>
-              <div class="action-buttons">
-                <a [href]="'mailto:' + selectedDepartment?.email" class="action-btn" title="Envoyer un email"
-                  target="_blank">
-                  <i class="feather icon-mail"></i>
-                </a>
-                <button class="action-btn" (click)="copyToClipboard(selectedDepartment?.email ?? '')"
-                  title="Copier l'adresse email">
-                  <i class="feather icon-copy"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Phone -->
-          <div class="info-row" *ngIf="selectedDepartment?.phone">
-            <div class="info-label">
-              <i class="feather icon-phone"></i>
-              <span>Téléphone</span>
-            </div>
-            <div class="info-value">{{ selectedDepartment?.phone }}</div>
-          </div>
-
-          <!-- Location -->
-          <div class="info-row" *ngIf="selectedDepartment?.location">
-            <div class="info-label">
-              <i class="feather icon-map-pin"></i>
-              <span>Localisation</span>
-            </div>
-            <div class="info-value">{{ selectedDepartment?.location }}</div>
-          </div>
-
-          <!-- Dates -->
-          <div class="info-row" *ngIf="selectedDepartment?.createdAt">
-            <div class="info-label">
-              <i class="feather icon-clock"></i>
-              <span>Création</span>
-            </div>
-            <div class="info-value">{{ formatDate(selectedDepartment?.createdAt) }}</div>
-          </div>
-
-          <div class="info-row" *ngIf="selectedDepartment?.updatedAt">
-            <div class="info-label">
-              <i class="feather icon-edit-2"></i>
-              <span>Modification</span>
-            </div>
-            <div class="info-value">{{ formatDate(selectedDepartment?.updatedAt) }}</div>
-          </div>
-
-        </ng-container>
-      </div>
-
-      <!-- Footer -->
-      <div class="modal-footer">
-        <button class="btn-close-modal" (click)="closeDepartmentDetailsPopup()">
-          <i class="feather icon-x me-1"></i>Fermer
-        </button>
-      </div>
-
-    </div>
-  </div>
-</div>
 <!-- ===== MODAL REFUS ===== -->
-<!-- ===== MODAL REFUS - VERSION CORRIGÉE ===== -->
 <div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true" [class.show]="showRejectModal"
-  [style.display]="showRejectModal ? 'block' : 'none'" style="z-index: 10000 !important;"> <!-- ✅ Z-INDEX TRÈS ÉLEVÉ -->
+  [style.display]="showRejectModal ? 'block' : 'none'" style="z-index: 10000 !important;">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow-lg">
       <div class="modal-header border-bottom">
@@ -778,31 +630,6 @@
 <!-- Backdrop avec z-index cohérent -->
 <div class="modal-backdrop fade show" *ngIf="showRejectModal" style="z-index: 9999 !important;"
   (click)="closeRejectModal()"></div>
-<!-- ===== LOGOUT MODAL ===== -->
-<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow-lg">
-      <div class="modal-body p-4">
-        <div class="text-center mb-4">
-          <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
-            <i class="feather icon-log-out fs-2 text-warning"></i>
-          </div>
-          <h5 class="modal-title fw-semibold mb-2">Déconnexion</h5>
-          <p class="text-muted mb-0">Êtes-vous sûr de vouloir vous déconnecter ?</p>
-        </div>
-        <div class="d-flex gap-2">
-          <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">
-            Annuler
-          </button>
-          <button type="button" class="btn btn-warning flex-fill" (click)="confirmLogout()" data-bs-dismiss="modal">
-            Se déconnecter
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
 
 <!-- ===== MODAL VALIDATION ===== -->
 <div class="modal fade" id="validateModal" tabindex="-1" aria-hidden="true" [class.show]="showValidateModal"
@@ -867,11 +694,35 @@
 <div class="modal-backdrop fade show" *ngIf="showValidateModal" style="z-index: 9999 !important;"
   (click)="closeValidateModal()"></div>
 
+<!-- ===== LOGOUT MODAL ===== -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-body p-4">
+        <div class="text-center mb-4">
+          <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+            <i class="feather icon-log-out fs-2 text-warning"></i>
+          </div>
+          <h5 class="modal-title fw-semibold mb-2">Déconnexion</h5>
+          <p class="text-muted mb-0">Êtes-vous sûr de vouloir vous déconnecter ?</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary flex-fill" data-bs-dismiss="modal">
+            Annuler
+          </button>
+          <button type="button" class="btn btn-warning flex-fill" (click)="confirmLogout()" data-bs-dismiss="modal">
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== NOUVEAU POPUP DÉTAILS UTILISATEUR ===== -->
-<app-user-details-modal
-  *ngIf="showNewUserDetailsPopup"
-  [user]="selectedUserForNewPopup"
-  (close)="closeNewUserDetailsPopup()">
+<app-user-details-modal *ngIf="showNewUserDetailsPopup" [user]="selectedUserForNewPopup"
+  (close)="closeNewUserDetailsPopup()"  (viewDepartment)="viewDepartmentDetails($event)">
+>
 </app-user-details-modal>
 
 <!-- GLOBAL LOGOUT POPUP -->

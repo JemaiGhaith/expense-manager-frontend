@@ -76,3 +76,14 @@ export interface ProjectResponseDTO {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface ProjectBudgetUsage {
+  id: number;
+  name: string;
+  code: string;
+  status: ProjectStatus;
+  budget: number;
+  totalExpenses: number;
+  usage: number;
+  remaining: number;
+}

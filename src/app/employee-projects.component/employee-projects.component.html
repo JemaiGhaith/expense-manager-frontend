@@ -537,8 +537,8 @@
     </div>
     <div class="details-footer">
       <button class="btn btn-primary" 
-              [routerLink]="['/Myexpense-notes']" 
-              [queryParams]="{project: selectedProject.id}">
+              (click)="goToProjectNotes(selectedProject.id)">
+        <i class="feather icon-eye me-2"></i>
         Voir les notes
       </button>
     </div>

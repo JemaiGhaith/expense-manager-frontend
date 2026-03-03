@@ -18,6 +18,7 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
 import { get } from 'http';
 import { ProjectEmployeesModalComponent } from '../project-employees-modal.component';
 import { UserApiService } from '../../../../../../services/user-api.service';
+import { DepartmentDetailsPopupComponent } from '../../departments/department-details-popup.component';
 
 // ==================== INTERFACE DATE RANGE ====================
 interface DateRange {
@@ -39,7 +40,9 @@ interface DateRange {
     NavigationComponent,
     BreadcrumbComponent,
     Footer,
-    ProjectEmployeesModalComponent
+    ProjectEmployeesModalComponent,
+    DepartmentDetailsPopupComponent // ✅ AJOUTER ICI
+
   ]
 })
 export class ProjectListComponent implements OnInit {
@@ -94,7 +97,9 @@ selectedProjectForEmployees: { id: number; name: string } | null = null;
   selectedProject: ProjectResponse | null = null;
   editMode: boolean = false;
   showFormPopup: boolean = false;
-  
+  showDepartmentPopup = false;
+  selectedDepartment: DepartmentResponse | null = null;
+  loadingDepartment = false; 
   // ==================== CONSTANTS ====================
   projectStatusLabels = ProjectStatusLabels;
   currencies: Currency[] = [];
@@ -105,6 +110,7 @@ selectedProjectForEmployees: { id: number; name: string } | null = null;
     private modalService: NgbModal,
     private router: Router,
     private currencyService: CurrencyService,
+    private departmentService: DepartmentAdminService,
      private userApiService: UserApiService // AJOUTER
 
   ) {
@@ -592,4 +598,31 @@ private getSafeTimestamp(date: string | null | undefined): number {
     console.log('✅', message);
     // alert(`✅ ${message}`);
   }
+  // Dans le composant parent (gestion des projets)
+viewDepartmentDetails(departmentId: number): void {
+    if (!departmentId) return;
+    
+    console.log('🔍 Ouverture du département:', departmentId);
+    this.showDepartmentPopup = true;
+    this.loadingDepartment = true;
+    
+    // Charger les détails du département
+    this.departmentAdminService.getDepartmentById(departmentId).subscribe({
+      next: (department) => {
+        this.selectedDepartment = department;
+        this.loadingDepartment = false;
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement département:', err);
+        this.loadingDepartment = false;
+        this.showDepartmentPopup = false;
+      }
+    });
+  }
+
+  closeDepartmentPopup(): void {
+    this.showDepartmentPopup = false;
+    this.selectedDepartment = null;
+  }
+
 }

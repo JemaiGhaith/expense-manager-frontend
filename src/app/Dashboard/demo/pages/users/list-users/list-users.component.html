@@ -398,20 +398,29 @@
   <div class="pc-menu-overlay" (click)="closeMenu()" (keydown)="handleKeyDown($event)" tabindex="0"></div>
 </div>
 
-<!-- MODAL DÉTAILS DÉPARTEMENT -->
-<app-department-details-modal *ngIf="showDepartmentModal" [department]="selectedDepartment"
+<app-department-details-popup
+  *ngIf="showDepartmentModal"
+  [department]="selectedDepartment"
+  [show]="showDepartmentModal"
+  [loading]="loadingDepartment"
   (close)="closeDepartmentModal()">
-</app-department-details-modal>
+</app-department-details-popup>
 
 <!-- LOADING OVERLAY -->
 <div *ngIf="loadingDepartment" class="loading-overlay">
   <div class="spinner-border text-primary" role="status"></div>
 </div>
+
 <!-- MODAL DE CONFIRMATION SUPPRESSION -->
 <app-delete-confirmation-modal *ngIf="showDeleteModal" [userName]="userToDelete?.name || ''"
   [userId]="userToDelete?.id || ''" (confirm)="deleteUser($event)" (cancel)="closeDeleteModal()">
 </app-delete-confirmation-modal>
 <!-- MODAL DÉTAILS UTILISATEUR -->
-<app-user-details-modal *ngIf="showUserDetailsModal" [user]="selectedUserForDetails" (close)="closeUserDetailsModal()">
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal" 
+  [user]="selectedUserForDetails" 
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">  <!-- ✅ ADD THIS LINE -->
 </app-user-details-modal>
+
 <app-footer [ngClass]="{ 'navbar-collapsed': navCollapsed }"></app-footer>

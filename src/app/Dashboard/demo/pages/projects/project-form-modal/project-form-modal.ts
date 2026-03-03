@@ -19,7 +19,8 @@ export class ProjectFormModalComponent implements OnInit {
 
   @Input() project: ProjectResponse | null = null;
   @Input() editMode: boolean = false;
-  
+  @Output() viewDepartment = new EventEmitter<number>();
+
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<ProjectResponse>();
   
@@ -594,5 +595,8 @@ this.filteredUsers = [...this.users]; // ✅ Initialiser filteredUsers
   getDepartmentName(departmentId: number): string {
     const dept = this.departments.find(d => d.id === departmentId);
     return dept ? `${dept.code} - ${dept.name}` : 'Département inconnu';
+  }
+    onClose(): void {
+    this.close.emit();
   }
 }

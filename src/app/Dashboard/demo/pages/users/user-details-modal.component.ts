@@ -55,9 +55,20 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
                   <span class="info-value username">{{ user.username }}</span>
                 </div>
                 
+                <!-- EMAIL SECTION WITH COPY AND OPEN BUTTONS -->
                 <div class="info-item full-width">
                   <span class="info-label">Email</span>
-                  <span class="info-value email">{{ user.email }}</span>
+                  <div class="info-value email-container">
+                    <span class="email">{{ user.email }}</span>
+                    <div class="email-actions">
+                      <button class="btn-icon" (click)="copyEmailToClipboard(user.email)" title="Copier l'email">
+                        <i class="feather icon-copy"></i>
+                      </button>
+                      <button class="btn-icon" (click)="openEmailClient(user.email)" title="Envoyer un email">
+                        <i class="feather icon-mail"></i>
+                      </button>
+                    </div>
+                  </div>
                 </div>
                 
                 <div class="info-item">
@@ -88,12 +99,14 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
                   </span>
                 </div>
                 
+                <!-- Département avec lien cliquable -->
                 <div class="info-item full-width" *ngIf="user.departmentName || user.departmentId">
                   <span class="info-label">Département</span>
                   <span class="info-value">
-                    <span class="department-badge">
+                    <span class="department-link" (click)="viewDepartmentDetails(user.departmentId)" title="Voir les détails du département">
                       <i class="feather icon-grid"></i>
                       {{ user.departmentName || getDepartmentName(user.departmentId) || 'Non assigné' }}
+                      <i class="feather icon-external-link ms-1" style="font-size: 0.7rem;"></i>
                     </span>
                   </span>
                 </div>
@@ -123,7 +136,7 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
                   <span>Projets assignés ({{ filteredProjects.length }}/{{ projects.length }})</span>
                 </h6>
                 
-                <!-- ✅ FILTRES PAR STATUT (version simplifiée sans mouseenter/mouseleave) -->
+                <!-- ✅ FILTRES PAR STATUT -->
                 <div style="display: flex; gap: 0.5rem;">
                   <button 
                     (click)="setStatusFilter('ALL')"
@@ -374,7 +387,8 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 1rem;
-    margin-left: 0.9rem;
+      margin-left: 0.9rem;
+
       .info-item {
         display: flex;
         flex-direction: column;
@@ -402,8 +416,46 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
             color: #de511a;
           }
 
-          &.email {
-            word-break: break-all;
+          &.email-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+
+            .email {
+              word-break: break-all;
+              flex: 1;
+            }
+
+            .email-actions {
+              display: flex;
+              gap: 0.25rem;
+
+              .btn-icon {
+                background: transparent;
+                border: none;
+                width: 28px;
+                height: 28px;
+                border-radius: 4px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                color: #6c757d;
+                transition: all 0.2s;
+                padding: 0;
+
+                &:hover {
+                  background: #de511a;
+                  color: white;
+                }
+
+                i {
+                  font-size: 0.9rem;
+                }
+              }
+            }
           }
         }
       }
@@ -462,7 +514,7 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
       }
     }
 
-    .department-badge {
+    .department-link {
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
@@ -471,9 +523,27 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
       color: #17a2b8;
       border-radius: 30px;
       font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
 
-      i {
+      i:first-child {
         font-size: 0.85rem;
+      }
+
+      i:last-child {
+        font-size: 0.7rem;
+        opacity: 0.7;
+      }
+
+      &:hover {
+        background: rgba(23, 162, 184, 0.2);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 5px rgba(23, 162, 184, 0.3);
+
+        i:last-child {
+          opacity: 1;
+          transform: translateX(2px);
+        }
       }
     }
 
@@ -710,6 +780,7 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
 export class UserDetailsModalComponent implements OnInit, OnDestroy {
   @Input() user: UserDto | null = null;
   @Output() close = new EventEmitter<void>();
+  @Output() viewDepartment = new EventEmitter<number>(); // ✅ Add Output for department click
 
   loading = false;
   projects: ProjectResponseDTO[] = [];
@@ -809,6 +880,52 @@ export class UserDetailsModalComponent implements OnInit, OnDestroy {
     }).catch(err => {
       console.error('❌ Erreur copie:', err);
     });
+  }
+
+  // NEW: Copy email to clipboard
+  copyEmailToClipboard(email: string | undefined): void {
+    if (!email) return;
+    
+    navigator.clipboard.writeText(email).then(() => {
+      const btn = event?.target as HTMLElement;
+      const originalHtml = btn?.innerHTML;
+      
+      if (btn) {
+        btn.innerHTML = '<i class="feather icon-check"></i>';
+        setTimeout(() => {
+          btn.innerHTML = originalHtml || '<i class="feather icon-copy"></i>';
+        }, 1500);
+      }
+    }).catch(err => {
+      console.error('❌ Erreur copie email:', err);
+    });
+  }
+
+  // NEW: Open email client with the user's email as recipient
+  openEmailClient(email: string | undefined): void {
+    if (!email) return;
+    
+    // Create mailto link
+    const mailtoLink = `mailto:${email}`;
+    
+    // Open default email client
+    window.location.href = mailtoLink;
+    
+    // Optional: Show feedback
+    const btn = event?.target as HTMLElement;
+    if (btn) {
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<i class="feather icon-check"></i>';
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+      }, 1000);
+    }
+  }
+
+  // ✅ NEW: View department details
+  viewDepartmentDetails(departmentId: number | undefined): void {
+    if (!departmentId) return;
+    this.viewDepartment.emit(departmentId);
   }
 
   onClose(): void {
