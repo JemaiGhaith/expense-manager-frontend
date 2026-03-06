@@ -710,38 +710,87 @@ formatFieldValue(field: CategoryField, line: ExpenseLine): string {
     return project?.name || `Projet #${projectId}`;
   }
 
-  onPreviewFile(filename: string): void {
-    this.previewFile.emit(filename);
+  /**
+ * Prévisualiser un fichier (justificatif)
+ */
+onPreviewFile(filename: string): void {
+  if (!filename || !this.note) {
+    console.error('❌ Aucun fichier ou note disponible');
+    alert('Aucun fichier disponible');
+    return;
   }
 
-  onDownloadFile(filename: string): void {
-    if (!filename || !this.note) {
-      alert('❌ Aucun fichier disponible');
-      return;
+  const employeeId = this.note.employeeId;
+  this.downloadingFile = filename;
+
+  // Vérifier si le fichier est prévisualisable (PDF, images)
+  if (this.isPreviewable(filename)) {
+    // Utiliser openFile qui retourne une Promise
+    this.expenseApiService.openFile(employeeId, filename)
+      .then(() => {
+        console.log('✅ Fichier ouvert avec succès');
+        this.downloadingFile = null;
+      })
+      .catch(error => {
+        console.error('❌ Erreur ouverture fichier:', error);
+        alert('Erreur lors de l\'ouverture du fichier');
+        this.downloadingFile = null;
+      });
+  } else {
+    // Sinon, télécharger
+    this.onDownloadFile(filename);
+  }
+}
+
+/**
+ * Télécharger un fichier
+ */
+onDownloadFile(filename: string): void {
+  if (!filename || !this.note) {
+    alert('❌ Aucun fichier disponible');
+    return;
+  }
+
+  const employeeId = this.note.employeeId;
+  this.downloadingFile = filename;
+
+  this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+    next: (blob) => {
+      // Créer une URL pour le blob
+      const url = window.URL.createObjectURL(blob);
+      
+      // Créer un lien de téléchargement
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.getFileName(filename); // Nom du fichier
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      // Nettoyer l'URL
+      window.URL.revokeObjectURL(url);
+      
+      this.downloadingFile = null;
+      console.log('✅ Fichier téléchargé avec succès');
+    },
+    error: (err) => {
+      this.downloadingFile = null;
+      console.error('❌ Erreur téléchargement:', err);
+      alert('❌ Erreur lors du téléchargement du fichier');
     }
+  });
+}
 
-    const employeeId = this.note.employeeId;
-    this.downloadingFile = filename;
+/**
+ * Vérifie si un fichier est prévisualisable dans le navigateur
+ */
+isPreviewable(filename: string): boolean {
+  const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
+  const lowerFilename = filename.toLowerCase();
+  return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
+}
 
-    this.expenseApiService.downloadFile(employeeId, filename).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = this.getFileName(filename);
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-        this.downloadingFile = null;
-      },
-      error: (err) => {
-        this.downloadingFile = null;
-        console.error('❌ Erreur téléchargement:', err);
-        alert('❌ Erreur lors du téléchargement');
-      }
-    });
-  }
+
 
   // In your DetailsPopup class, update these methods:
 

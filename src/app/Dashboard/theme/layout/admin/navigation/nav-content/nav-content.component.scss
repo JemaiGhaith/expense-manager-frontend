@@ -1,0 +1,123 @@
+/* ===== NAV CONTENT ===== */
+:host {
+  display: block;
+  height: 100%;
+  
+  ng-scrollbar {
+    --scrollbar-size: 4px;
+    --scrollbar-thumb-color: #cbd5e1;
+    --scrollbar-thumb-hover-color: #94a3b8;
+    --scrollbar-border-radius: 4px;
+  }
+}
+
+.navbar-content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  
+  .nav.pcoded-inner-navbar {
+    flex: 1;
+  }
+  
+  /* Carte d'aide */
+  app-card {
+    display: block;
+    margin: 1rem;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    transition: all 0.3s ease;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(222, 81, 26, 0.08);
+    }
+    
+    .card-body {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      background: linear-gradient(135deg, #ffffff, #f8fafc);
+      
+      i.feather-icon-sunset {
+        font-size: 2.5rem;
+        color: #de511a;
+        background: rgba(222, 81, 26, 0.1);
+        padding: 0.8rem;
+        border-radius: 50%;
+        margin-bottom: 1rem;
+      }
+      
+      h6 {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+      }
+      
+      p {
+        font-size: 0.75rem;
+        color: #64748b;
+        margin-bottom: 1rem;
+        line-height: 1.5;
+        padding: 0 0.5rem;
+      }
+      
+      .btn-primary {
+        background: linear-gradient(135deg, #de511a, #f17815);
+        border: none;
+        padding: 0.4rem 1.2rem;
+        border-radius: 30px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 8px rgba(222, 81, 26, 0.2);
+        
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 6px 12px rgba(222, 81, 26, 0.3);
+        }
+      }
+    }
+  }
+  
+  /* Version */
+  .version {
+    text-align: center;
+    padding: 1rem;
+    margin-top: auto;
+    
+    label {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      background: #f1f5f9;
+      padding: 0.2rem 1rem;
+      border-radius: 30px;
+      cursor: default;
+    }
+  }
+}
+/* ===== RESPONSIVE ===== */
+@media (max-width: 992px) {
+  :host ::ng-deep {
+    .pcoded-inner-navbar {
+      .nav-item {
+        margin: 0.1rem 0.25rem;
+        
+        .nav-link {
+          padding: 0.6rem 0.8rem;
+        }
+      }
+    }
+  }
+  
+  .navbar-content app-card .card-body {
+    padding: 1rem 0.5rem;
+    
+    i.feather-icon-sunset {
+      font-size: 2rem;
+      padding: 0.6rem;
+    }
+  }
+}
+

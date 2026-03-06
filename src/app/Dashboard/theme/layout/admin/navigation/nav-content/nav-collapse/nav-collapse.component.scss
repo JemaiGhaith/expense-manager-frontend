@@ -1,0 +1,108 @@
+/* ===== NAV COLLAPSE ===== */
+:host {
+  display: block;
+}
+
+.nav-item.pcoded-hasmenu {
+  .pcoded-submenu {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  &.pcoded-trigger {
+    .pcoded-submenu {
+      max-height: 500px;
+    }
+    
+    > .nav-link {
+      background: #f8fafc;
+      border-radius: 8px 8px 0 0;
+      
+      .pcoded-micon i {
+        color: #de511a;
+      }
+      
+      &::after {
+        color: #de511a;
+      }
+    }
+  }
+  
+  /* Animation pour l'icône de la flèche */
+  > .nav-link::after {
+    transition: transform 0.3s ease, color 0.2s ease;
+  }
+  
+  /* Effet de vague au clic */
+  .nav-link {
+    position: relative;
+    overflow: hidden;
+    
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(222, 81, 26, 0.1);
+      transform: translate(-50%, -50%);
+      transition: width 0.3s ease, height 0.3s ease;
+      z-index: 0;
+    }
+    
+    &:active::before {
+      width: 200%;
+      height: 200%;
+    }
+  }
+}
+
+/* Animation d'entrée pour les éléments de sous-menu */
+.pcoded-submenu .nav-item {
+  animation: slideIn 0.2s ease;
+  animation-fill-mode: both;
+}
+
+@for $i from 1 through 10 {
+  .pcoded-submenu .nav-item:nth-child(#{$i}) {
+    animation-delay: #{$i * 0.03}s;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+/* ===== RESPONSIVE ===== */
+@media (max-width: 992px) {
+  :host ::ng-deep {
+    .pcoded-inner-navbar {
+      .nav-item {
+        margin: 0.1rem 0.25rem;
+        
+        .nav-link {
+          padding: 0.6rem 0.8rem;
+        }
+      }
+    }
+  }
+  
+  .navbar-content app-card .card-body {
+    padding: 1rem 0.5rem;
+    
+    i.feather-icon-sunset {
+      font-size: 2rem;
+      padding: 0.6rem;
+    }
+  }
+}
+

@@ -1,0 +1,35 @@
+/* ===== NAV GROUP ===== */
+:host {
+  display: block;
+}
+
+.pcoded-menu-caption {
+  position: relative;
+  margin-top: 0.5rem;
+  
+  /* Ligne décorative optionnelle */
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 1rem;
+    right: 1rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #e2e8f0, transparent);
+  }
+  
+  label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #94a3b8;
+    transition: color 0.2s ease;
+    cursor: default;
+  }
+  
+  &:hover label {
+    color: #64748b;
+  }
+}

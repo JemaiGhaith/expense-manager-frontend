@@ -21,6 +21,8 @@ export class NavItemComponent {
 
   // public method
   closeOtherMenu(event: MouseEvent) {
+      event.stopPropagation();
+
     const ele = event.target as HTMLElement;
     if (ele !== null && ele !== undefined) {
       const parent = ele.parentElement as HTMLElement;
@@ -53,4 +55,12 @@ export class NavItemComponent {
       document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('mob-open');
     }
   }
+
+  onItemClick(event: MouseEvent): void {
+  // Empêcher la propagation pour que la navbar reste ouverte
+  event.stopPropagation();
+  
+  // Appeler la méthode existante si nécessaire
+  this.closeOtherMenu(event);
+}
 }
