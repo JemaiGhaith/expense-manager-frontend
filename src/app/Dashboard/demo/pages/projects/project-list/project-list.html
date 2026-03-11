@@ -1,391 +1,381 @@
-<app-navigation class="pcoded-navbar menupos-fixed menu-light" [ngClass]="{
-    'navbar-collapsed': navCollapsed,
-    'mob-open': navCollapsedMob
-  }" (NavCollapsedMob)="navMobClick()"></app-navigation>
+<!-- SUPPRIMEZ CES LIGNES COMPLÈTEMENT -->
+<!-- 
+<app-navigation ...></app-navigation>
+<app-nav-bar ...></app-nav-bar>
+-->
 
-<app-nav-bar class="navbar pcoded-header navbar-expand-lg navbar-light header-blue headerPos-fixed"
-  (NavCollapse)="navCollapsed = !navCollapsed" (NavCollapsedMob)="navMobClick()"></app-nav-bar>
+<!-- Gardez seulement le contenu, sans conteneurs supplémentaires -->
+<div class="row">
+  <div class="col-sm-12">
 
-<div class="pcoded-main-container">
-  <div class="pcoded-wrapper">
-    <div class="pcoded-content">
-      <div class="pcoded-inner-content">
-        <div class="main-body">
-          <div class="page-wrapper">
+    <!-- HEADER avec statistiques -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h3 mb-1 fw-semibold admin-title">
+          <i class="feather icon-briefcase me-2"></i>
+          Projets
+        </h1>
+        <p class="text-muted small mb-0">
+          {{ totalProjects }} projet(s) ·
+          <span class="text-success">{{ activeProjects }} en cours</span> ·
+          <span class="text-warning">{{ inactiveProjects }} inactifs</span> ·
+          <span class="text-secondary">{{ closedProjects }} clôturés</span> ·
+          {{ formatCurrency(totalBudget) }}
+        </p>
+      </div>
+      <button class="btn-admin-primary" (click)="openAddProject()">
+        <i class="feather icon-plus-circle me-2"></i>
+        Nouveau projet
+      </button>
+    </div>
 
-            <!-- ===== GESTION DES PROJETS ===== -->
-            <div class="container-fluid py-4">
-
-              <!-- HEADER avec statistiques -->
-              <div class="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                  <h1 class="h3 mb-1 fw-semibold admin-title">
-                    <i class="feather icon-briefcase me-2"></i>
-                    Projets
-                  </h1>
-                  <p class="text-muted small mb-0">
-                    {{ totalProjects }} projet(s) ·
-                    <span class="text-success">{{ activeProjects }} en cours</span> ·
-                    <span class="text-warning">{{ inactiveProjects }} inactifs</span> ·
-                    <span class="text-secondary">{{ closedProjects }} clôturés</span> ·
-                    {{ formatCurrency(totalBudget) }}
-                  </p>
-                </div>
-                <button class="btn-admin-primary" (click)="openAddProject()">
-                  <i class="feather icon-plus-circle me-2"></i>
-                  Nouveau projet
-                </button>
-              </div>
-              <!-- ===== STATISTIQUES CARDS HORIZONTALES ===== -->
-              <div class="row g-3 mb-4">
-                <div class="col-md-3">
-                  <div class="stat-card stat-card-total">
-                    <div class="stat-icon">
-                      <i class="feather icon-briefcase"></i>
-                    </div>
-                    <div class="stat-content">
-                      <span class="stat-label">Total projets</span>
-                      <span class="stat-value">{{ totalProjects }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-md-3">
-                  <div class="stat-card stat-card-active">
-                    <div class="stat-icon">
-                      <i class="feather icon-check-circle"></i>
-                    </div>
-                    <div class="stat-content">
-                      <span class="stat-label">En cours</span>
-                      <span class="stat-value">{{ activeProjects }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-md-3">
-                  <div class="stat-card stat-card-inactive">
-                    <div class="stat-icon">
-                      <i class="feather icon-pause-circle"></i>
-                    </div>
-                    <div class="stat-content">
-                      <span class="stat-label">Inactifs</span>
-                      <span class="stat-value">{{ inactiveProjects }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="col-md-3">
-                  <div class="stat-card stat-card-closed">
-                    <div class="stat-icon">
-                      <i class="feather icon-check-square"></i>
-                    </div>
-                    <div class="stat-content">
-                      <span class="stat-label">Clôturés</span>
-                      <span class="stat-value">{{ closedProjects }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- ===== FILTRES COMPACTS ===== -->
-              <div class="filters-card mb-4">
-                <div class="filters-body">
-                  <div class="row g-2 align-items-center">
-
-                    <!-- Recherche - 4 colonnes -->
-                    <div class="col-md-4">
-                      <div class="search-box">
-                        <i class="feather icon-search search-icon"></i>
-                        <input type="text" class="form-control search-input" placeholder="Rechercher un projet..."
-                          [(ngModel)]="searchTerm" (ngModelChange)="onFilterChange()" />
-                      </div>
-                    </div>
-
-                    <!-- Filtre Statut - 3 colonnes (au lieu de 3) -->
-                    <div class="col-md-3">
-                      <div class="status-filters d-flex flex-wrap gap-2">
-                        <div class="form-check form-check-inline" style="margin-right: 0;">
-                          <input class="form-check-input" type="checkbox" id="showActive" [(ngModel)]="showActive"
-                            (ngModelChange)="onFilterChange()" />
-                          <label class="form-check-label" for="showActive">
-                            En cours
-                          </label>
-                        </div>
-                        <div class="form-check form-check-inline" style="margin-right: 0;">
-                          <input class="form-check-input" type="checkbox" id="showInactive" [(ngModel)]="showInactive"
-                            (ngModelChange)="onFilterChange()" />
-                          <label class="form-check-label" for="showInactive">
-                            Inactifs
-                          </label>
-                        </div>
-                        <div class="form-check form-check-inline" style="margin-right: 0;">
-                          <input class="form-check-input" type="checkbox" id="showClosed" [(ngModel)]="showClosed"
-                            (ngModelChange)="onFilterChange()" />
-                          <label class="form-check-label" for="showClosed">
-                            Clôturés
-                          </label>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Filtre Période - 5 colonnes (BEAUCOUP PLUS LARGE) -->
-                    <div class="col-md-3">
-                      <div class="date-filters">
-                        <div class="input-group input-group">
-                          <span class="input-group-text">
-                            <i class="feather icon-calendar"></i>
-                          </span>
-                          <input type="date" class="form-control" [(ngModel)]="dateRange.start"
-                            (ngModelChange)="onFilterChange()" placeholder="Date de début" />
-                          <span class="input-group-text">→</span>
-                          <input type="date" class="form-control" [(ngModel)]="dateRange.end"
-                            (ngModelChange)="onFilterChange()" placeholder="Date de fin" />
-                        </div>
-                      </div>
-                    </div>
-                    <!-- Actions - 2 colonnes -->
-                    <div class="col-md-2 text-end">
-                      <div class="d-flex justify-content-end align-items-center gap-1">
-                        <span *ngIf="getActiveFiltersCount() > 0" class="badge bg-filter me-1">
-                          <i class="feather icon-filter me-1"></i>
-                          {{ getActiveFiltersCount() }}
-                        </span>
-                        <button class="btn btn-sm btn-outline-secondary" (click)="clearFilters()"
-                          [disabled]="getActiveFiltersCount() === 0" style="padding: 0.375rem 0.5rem;">
-                          <i class="feather icon-x"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-primary" (click)="loadProjects()"
-                          style="padding: 0.375rem 0.5rem;">
-                          <i class="feather icon-refresh-cw"></i>
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-              </div>
-
-              <!-- ===== RÉCAPITULATIF DES FILTRES ===== -->
-              <div *ngIf="getActiveFiltersCount() > 0" class="active-filters mb-4">
-                <span class="active-filters-label">Filtres actifs :</span>
-
-                <span *ngIf="searchTerm" class="filter-tag">
-                  <i class="feather icon-search"></i>
-                  "{{ searchTerm }}"
-                  <i class="feather icon-x" (click)="searchTerm = ''; onFilterChange()"></i>
-                </span>
-
-                <span *ngIf="showActive" class="filter-tag filter-tag-active">
-                  <i class="feather icon-check-circle"></i>
-                  En cours
-                  <i class="feather icon-x" (click)="showActive = false; onFilterChange()"></i>
-                </span>
-
-                <span *ngIf="showInactive" class="filter-tag filter-tag-inactive">
-                  <i class="feather icon-pause-circle"></i>
-                  Inactifs
-                  <i class="feather icon-x" (click)="showInactive = false; onFilterChange()"></i>
-                </span>
-
-                <span *ngIf="showClosed" class="filter-tag filter-tag-closed">
-                  <i class="feather icon-check-square"></i>
-                  Clôturés
-                  <i class="feather icon-x" (click)="showClosed = false; onFilterChange()"></i>
-                </span>
-
-                <span *ngIf="dateRange.start || dateRange.end" class="filter-tag">
-                  <i class="feather icon-calendar"></i>
-                  {{ dateRange.start ? (dateRange.start | date:'dd/MM/yyyy') : '...' }}
-                  →
-                  {{ dateRange.end ? (dateRange.end | date:'dd/MM/yyyy') : '...' }}
-                  <i class="feather icon-x" (click)="dateRange = { start: null, end: null }; onFilterChange()"></i>
-                </span>
-
-                <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
-                  <i class="feather icon-x-circle"></i>
-                  Tout effacer
-                </span>
-              </div>
-              <!-- Loading -->
-              <div *ngIf="loading" class="text-center py-5">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p class="text-muted mt-3">Chargement des projets...</p>
-              </div>
-
-              <!-- Error -->
-              <div *ngIf="error" class="alert alert-danger">
-                <i class="feather icon-alert-triangle me-2"></i>
-                {{ error }}
-              </div>
-
-              <!-- Liste -->
-              <div *ngIf="!loading && !error">
-
-                <!-- Info pagination -->
-                <div *ngIf="filteredProjects.length > 0" class="d-flex justify-content-between align-items-center mb-3">
-                  <div class="results-info">
-                    <span class="fw-semibold">{{ getStartIndex() }}-{{ getEndIndex() }}</span>
-                    <span class="text-muted mx-1">sur</span>
-                    <span class="fw-semibold">{{ filteredProjects.length }}</span>
-                    <span class="text-muted ms-1">projets</span>
-                  </div>
-                  <div class="d-flex align-items-center">
-                    <span class="text-muted small me-2">Afficher</span>
-                    <select class="form-select form-select-sm" style="width: auto;" [(ngModel)]="itemsPerPage"
-                      (ngModelChange)="onItemsPerPageChange()">
-                      <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Empty state -->
-                <div *ngIf="filteredProjects.length === 0" class="empty-state">
-                  <div class="empty-state-icon">
-                    <i class="feather icon-briefcase"></i>
-                  </div>
-                  <h5 class="empty-state-title">Aucun projet trouvé</h5>
-                  <p class="empty-state-text">
-                    {{ searchTerm ? 'Aucun résultat pour votre recherche.' : 'Commencez par créer votre premier projet.'
-                    }}
-                  </p>
-                  <button *ngIf="!searchTerm" class="btn btn-admin-primary" (click)="openAddProject()">
-                    <i class="feather icon-plus-circle me-2"></i>Créer un projet
-                  </button>
-                  <button *ngIf="searchTerm" class="btn btn-outline-secondary" (click)="clearFilters()">
-                    <i class="feather icon-x me-2"></i>Effacer les filtres
-                  </button>
-                </div>
-
-                <!-- Projects Grid -->
-                <div *ngIf="filteredProjects.length > 0" class="projects-grid">
-                  <div *ngFor="let project of paginatedProjects" class="project-card">
-
-                    <!-- En-tête -->
-                    <div class="project-header" [ngClass]="'project-header-' + project.status.toLowerCase()">
-                      <div class="project-code">
-                        <i class="feather icon-briefcase"></i>
-                        {{ project.code }}
-                      </div>
-                      <span class="project-id">#{{ project.id }}</span>
-                    </div>
-
-                    <!-- Corps -->
-                    <div class="project-body">
-                      <h6 class="project-name">{{ project.name }}</h6>
-
-                      <p class="project-description">
-                        {{ project.description || 'Aucune description' }}
-                      </p>
-
-                      <!-- Informations -->
-                      <div class="project-info">
-                        <div class="info-item">
-                          <div class="info-label">Département</div>
-                          <div class="info-value" title="{{ getDepartmentName(project.departmentId) }}">
-                            {{ getDepartmentName(project.departmentId) }}
-                          </div>
-                        </div>
-                        <div class="info-item">
-                          <div class="info-label">Budget</div>
-                          <div class="info-value budget-value">
-                            {{ formatCurrency(project.budget) }}
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Dates -->
-                      <div class="project-dates">
-                        <div class="date-item">
-                          <i class="feather icon-calendar"></i>
-                          <span>Début: {{ formatDate(project.startDate) }}</span>
-                        </div>
-                        <div class="date-item">
-                          <i class="feather icon-calendar"></i>
-                          <span>Fin: {{ formatDate(project.endDate) }}</span>
-                        </div>
-                      </div>
-
-                      <!-- Badge statut et date création -->
-                      <div class="project-footer">
-                        <span class="badge {{ getStatusBadgeClass(project.status) }}">
-                          {{ getStatusText(project.status) }}
-                        </span>
-                        <span class="created-date">
-                          <i class="feather icon-clock"></i>
-                          {{ formatDate(project.createdAt) }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="project-actions">
-                      <button class="btn-action btn-employees" (click)="viewProjectEmployees(project)"
-                        title="Voir les employés assignés">
-                        <i class="feather icon-users"></i>
-                      </button>
-                      <button class="btn-action btn-edit" (click)="openEditProject(project)">
-                        <i class="feather icon-edit-2"></i>
-                      </button>
-                      <button class="btn-action btn-toggle" [class.btn-toggle-active]="project.status === 'ACTIF'"
-                        [class.btn-toggle-inactive]="project.status === 'INACTIF'"
-                        [class.btn-toggle-closed]="project.status === 'CLOTURE'" (click)="toggleProjectStatus(project)">
-                        <i class="feather" [ngClass]="{
-           'icon-play-circle': project.status === 'INACTIF' || project.status === 'CLOTURE',
-           'icon-pause-circle': project.status === 'ACTIF'
-         }"></i>
-                      </button>
-                      <button class="btn-action btn-delete" (click)="confirmDelete(project)">
-                        <i class="feather icon-trash-2"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Pagination -->
-                <div *ngIf="totalPages > 1" class="pagination-container">
-                  <nav aria-label="Pagination">
-                    <ul class="pagination">
-                      <!-- Previous -->
-                      <li class="page-item" [class.disabled]="currentPage === 1">
-                        <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage - 1)">
-                          <i class="feather icon-chevron-left"></i>
-                        </a>
-                      </li>
-
-                      <!-- Pages -->
-                      <li *ngFor="let page of [].constructor(totalPages); let i = index" class="page-item"
-                        [class.active]="currentPage === i + 1">
-                        <a class="page-link" href="javascript:void(0)" (click)="onPageChange(i + 1)">
-                          {{ i + 1 }}
-                        </a>
-                      </li>
-
-                      <!-- Next -->
-                      <li class="page-item" [class.disabled]="currentPage === totalPages">
-                        <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage + 1)">
-                          <i class="feather icon-chevron-right"></i>
-                        </a>
-                      </li>
-                    </ul>
-                  </nav>
-                </div>
-
-              </div>
-
-            </div>
-            <!-- ===== END GESTION DES PROJETS ===== -->
-
+    <!-- ===== STATISTIQUES CARDS HORIZONTALES ===== -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="stat-card stat-card-total">
+          <div class="stat-icon">
+            <i class="feather icon-briefcase"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Total projets</span>
+            <span class="stat-value">{{ totalProjects }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card stat-card-active">
+          <div class="stat-icon">
+            <i class="feather icon-check-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">En cours</span>
+            <span class="stat-value">{{ activeProjects }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card stat-card-inactive">
+          <div class="stat-icon">
+            <i class="feather icon-pause-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Inactifs</span>
+            <span class="stat-value">{{ inactiveProjects }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card stat-card-closed">
+          <div class="stat-icon">
+            <i class="feather icon-check-square"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Clôturés</span>
+            <span class="stat-value">{{ closedProjects }}</span>
           </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <div class="pc-menu-overlay" (click)="closeMenu()" (keydown)="handleKeyDown($event)" tabindex="0"></div>
+    <!-- ===== FILTRES COMPACTS ===== -->
+    <div class="filters-card mb-4">
+      <div class="filters-body">
+        <div class="row g-2 align-items-center">
+
+          <!-- Recherche - 4 colonnes -->
+          <div class="col-md-4">
+            <div class="search-box">
+              <i class="feather icon-search search-icon"></i>
+              <input type="text" class="form-control search-input" placeholder="Rechercher un projet..."
+                [(ngModel)]="searchTerm" (ngModelChange)="onFilterChange()" />
+            </div>
+          </div>
+
+          <!-- Filtre Statut - 3 colonnes -->
+          <div class="col-md-3">
+            <div class="status-filters d-flex flex-wrap gap-2">
+              <div class="form-check form-check-inline" style="margin-right: 0;">
+                <input class="form-check-input" type="checkbox" id="showActive" [(ngModel)]="showActive"
+                  (ngModelChange)="onFilterChange()" />
+                <label class="form-check-label" for="showActive">
+                  En cours
+                </label>
+              </div>
+              <div class="form-check form-check-inline" style="margin-right: 0;">
+                <input class="form-check-input" type="checkbox" id="showInactive" [(ngModel)]="showInactive"
+                  (ngModelChange)="onFilterChange()" />
+                <label class="form-check-label" for="showInactive">
+                  Inactifs
+                </label>
+              </div>
+              <div class="form-check form-check-inline" style="margin-right: 0;">
+                <input class="form-check-input" type="checkbox" id="showClosed" [(ngModel)]="showClosed"
+                  (ngModelChange)="onFilterChange()" />
+                <label class="form-check-label" for="showClosed">
+                  Clôturés
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filtre Période - 3 colonnes -->
+          <div class="col-md-3">
+            <div class="date-filters">
+              <div class="input-group input-group">
+                <span class="input-group-text">
+                  <i class="feather icon-calendar"></i>
+                </span>
+                <input type="date" class="form-control" [(ngModel)]="dateRange.start"
+                  (ngModelChange)="onFilterChange()" placeholder="Date de début" />
+                <span class="input-group-text">→</span>
+                <input type="date" class="form-control" [(ngModel)]="dateRange.end"
+                  (ngModelChange)="onFilterChange()" placeholder="Date de fin" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions - 2 colonnes -->
+          <div class="col-md-2 text-end">
+            <div class="d-flex justify-content-end align-items-center gap-1">
+              <span *ngIf="getActiveFiltersCount() > 0" class="badge bg-filter me-1">
+                <i class="feather icon-filter me-1"></i>
+                {{ getActiveFiltersCount() }}
+              </span>
+              <button class="btn btn-sm btn-outline-secondary" (click)="clearFilters()"
+                [disabled]="getActiveFiltersCount() === 0" style="padding: 0.375rem 0.5rem;">
+                <i class="feather icon-x"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-primary" (click)="loadProjects()"
+                style="padding: 0.375rem 0.5rem;">
+                <i class="feather icon-refresh-cw"></i>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RÉCAPITULATIF DES FILTRES ===== -->
+    <div *ngIf="getActiveFiltersCount() > 0" class="active-filters mb-4">
+      <span class="active-filters-label">Filtres actifs :</span>
+
+      <span *ngIf="searchTerm" class="filter-tag">
+        <i class="feather icon-search"></i>
+        "{{ searchTerm }}"
+        <i class="feather icon-x" (click)="searchTerm = ''; onFilterChange()"></i>
+      </span>
+
+      <span *ngIf="showActive" class="filter-tag filter-tag-active">
+        <i class="feather icon-check-circle"></i>
+        En cours
+        <i class="feather icon-x" (click)="showActive = false; onFilterChange()"></i>
+      </span>
+
+      <span *ngIf="showInactive" class="filter-tag filter-tag-inactive">
+        <i class="feather icon-pause-circle"></i>
+        Inactifs
+        <i class="feather icon-x" (click)="showInactive = false; onFilterChange()"></i>
+      </span>
+
+      <span *ngIf="showClosed" class="filter-tag filter-tag-closed">
+        <i class="feather icon-check-square"></i>
+        Clôturés
+        <i class="feather icon-x" (click)="showClosed = false; onFilterChange()"></i>
+      </span>
+
+      <span *ngIf="dateRange.start || dateRange.end" class="filter-tag">
+        <i class="feather icon-calendar"></i>
+        {{ dateRange.start ? (dateRange.start | date:'dd/MM/yyyy') : '...' }}
+        →
+        {{ dateRange.end ? (dateRange.end | date:'dd/MM/yyyy') : '...' }}
+        <i class="feather icon-x" (click)="dateRange = { start: null, end: null }; onFilterChange()"></i>
+      </span>
+
+      <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
+        <i class="feather icon-x-circle"></i>
+        Tout effacer
+      </span>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="text-muted mt-3">Chargement des projets...</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error" class="alert alert-danger">
+      <i class="feather icon-alert-triangle me-2"></i>
+      {{ error }}
+    </div>
+
+    <!-- Liste -->
+    <div *ngIf="!loading && !error">
+
+      <!-- Info pagination -->
+      <div *ngIf="filteredProjects.length > 0" class="d-flex justify-content-between align-items-center mb-3">
+        <div class="results-info">
+          <span class="fw-semibold">{{ getStartIndex() }}-{{ getEndIndex() }}</span>
+          <span class="text-muted mx-1">sur</span>
+          <span class="fw-semibold">{{ filteredProjects.length }}</span>
+          <span class="text-muted ms-1">projets</span>
+        </div>
+        <div class="d-flex align-items-center">
+          <span class="text-muted small me-2">Afficher</span>
+          <select class="form-select form-select-sm" style="width: auto;" [(ngModel)]="itemsPerPage"
+            (ngModelChange)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="filteredProjects.length === 0" class="empty-state">
+        <div class="empty-state-icon">
+          <i class="feather icon-briefcase"></i>
+        </div>
+        <h5 class="empty-state-title">Aucun projet trouvé</h5>
+        <p class="empty-state-text">
+          {{ searchTerm ? 'Aucun résultat pour votre recherche.' : 'Commencez par créer votre premier projet.' }}
+        </p>
+        <button *ngIf="!searchTerm" class="btn btn-admin-primary" (click)="openAddProject()">
+          <i class="feather icon-plus-circle me-2"></i>Créer un projet
+        </button>
+        <button *ngIf="searchTerm" class="btn btn-outline-secondary" (click)="clearFilters()">
+          <i class="feather icon-x me-2"></i>Effacer les filtres
+        </button>
+      </div>
+
+      <!-- Projects Grid -->
+      <div *ngIf="filteredProjects.length > 0" class="projects-grid">
+        <div *ngFor="let project of paginatedProjects" class="project-card">
+
+          <!-- En-tête -->
+          <div class="project-header" [ngClass]="'project-header-' + project.status.toLowerCase()">
+            <div class="project-code">
+              <i class="feather icon-briefcase"></i>
+              {{ project.code }}
+            </div>
+            <span class="project-id">#{{ project.id }}</span>
+          </div>
+
+          <!-- Corps -->
+          <div class="project-body">
+            <h6 class="project-name">{{ project.name }}</h6>
+
+            <p class="project-description">
+              {{ project.description || 'Aucune description' }}
+            </p>
+
+            <!-- Informations -->
+            <div class="project-info">
+              <div class="info-item">
+                <div class="info-label">Département</div>
+                <div class="info-value" title="{{ getDepartmentName(project.departmentId) }}">
+                  {{ getDepartmentName(project.departmentId) }}
+                </div>
+              </div>
+              <div class="info-item">
+                <div class="info-label">Budget</div>
+                <div class="info-value budget-value">
+                  {{ formatCurrency(project.budget) }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Dates -->
+            <div class="project-dates">
+              <div class="date-item">
+                <i class="feather icon-calendar"></i>
+                <span>Début: {{ formatDate(project.startDate) }}</span>
+              </div>
+              <div class="date-item">
+                <i class="feather icon-calendar"></i>
+                <span>Fin: {{ formatDate(project.endDate) }}</span>
+              </div>
+            </div>
+
+            <!-- Badge statut et date création -->
+            <div class="project-footer">
+              <span class="badge {{ getStatusBadgeClass(project.status) }}">
+                {{ getStatusText(project.status) }}
+              </span>
+              <span class="created-date">
+                <i class="feather icon-clock"></i>
+                {{ formatDate(project.createdAt) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="project-actions">
+            <button class="btn-action btn-employees" (click)="viewProjectEmployees(project)"
+              title="Voir les employés assignés">
+              <i class="feather icon-users"></i>
+            </button>
+            <button class="btn-action btn-edit" (click)="openEditProject(project)">
+              <i class="feather icon-edit-2"></i>
+            </button>
+            <button class="btn-action btn-toggle" [class.btn-toggle-active]="project.status === 'ACTIF'"
+              [class.btn-toggle-inactive]="project.status === 'INACTIF'"
+              [class.btn-toggle-closed]="project.status === 'CLOTURE'" (click)="toggleProjectStatus(project)">
+              <i class="feather" [ngClass]="{
+                'icon-play-circle': project.status === 'INACTIF' || project.status === 'CLOTURE',
+                'icon-pause-circle': project.status === 'ACTIF'
+              }"></i>
+            </button>
+            <button class="btn-action btn-delete" (click)="confirmDelete(project)">
+              <i class="feather icon-trash-2"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      <div *ngIf="totalPages > 1" class="pagination-container">
+        <nav aria-label="Pagination">
+          <ul class="pagination">
+            <!-- Previous -->
+            <li class="page-item" [class.disabled]="currentPage === 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage - 1)">
+                <i class="feather icon-chevron-left"></i>
+              </a>
+            </li>
+
+            <!-- Pages -->
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" class="page-item"
+              [class.active]="currentPage === i + 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(i + 1)">
+                {{ i + 1 }}
+              </a>
+            </li>
+
+            <!-- Next -->
+            <li class="page-item" [class.disabled]="currentPage === totalPages">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage + 1)">
+                <i class="feather icon-chevron-right"></i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+    </div>
+
+  </div>
 </div>
 
 <!-- POPUP FORMULAIRE PROJET -->
-<app-project-form-modal *ngIf="showFormPopup" [project]="selectedProject" [editMode]="editMode"
-  (close)="onFormPopupClose()" (saved)="onProjectSaved($event)"   (viewDepartment)="viewDepartmentDetails($event)">  <!-- ✅ AJOUTEZ CETTE LIGNE -->
->
+<app-project-form-modal 
+  *ngIf="showFormPopup" 
+  [project]="selectedProject" 
+  [editMode]="editMode"
+  (close)="onFormPopupClose()" 
+  (saved)="onProjectSaved($event)"   
+  (viewDepartment)="viewDepartmentDetails($event)">
 </app-project-form-modal>
+
 <app-department-details-popup
   *ngIf="showDepartmentPopup"
   [department]="selectedDepartment"
@@ -393,10 +383,14 @@
   [loading]="loadingDepartment"
   (close)="closeDepartmentPopup()">
 </app-department-details-popup>
+
 <!-- MODAL EMPLOYÉS DU PROJET -->
-<app-project-employees-modal *ngIf="showEmployeesModal" [projectId]="selectedProjectForEmployees?.id"
-  [projectName]="selectedProjectForEmployees?.name || ''" (close)="closeEmployeesModal()">
+<app-project-employees-modal 
+  *ngIf="showEmployeesModal" 
+  [projectId]="selectedProjectForEmployees?.id"
+  [projectName]="selectedProjectForEmployees?.name || ''" 
+  (close)="closeEmployeesModal()">
 </app-project-employees-modal>
-<app-footer [ngClass]="{
-    'navbar-collapsed': navCollapsed
-  }"></app-footer>
+
+<!-- SUPPRIMEZ LE FOOTER À LA FIN -->
+<!-- <app-footer ...></app-footer> -->

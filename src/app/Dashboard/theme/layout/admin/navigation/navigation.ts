@@ -52,10 +52,6 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-check-circle',
         classes: 'nav-item',
         breadcrumbs: true,
-        badge: {
-          title: 'Nouvelles',
-          type: 'badge badge-success'
-        }
       },
       {
         id: 'reimbursements-pending',
@@ -65,10 +61,7 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-clock',
         classes: 'nav-item',
         breadcrumbs: true,
-        badge: {
-          title: '3',
-          type: 'badge badge-warning'
-        }
+
       },
       {
         id: 'note-archive',
@@ -78,10 +71,6 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-folder',
         classes: 'nav-item',
         breadcrumbs: true,
-        badge: {
-          title: 'Finalisées',
-          type: 'badge badge-secondary'
-        }
       },
     ]
   },

@@ -120,59 +120,57 @@
       </div>
 
       <!-- TABLE -->
-      <div *ngIf="!loading && filteredOrders.length > 0" class="table-wrapper">
-        <table class="modern-table">
+     <!-- TABLE -->
+<div *ngIf="!loading && filteredOrders.length > 0" class="table-wrapper">
+  <table class="modern-table">
+    <thead>
+      <tr>
+        <th>N°</th>
+        <th>Employé</th>
+        <th>Montant</th>
+        <th>Statut</th>
+        <th>Date création</th>
+        <th>Date paiement</th>
+        <th>Méthode</th>
+        <th class="text-center">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let order of paginatedOrders" (click)="viewOrder(order.id)">
+        <td class="order-id">#{{ order.id }}</td>
 
-          <thead>
-            <tr>
-              <th>N°</th>
-              <th>Employé</th>
-              <th>Montant</th>
-              <th>Statut</th>
-              <th>Date création</th>
-              <th>Date paiement</th>
-              <th>Méthode</th>
-              <th class="text-center">Action</th>
-            </tr>
-          </thead>
+        <!-- ✅ REMPLACER employee-link PAR employee-cell -->
+        <td>
+          <div class="employee-cell" (click)="openUserDetails(order.employeeId, $event)">
+            <div class="employee-avatar" [style.background]="getAvatarColor(order.employeeId)">
+              {{ getInitials(employeeNames[order.employeeId] || order.employeeId) }}
+            </div>
+            <div class="employee-info">
+              <span class="employee-name">{{ employeeNames[order.employeeId] || order.employeeId }}</span>
+              <small class="employee-id">{{ maskEmployeeId(order.employeeId) }}</small>
+            </div>
+            <i class="feather icon-chevron-right view-details-icon"></i>
+          </div>
+        </td>
 
-          <tbody>
-            <tr *ngFor="let order of paginatedOrders" (click)="viewOrder(order.id)">
-
-              <td class="order-id">#{{ order.id }}</td>
-
-              <td>
-                <span class="employee-link" (click)="openUserDetails(order.employeeId, $event)">
-                  {{ employeeNames[order.employeeId] || order.employeeId }}
-                </span>
-              </td>
-
-              <td class="amount text-end">
-                {{ formatCurrency(order.totalAmount) }}
-              </td>
-
-              <td>
-                <span [class]="'status-badge ' + getStatusBadgeClass(order.status)">
-                  {{ getStatusLabel(order.status) }}
-                </span>
-              </td>
-
-              <td>{{ formatDate(order.createdAt) }}</td>
-              <td>{{ formatDate(order.paymentDate) }}</td>
-              <td>{{ getMethodLabel(order.paymentMethod) }}</td>
-
-              <td class="text-center">
-                <button class="icon-btn primary" (click)="downloadPdf(order.id, $event)">
-                  <i class="feather icon-download"></i>
-                </button>
-              </td>
-
-            </tr>
-          </tbody>
-
-        </table>
-      </div>
-
+        <td class="amount text-end">{{ formatCurrency(order.totalAmount) }}</td>
+        <td>
+          <span [class]="'status-badge ' + getStatusBadgeClass(order.status)">
+            {{ getStatusLabel(order.status) }}
+          </span>
+        </td>
+        <td>{{ formatDate(order.createdAt) }}</td>
+        <td>{{ formatDate(order.paymentDate) }}</td>
+        <td>{{ getMethodLabel(order.paymentMethod) }}</td>
+        <td class="text-center">
+          <button class="icon-btn primary" (click)="downloadPdf(order.id, $event)">
+            <i class="feather icon-download"></i>
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
       <!-- PAGINATION -->
       <div *ngIf="!loading && filteredOrders.length > 0" class="pagination-section">
 

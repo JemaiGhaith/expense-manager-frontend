@@ -1,99 +1,272 @@
-/* ===== NAV CONTENT ===== */
-:host {
-  display: block;
-  height: 100%;
-  
-  ng-scrollbar {
-    --scrollbar-size: 4px;
-    --scrollbar-thumb-color: #cbd5e1;
-    --scrollbar-thumb-hover-color: #94a3b8;
-    --scrollbar-border-radius: 4px;
-  }
-}
-
-.navbar-content {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  
-  .nav.pcoded-inner-navbar {
-    flex: 1;
+/* ===== STYLES DE NAVIGATION ===== */
+:host ::ng-deep {
+  .nav {
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
   
-  /* Carte d'aide */
-  app-card {
-    display: block;
-    margin: 1rem;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-    transition: all 0.3s ease;
+  .pcoded-inner-navbar {
+    padding: 0.5rem 0;
     
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(222, 81, 26, 0.08);
-    }
-    
-    .card-body {
-      text-align: center;
-      padding: 1.5rem 1rem;
-      background: linear-gradient(135deg, #ffffff, #f8fafc);
+    /* Éléments de menu */
+    .nav-item {
+      position: relative;
+      margin: 0.15rem 0.5rem;
+      border-radius: 10px;
+      transition: all 0.2s ease;
       
-      i.feather-icon-sunset {
-        font-size: 2.5rem;
-        color: #de511a;
-        background: rgba(222, 81, 26, 0.1);
-        padding: 0.8rem;
-        border-radius: 50%;
-        margin-bottom: 1rem;
+      &.pcoded-hasmenu {
+        position: relative;
+        
+        > .nav-link {
+          position: relative;
+          padding-right: 2.5rem !important;
+          
+          &::after {
+            content: '\e844';
+            font-family: 'feather';
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8rem;
+            color: #000000; /* Changé de #494a4c à noir */
+            transition: all 0.2s ease;
+          }
+        }
+        
+        &.active > .nav-link::after,
+        &.pcoded-trigger > .nav-link::after {
+          transform: translateY(-50%) rotate(90deg);
+          color: #de511a;
+        }
       }
       
-      h6 {
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: #1e293b;
-        margin-bottom: 0.5rem;
-      }
-      
-      p {
-        font-size: 0.75rem;
-        color: #64748b;
-        margin-bottom: 1rem;
-        line-height: 1.5;
-        padding: 0 0.5rem;
-      }
-      
-      .btn-primary {
-        background: linear-gradient(135deg, #de511a, #f17815);
-        border: none;
-        padding: 0.4rem 1.2rem;
-        border-radius: 30px;
-        font-size: 0.8rem;
-        font-weight: 500;
+      .nav-link {
+        display: flex;
+        align-items: center;
+        padding: 0.7rem 1rem;
+        color: #475569;
+        border-radius: 8px;
         transition: all 0.2s ease;
-        box-shadow: 0 4px 8px rgba(222, 81, 26, 0.2);
+        text-decoration: none;
+        cursor: pointer;
+        font-size: 0.9rem;
+        
+        .pcoded-micon {
+          margin-right: 0.75rem;
+          min-width: 24px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          
+          i {
+            font-size: 1.2rem;
+            color: #64748b;
+            transition: all 0.2s ease;
+          }
+        }
+        
+        .pcoded-mtext {
+          font-weight: 500;
+          flex: 1;
+        }
+        
+        .pcoded-badge {
+          margin-left: auto;
+          padding: 3px 8px;
+          border-radius: 4px;
+          font-size: 11px;
+          font-weight: 600;
+          color: #fff;
+          
+          &.badge-success {
+            background-color: #2ca87f;
+          }
+          
+          &.badge-warning {
+            background-color: #fe9a2e;
+          }
+          
+          &.badge-secondary {
+            background-color: #6c757d;
+          }
+        }
         
         &:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 12px rgba(222, 81, 26, 0.3);
+          background: rgba(222, 81, 26, 0.05);
+          color: #de511a;
+          
+          .pcoded-micon i {
+            color: #de511a;
+          }
+        }
+      }
+      
+      /* État actif */
+      &.active {
+        > .nav-link {
+          box-shadow: 0 4px 10px rgba(222, 81, 26, 0.25);
+          
+          .pcoded-micon i {
+            color: rgb(212, 10, 10);
+          }
+          
+          &::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 20px;
+            background: white;
+            border-radius: 0 4px 4px 0;
+          }
+        }
+        
+        &.pcoded-hasmenu > .nav-link::after {
+          color: 000000 !important; /* Gardé blanc pour l'état actif */
+        }
+      }
+      
+      /* Sous-menus */
+      .pcoded-submenu {
+        list-style: none;
+        padding: 0.25rem 0 0.25rem 2.5rem;
+        margin: 0;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        
+        &.active {
+          max-height: 500px;
+        }
+        
+        .nav-item {
+          margin: 0.1rem 0;
+          
+          .nav-link {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            
+            &::before {
+              content: '';
+              position: absolute;
+              left: -0.5rem;
+              width: 4px;
+              height: 4px;
+              border-radius: 50%;
+              background: #a7aeb7;
+              transition: all 0.2s ease;
+            }
+            
+            &:hover::before {
+              transform: scale(1.2);
+              left: -0.3rem;
+            }
+            
+            &.active::before {
+              transform: scale(1.3);
+              left: -0.3rem;
+            }
+            
+            .pcoded-micon {
+              display: none;
+            }
+          }
+        }
+      }
+      
+      /* État ouvert du sous-menu */
+      &.pcoded-trigger {
+        .pcoded-submenu {
+          max-height: 500px;
+        }
+        
+        > .nav-link {
+          background: #f8fafc;
+          
+          .pcoded-micon i {
+            color: #de511a;
+          }
+          
+          /* La flèche reste noire par défaut, mais devient orange au survol ? */
+          &::after {
+            color: #000000; /* Noir par défaut */
+          }
+          
+          &:hover::after {
+            color: #de511a; /* Orange au survol */
+          }
         }
       }
     }
+    
+    /* Titres de section (nav-group) */
+    .pcoded-menu-caption {
+      padding: 1rem 1rem 0.25rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #000000;
+      list-style: none;
+      
+      label {
+        margin: 0;
+        cursor: default;
+      }
+    }
   }
   
-  /* Version */
-  .version {
-    text-align: center;
-    padding: 1rem;
-    margin-top: auto;
+  /* Animation pour les sous-menus */
+  .pcoded-submenu {
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  /* État collapsed */
+  .navbar-collapsed .pcoded-inner-navbar {
+    .nav-item {
+      .nav-link {
+        padding: 0.7rem;
+        justify-content: center;
+        
+        .pcoded-micon {
+          margin-right: 0;
+          
+          i {
+            font-size: 1.3rem;
+          }
+        }
+        
+        .pcoded-mtext {
+          display: none;
+        }
+        
+        &::after {
+          display: none;
+        }
+      }
+      
+      .pcoded-submenu {
+        display: none;
+      }
+      
+      &.pcoded-hasmenu > .nav-link::after {
+        display: none;
+      }
+    }
     
-    label {
-      font-size: 0.7rem;
-      color: #94a3b8;
-      background: #f1f5f9;
-      padding: 0.2rem 1rem;
-      border-radius: 30px;
-      cursor: default;
+    .pcoded-menu-caption label {
+      display: block;
+      text-align: center;
+      font-size: 0.6rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }
@@ -121,3 +294,22 @@
   }
 }
 
+.pcoded-navbar {
+  width: 320px !important; /* Au lieu de 264px par défaut */
+  transition: width 0.2s ease;
+}
+
+/* Ajuster le contenu principal quand la navbar est ouverte */
+.pcoded-content {
+  margin-left: 320px !important;
+  transition: margin-left 0.2s ease;
+}
+
+/* Version collapsed */
+.pcoded-navbar.navbar-collapsed {
+  width: 80px !important;
+  
+  + .pcoded-content {
+    margin-left: 80px !important;
+  }
+}
