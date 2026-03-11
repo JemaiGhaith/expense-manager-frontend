@@ -112,6 +112,17 @@ export class AddNote implements OnInit {
   draftLineFiles: { index: number, fileName: string, fileType: string }[] = [];
   draftAccordFile: { fileName: string, fileType: string } | null = null;
 
+
+  // ── Alertes doublons IA ──────────────────────────────────
+  duplicateWarnings: {
+    filename: string;
+    matchedFile: string;
+    confidence: number;
+    reason: string;
+  }[] = [];
+  isCheckingDuplicate = false;
+
+
   private readonly TUNISIA_HOLIDAYS = [
     '01-01', '14-01', '20-03', '09-04', '01-05',
     '25-07', '13-08', '15-10', '17-12'
@@ -262,83 +273,83 @@ export class AddNote implements OnInit {
   // ====================
   // CHARGEMENT NOTE POUR ÉDITION
   // ====================
- loadNoteForEdit(noteId: number): void {
-  forkJoin({
-    note: this.expenseApi.getExpenseNoteById(noteId),
-    lines: this.expenseApi.getExpenseLines(noteId)
-  }).subscribe({
-    next: ({ note, lines }) => {
-      this.expenseNoteForm.patchValue({
-        projectId: note.projectId,
-        noteDescription: note.noteDescription || ''
-      });
-
-      while (this.expenseLines.length > 0) {
-        this.expenseLines.removeAt(0);
-      }
-
-      lines.forEach((line: any) => {
-        const lineGroup = this.createExpenseLine(line.categoryId, line.id);
-
-        const patchValues: any = {
-          amount: this.convertFromTNDToCurrent(line.amount),
-          expenseDate: line.expenseDate,
-          description: line.description || ''
-        };
-
-        const fields = this.getCategoryFields(line.categoryId);
-        
-        // ✅ Meilleur mapping des champs dynamiques
-        fields.forEach(field => {
-          // Essayer différentes variantes du nom de champ
-          const possibleKeys = [
-            field.fieldName,                                   // camelCase
-            field.fieldName.toLowerCase(),                     // lowercase
-            field.fieldName.replace(/([A-Z])/g, '_$1').toLowerCase(), // snake_case
-            field.fieldName.toLowerCase().replace(/[^a-z0-9]/g, '') // sans séparateurs
-          ];
-          
-          for (const key of possibleKeys) {
-            if (line[key] !== undefined) {
-              patchValues[field.fieldName] = line[key];
-              console.log(`✅ Mappé ${field.fieldName} =`, line[key]);
-              break;
-            }
-          }
+  loadNoteForEdit(noteId: number): void {
+    forkJoin({
+      note: this.expenseApi.getExpenseNoteById(noteId),
+      lines: this.expenseApi.getExpenseLines(noteId)
+    }).subscribe({
+      next: ({ note, lines }) => {
+        this.expenseNoteForm.patchValue({
+          projectId: note.projectId,
+          noteDescription: note.noteDescription || ''
         });
 
-        lineGroup.patchValue(patchValues);
-        this.expenseLines.push(lineGroup);
-        this.originalAmountsInTND.set(this.expenseLines.length - 1, line.amount);
-      });
+        while (this.expenseLines.length > 0) {
+          this.expenseLines.removeAt(0);
+        }
 
-      if (note.accordPath) {
-        this.existingAccordPath = note.accordPath;
-        this.justificatifsCheckboxes.patchValue({ 
-          accordAdded: true, 
-          accordReadable: true 
-        }, { emitEvent: false });
+        lines.forEach((line: any) => {
+          const lineGroup = this.createExpenseLine(line.categoryId, line.id);
+
+          const patchValues: any = {
+            amount: this.convertFromTNDToCurrent(line.amount),
+            expenseDate: line.expenseDate,
+            description: line.description || ''
+          };
+
+          const fields = this.getCategoryFields(line.categoryId);
+
+          // ✅ Meilleur mapping des champs dynamiques
+          fields.forEach(field => {
+            // Essayer différentes variantes du nom de champ
+            const possibleKeys = [
+              field.fieldName,                                   // camelCase
+              field.fieldName.toLowerCase(),                     // lowercase
+              field.fieldName.replace(/([A-Z])/g, '_$1').toLowerCase(), // snake_case
+              field.fieldName.toLowerCase().replace(/[^a-z0-9]/g, '') // sans séparateurs
+            ];
+
+            for (const key of possibleKeys) {
+              if (line[key] !== undefined) {
+                patchValues[field.fieldName] = line[key];
+                console.log(`✅ Mappé ${field.fieldName} =`, line[key]);
+                break;
+              }
+            }
+          });
+
+          lineGroup.patchValue(patchValues);
+          this.expenseLines.push(lineGroup);
+          this.originalAmountsInTND.set(this.expenseLines.length - 1, line.amount);
+        });
+
+        if (note.accordPath) {
+          this.existingAccordPath = note.accordPath;
+          this.justificatifsCheckboxes.patchValue({
+            accordAdded: true,
+            accordReadable: true
+          }, { emitEvent: false });
+        }
+
+        this.existingFacturePaths = lines
+          .map((l: any) => l.justificatifPath)
+          .filter((path: string) => path);
+
+        if (this.existingFacturePaths.length > 0) {
+          this.justificatifsCheckboxes.patchValue({
+            facturesReadable: true
+          }, { emitEvent: false });
+        }
+
+        this.updateFacturesAddedCheckbox();
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement note pour édition:', err);
+        this.showError('Impossible de charger la note pour modification');
+        this.router.navigate(['/Myexpense-notes']);
       }
-
-      this.existingFacturePaths = lines
-        .map((l: any) => l.justificatifPath)
-        .filter((path: string) => path);
-
-      if (this.existingFacturePaths.length > 0) {
-        this.justificatifsCheckboxes.patchValue({ 
-          facturesReadable: true 
-        }, { emitEvent: false });
-      }
-
-      this.updateFacturesAddedCheckbox();
-    },
-    error: (err) => {
-      console.error('❌ Erreur chargement note pour édition:', err);
-      this.showError('Impossible de charger la note pour modification');
-      this.router.navigate(['/Myexpense-notes']);
-    }
-  });
-}
+    });
+  }
   // ====================
   // CURRENCY METHODS
   // ====================
@@ -527,11 +538,11 @@ export class AddNote implements OnInit {
     Object.keys(group.controls).forEach(key => {
       const lowerKey = key.toLowerCase();
       if (lowerKey.includes('debut') || lowerKey.includes('depart') ||
-          lowerKey.includes('arrivee') || lowerKey.includes('start')) {
+        lowerKey.includes('arrivee') || lowerKey.includes('start')) {
         startDateField = key;
       }
       if (lowerKey.includes('fin') || lowerKey.includes('retour') ||
-          lowerKey.includes('end')) {
+        lowerKey.includes('end')) {
         endDateField = key;
       }
     });
@@ -643,7 +654,7 @@ export class AddNote implements OnInit {
     this.expenseApi.getProjects().subscribe({
       next: (data: any[]) => {
         this.projects = data
-          .filter(project => 
+          .filter(project =>
             project.status?.toUpperCase() === 'ACTIF'
           )
           .map(({ id, name, code }) => ({ id, name, code }));
@@ -764,12 +775,12 @@ export class AddNote implements OnInit {
     const lowerFieldName = fieldName.toLowerCase();
 
     if (lowerFieldName.includes('debut') || lowerFieldName.includes('arrivee') ||
-        lowerFieldName.includes('depart') || lowerFieldName.includes('start')) {
+      lowerFieldName.includes('depart') || lowerFieldName.includes('start')) {
       return this.startDateValidator;
     }
 
     if (lowerFieldName.includes('fin') || lowerFieldName.includes('retour') ||
-        lowerFieldName.includes('end')) {
+      lowerFieldName.includes('end')) {
       return this.endDateValidator;
     }
 
@@ -843,15 +854,15 @@ export class AddNote implements OnInit {
     const hasStartDate = fields.some(f =>
       f.fieldType === 'DATE' &&
       (f.fieldName.toLowerCase().includes('debut') ||
-       f.fieldName.toLowerCase().includes('depart') ||
-       f.fieldName.toLowerCase().includes('arrivee') ||
-       f.fieldName.toLowerCase().includes('start'))
+        f.fieldName.toLowerCase().includes('depart') ||
+        f.fieldName.toLowerCase().includes('arrivee') ||
+        f.fieldName.toLowerCase().includes('start'))
     );
     const hasEndDate = fields.some(f =>
       f.fieldType === 'DATE' &&
       (f.fieldName.toLowerCase().includes('fin') ||
-       f.fieldName.toLowerCase().includes('retour') ||
-       f.fieldName.toLowerCase().includes('end'))
+        f.fieldName.toLowerCase().includes('retour') ||
+        f.fieldName.toLowerCase().includes('end'))
     );
 
     if (hasStartDate && hasEndDate) {
@@ -906,15 +917,15 @@ export class AddNote implements OnInit {
       const hasStartDate = fields.some(f =>
         f.fieldType === 'DATE' &&
         (f.fieldName.toLowerCase().includes('debut') ||
-         f.fieldName.toLowerCase().includes('depart') ||
-         f.fieldName.toLowerCase().includes('arrivee') ||
-         f.fieldName.toLowerCase().includes('start'))
+          f.fieldName.toLowerCase().includes('depart') ||
+          f.fieldName.toLowerCase().includes('arrivee') ||
+          f.fieldName.toLowerCase().includes('start'))
       );
       const hasEndDate = fields.some(f =>
         f.fieldType === 'DATE' &&
         (f.fieldName.toLowerCase().includes('fin') ||
-         f.fieldName.toLowerCase().includes('retour') ||
-         f.fieldName.toLowerCase().includes('end'))
+          f.fieldName.toLowerCase().includes('retour') ||
+          f.fieldName.toLowerCase().includes('end'))
       );
 
       if (hasStartDate && hasEndDate) {
@@ -939,11 +950,27 @@ export class AddNote implements OnInit {
     return this.lineFiles.get(index) || null;
   }
 
+  /*  removeLineFile(index: number): void {
+      this.lineFiles.delete(index);
+      this.updateFacturesAddedCheckbox();
+      // Décocher la case de lisibilité (car modification)
+      this.justificatifsCheckboxes.patchValue({ facturesReadable: false }, { emitEvent: false });
+    }*/
   removeLineFile(index: number): void {
+    const file = this.lineFiles.get(index);
+
+    // Supprimer le warning IA associé si existant
+    if (file) {
+      this.duplicateWarnings = this.duplicateWarnings.filter(
+        w => w.filename !== file.name
+      );
+    }
+
     this.lineFiles.delete(index);
     this.updateFacturesAddedCheckbox();
-    // Décocher la case de lisibilité (car modification)
-    this.justificatifsCheckboxes.patchValue({ facturesReadable: false }, { emitEvent: false });
+    this.justificatifsCheckboxes.patchValue(
+      { facturesReadable: false }, { emitEvent: false }
+    );
   }
 
   private updateFacturesAddedCheckbox(): void {
@@ -1001,7 +1028,7 @@ export class AddNote implements OnInit {
     }
   }
 
-  private validateAndAddFile(file: File, lineIndex: number): void {
+  /*private validateAndAddFile(file: File, lineIndex: number): void {
     const maxSize = 10 * 1024 * 1024;
     const validTypes = [
       'application/pdf', 'image/jpeg', 'image/jpg', 'image/png',
@@ -1020,6 +1047,79 @@ export class AddNote implements OnInit {
     // Décocher la case de lisibilité (car nouveau fichier)
     this.justificatifsCheckboxes.patchValue({ facturesReadable: false }, { emitEvent: false });
   }
+*/
+
+ private validateAndAddFile(file: File, lineIndex: number): void {
+  const maxSize = 10 * 1024 * 1024;
+  const validTypes = [
+    'application/pdf', 'image/jpeg', 'image/jpg', 'image/png',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ];
+
+  if (file.size > maxSize) {
+    this.showError('Fichier trop volumineux. Taille max: 10MB');
+    return;
+  }
+  if (!validTypes.includes(file.type)) {
+    this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
+    return;
+  }
+
+  // ✅ Supprimer le warning de l'ANCIEN fichier à cette ligne
+  const oldFile = this.lineFiles.get(lineIndex);
+  if (oldFile) {
+    this.duplicateWarnings = this.duplicateWarnings.filter(
+      w => w.filename !== oldFile.name
+    );
+  }
+
+  // Ajouter le nouveau fichier
+  this.lineFiles.set(lineIndex, file);
+  this.updateFacturesAddedCheckbox();
+  this.justificatifsCheckboxes.patchValue(
+    { facturesReadable: false }, { emitEvent: false }
+  );
+
+  // Lancer la vérification IA pour le nouveau fichier
+  this.checkDuplicateIA(file, lineIndex);
+}
+
+
+  private checkDuplicateIA(file: File, lineIndex: number): void {
+    this.isCheckingDuplicate = true;
+
+    // Supprimer l'éventuel warning précédent pour cette ligne
+    this.duplicateWarnings = this.duplicateWarnings.filter(
+      w => w.filename !== file.name
+    );
+
+    console.log(`🤖 [IA] Vérification doublon pour: ${file.name}`);
+
+    this.expenseApi.checkDuplicateWithAI(file).subscribe({
+      next: (result: any) => {
+        this.isCheckingDuplicate = false;
+        console.log('🤖 [IA] Résultat:', result);
+
+        if (result?.isDuplicate === true || result?.duplicate === true) {
+          this.duplicateWarnings.push({
+            filename: file.name,
+            matchedFile: result.matchedFile || 'fichier inconnu',
+            confidence: result.confidence || 0,
+            reason: result.reason || 'Doublon détecté'
+          });
+          console.warn(`⚠️ DOUBLON IA détecté: ${file.name}`);
+        } else {
+          console.log(`✅ Pas de doublon pour: ${file.name}`);
+        }
+      },
+      error: (err) => {
+        this.isCheckingDuplicate = false;
+        console.warn('⚠️ Service IA indisponible:', err.message);
+      }
+    });
+  }
+
 
   // ====================
   // MÉTHODES POUR L'ACCORD
@@ -1074,18 +1174,18 @@ export class AddNote implements OnInit {
 
     this.accordFile = file;
     this.accordFileName = file.name;
-    this.justificatifsCheckboxes.patchValue({ 
-      accordAdded: true, 
-      accordReadable: false 
+    this.justificatifsCheckboxes.patchValue({
+      accordAdded: true,
+      accordReadable: false
     });
   }
 
   removeAccordFile(): void {
     this.accordFile = null;
     this.accordFileName = '';
-    this.justificatifsCheckboxes.patchValue({ 
-      accordAdded: false, 
-      accordReadable: false 
+    this.justificatifsCheckboxes.patchValue({
+      accordAdded: false,
+      accordReadable: false
     });
   }
 
@@ -1200,6 +1300,99 @@ export class AddNote implements OnInit {
   // ====================
   // SOUMISSION
   // ====================
+
+  /* async onSubmit(): Promise<void> {
+     console.log('Début de la soumission...');
+     console.log('Employee ID utilisé:', this.getEmployeeId());
+ 
+     this.markAllFormGroupsTouched(this.expenseNoteForm);
+ 
+     if (!this.isAllJustificatifsPresent()) {
+       this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
+       return;
+     }
+ 
+     if (!this.editingNoteId && !this.accordFile) {
+       this.showError('Veuillez ajouter l\'accord de la société');
+       return;
+     }
+ 
+     if (!this.areConfirmationsChecked) {
+       this.showError('Veuillez cocher toutes les cases de confirmation');
+       return;
+     }
+ 
+     if (!this.expenseNoteForm.valid) {
+       this.showError('Veuillez corriger les erreurs dans le formulaire');
+       return;
+     }
+ 
+     this.isSubmitting = true;
+ // ── Vérification warnings doublons IA ───────────────────
+ if (this.duplicateWarnings.length > 0) {
+   const warningText = this.duplicateWarnings.map(w =>
+     `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
+   ).join('\n\n');
+ 
+   const continuer = confirm(
+     `⚠️ ALERTE IA - DOUBLON DÉTECTÉ\n\n${warningText}\n\nVoulez-vous quand même soumettre la note ?`
+   );
+ 
+   if (!continuer) {
+     return; // L'employé annule
+   }
+ }
+ 
+ this.isSubmitting = true;
+ 
+ 
+     try {
+       const formData = this.prepareFormDataForBackend();
+ 
+       let request;
+       if (this.editingNoteId) {
+         request = this.expenseApi.updateExpenseNoteWithFiles(
+           this.editingNoteId,
+           this.currentEmployeeId,
+           formData
+         );
+       } else {
+         request = this.expenseApi.submitExpenseNoteWithFiles(formData);
+       }
+ 
+       request.subscribe({
+         next: (response) => {
+           this.isSubmitting = false;
+           this.showSuccess(
+             this.editingNoteId
+               ? '✅ Note modifiée avec succès!'
+               : '✅ Note de frais soumise avec succès!'
+           );
+           this.resetForm();
+           this.loadMyNotesForNotifications();
+           localStorage.removeItem('expenseNoteDraft');
+           this.router.navigate(['/Myexpense-notes']);
+         },
+         error: (err) => {
+           this.isSubmitting = false;
+           console.error('Erreur lors de la soumission:', err);
+           let errorMessage = 'Erreur lors de la soumission de la note';
+           if (err.error?.message) errorMessage = err.error.message;
+           else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
+           else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
+           else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
+           else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
+           this.showError(errorMessage);
+         }
+       });
+     } catch (error) {
+       this.isSubmitting = false;
+       console.error('Erreur lors de la préparation des données:', error);
+       this.showError('Erreur lors de la préparation des données');
+     }
+   }
+ */
+
   async onSubmit(): Promise<void> {
     console.log('Début de la soumission...');
     console.log('Employee ID utilisé:', this.getEmployeeId());
@@ -1226,6 +1419,22 @@ export class AddNote implements OnInit {
       return;
     }
 
+    // ✅ Vérification doublons AVANT isSubmitting
+    if (this.duplicateWarnings.length > 0) {
+      const warningText = this.duplicateWarnings.map(w =>
+        `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
+      ).join('\n\n');
+
+      const continuer = confirm(
+        `⚠️ ALERTE IA - DOUBLON DÉTECTÉ\n\n${warningText}\n\nVoulez-vous quand même soumettre la note ?`
+      );
+
+      if (!continuer) {
+        return;
+      }
+    }
+
+    // ✅ isSubmitting = true UNE SEULE FOIS ici
     this.isSubmitting = true;
 
     try {
@@ -1274,69 +1483,70 @@ export class AddNote implements OnInit {
     }
   }
 
-private prepareFormDataForBackend(): FormData {
-  const formData = new FormData();
 
-  const note: ExpenseNote = {
-    employeeId: this.currentEmployeeId,
-    projectId: +this.expenseNoteForm.get('projectId')?.value,
-    status: ExpenseStatus.EN_ATTENTE,
-    totalAmount: this.calculateTotalAmountInTND(),
-    noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
-  };
+  private prepareFormDataForBackend(): FormData {
+    const formData = new FormData();
 
-  const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
-    const line = l as FormGroup;
-    const categoryId = +line.get('categoryId')?.value;
-    const fields = this.getCategoryFields(categoryId);
-
-    let amountInTND = this.originalAmountsInTND.get(index);
-    if (!amountInTND) {
-      const displayAmount = line.get('amount')?.value;
-      amountInTND = this.convertFromCurrentToTND(displayAmount);
-      this.originalAmountsInTND.set(index, amountInTND);
-    }
-
-    const lineData: any = {
-      id: line.get('id')?.value,
-      categoryId: categoryId,
-      amount: amountInTND,
-      expenseDate: line.get('expenseDate')?.value,
-      description: line.get('description')?.value || '',
-      originalCurrency: this.currentCurrency?.code || 'TND'
+    const note: ExpenseNote = {
+      employeeId: this.currentEmployeeId,
+      projectId: +this.expenseNoteForm.get('projectId')?.value,
+      status: ExpenseStatus.EN_ATTENTE,
+      totalAmount: this.calculateTotalAmountInTND(),
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
     };
 
-    fields.forEach(field => {
-      const value = line.get(field.fieldName)?.value;
-      console.log(`Ligne ${index} - champ ${field.fieldName} =`, value);
-      lineData[field.fieldName] = value || null;
+    const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
+      const line = l as FormGroup;
+      const categoryId = +line.get('categoryId')?.value;
+      const fields = this.getCategoryFields(categoryId);
+
+      let amountInTND = this.originalAmountsInTND.get(index);
+      if (!amountInTND) {
+        const displayAmount = line.get('amount')?.value;
+        amountInTND = this.convertFromCurrentToTND(displayAmount);
+        this.originalAmountsInTND.set(index, amountInTND);
+      }
+
+      const lineData: any = {
+        id: line.get('id')?.value,
+        categoryId: categoryId,
+        amount: amountInTND,
+        expenseDate: line.get('expenseDate')?.value,
+        description: line.get('description')?.value || '',
+        originalCurrency: this.currentCurrency?.code || 'TND'
+      };
+
+      fields.forEach(field => {
+        const value = line.get(field.fieldName)?.value;
+        console.log(`Ligne ${index} - champ ${field.fieldName} =`, value);
+        lineData[field.fieldName] = value || null;
+      });
+
+      return lineData;
     });
 
-    return lineData;
-  });
+    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
 
-  formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
-  formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
+    if (this.accordFile) {
+      formData.append('accordFile', this.accordFile);
+    }
 
-  if (this.accordFile) {
-    formData.append('accordFile', this.accordFile);
+    // ✅ POUR LA CRÉATION - utiliser 'factureFiles' (comme attendu par uploadExpense)
+    if (!this.editingNoteId) {
+      this.lineFiles.forEach((file) => {
+        formData.append('factureFiles', file);
+      });
+    }
+    // ✅ POUR LA MODIFICATION - utiliser 'factureFile_' + index (comme attendu par updateExpense)
+    else {
+      this.lineFiles.forEach((file, index) => {
+        formData.append('factureFile_' + index, file);
+      });
+    }
+
+    return formData;
   }
-
-  // ✅ POUR LA CRÉATION - utiliser 'factureFiles' (comme attendu par uploadExpense)
-  if (!this.editingNoteId) {
-    this.lineFiles.forEach((file) => {
-      formData.append('factureFiles', file);
-    });
-  } 
-  // ✅ POUR LA MODIFICATION - utiliser 'factureFile_' + index (comme attendu par updateExpense)
-  else {
-    this.lineFiles.forEach((file, index) => {
-      formData.append('factureFile_' + index, file);
-    });
-  }
-
-  return formData;
-}
 
   private getEmployeeId(): string {
     const id = localStorage.getItem('employeeId');
@@ -1388,68 +1598,80 @@ private prepareFormDataForBackend(): FormData {
     return this.expenseApi.getFileName(path);
   }
   // ====================
-// UTILITAIRES D'ARRONDI
-// ====================
-private roundToCurrency(amount: number): number {
-  if (!this.currentCurrency) return amount;
-  const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
-  return Math.round(amount * factor) / factor;
-}
-
-roundAmount(index: number): void {
-  const line = this.expenseLines.at(index) as FormGroup;
-  const amountControl = line.get('amount');
-  if (amountControl && amountControl.value) {
-    const rounded = this.roundToCurrency(amountControl.value);
-    amountControl.setValue(rounded, { emitEvent: false });
-    // Recalculer le TND si nécessaire
-    const amountInTND = this.convertFromCurrentToTND(rounded);
-    this.originalAmountsInTND.set(index, amountInTND);
+  // UTILITAIRES D'ARRONDI
+  // ====================
+  private roundToCurrency(amount: number): number {
+    if (!this.currentCurrency) return amount;
+    const factor = Math.pow(10, this.currentCurrency.decimalPlaces);
+    return Math.round(amount * factor) / factor;
   }
-}
 
-// Modifier convertFromTNDToCurrent
-convertFromTNDToCurrent(amountInTND: number): number {
-  if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
-    return this.roundToCurrency(amountInTND);
-  }
-  const converted = this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
-  return this.roundToCurrency(converted);
-}
-
-// Getter pour le titre du header
-get headerNavTitle(): string {
-  return this.editingNoteId ? 'Modifier la note de frais' : 'Ajouter une note de frais';
-}
-get justificatifsProgress(): { completed: number; total: number; percentage: number } {
-  const totalLines = this.expenseLines.length;
-  // Total requis : fichiers des lignes + fichier accord + case accordReadable + case facturesReadable
-  const totalRequired = totalLines + 3;
-  let completed = 0;
-
-  // Compter les lignes avec un justificatif (nouveau ou existant en édition)
-  for (let i = 0; i < totalLines; i++) {
-    if (this.lineFiles.has(i) || (this.editingNoteId && this.existingFacturePaths[i])) {
-      completed++;
+  roundAmount(index: number): void {
+    const line = this.expenseLines.at(index) as FormGroup;
+    const amountControl = line.get('amount');
+    if (amountControl && amountControl.value) {
+      const rounded = this.roundToCurrency(amountControl.value);
+      amountControl.setValue(rounded, { emitEvent: false });
+      // Recalculer le TND si nécessaire
+      const amountInTND = this.convertFromCurrentToTND(rounded);
+      this.originalAmountsInTND.set(index, amountInTND);
     }
   }
 
-  // Compter le fichier accord (nouveau ou existant en édition)
-  if (this.accordFile || (this.editingNoteId && this.existingAccordPath)) {
-    completed++;
+  // Modifier convertFromTNDToCurrent
+  convertFromTNDToCurrent(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
+      return this.roundToCurrency(amountInTND);
+    }
+    const converted = this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+    return this.roundToCurrency(converted);
   }
 
-  // Compter la case accordReadable
-  if (this.justificatifsCheckboxes?.get('accordReadable')?.value) {
-    completed++;
+  // Getter pour le titre du header
+  get headerNavTitle(): string {
+    return this.editingNoteId ? 'Modifier la note de frais' : 'Ajouter une note de frais';
+  }
+  get justificatifsProgress(): { completed: number; total: number; percentage: number } {
+    const totalLines = this.expenseLines.length;
+    // Total requis : fichiers des lignes + fichier accord + case accordReadable + case facturesReadable
+    const totalRequired = totalLines + 3;
+    let completed = 0;
+
+    // Compter les lignes avec un justificatif (nouveau ou existant en édition)
+    for (let i = 0; i < totalLines; i++) {
+      if (this.lineFiles.has(i) || (this.editingNoteId && this.existingFacturePaths[i])) {
+        completed++;
+      }
+    }
+
+    // Compter le fichier accord (nouveau ou existant en édition)
+    if (this.accordFile || (this.editingNoteId && this.existingAccordPath)) {
+      completed++;
+    }
+
+    // Compter la case accordReadable
+    if (this.justificatifsCheckboxes?.get('accordReadable')?.value) {
+      completed++;
+    }
+
+    // Compter la case facturesReadable
+    if (this.justificatifsCheckboxes?.get('facturesReadable')?.value) {
+      completed++;
+    }
+
+    const percentage = totalRequired > 0 ? (completed / totalRequired) * 100 : 0;
+    return { completed, total: totalRequired, percentage };
   }
 
-  // Compter la case facturesReadable
-  if (this.justificatifsCheckboxes?.get('facturesReadable')?.value) {
-    completed++;
+  getDuplicateWarning(lineIndex: number): {
+    filename: string;
+    matchedFile: string;
+    confidence: number;
+    reason: string;
+  } | null {
+    const file = this.lineFiles.get(lineIndex);
+    if (!file) return null;
+    return this.duplicateWarnings.find(w => w.filename === file.name) || null;
   }
 
-  const percentage = totalRequired > 0 ? (completed / totalRequired) * 100 : 0;
-  return { completed, total: totalRequired, percentage };
-}
 }

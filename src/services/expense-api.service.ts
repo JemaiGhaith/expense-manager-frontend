@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { catchError, Observable, of } from 'rxjs';
 import { ExpenseLine, Project } from '../app/add-note/add-note';
 import { Category, ExpenseNote } from '../app/model/expense-note.model';
 
@@ -324,6 +324,36 @@ getNotesByStatus(status: string): Observable<ExpenseNote[]> {
   return this.http.get<ExpenseNote[]>(
     `${this.BASE_URL}/expenses/status/${status}`,
     this.getHeaders()
+  );
+}
+
+
+// =====================
+// AI DUPLICATE CHECK
+// =====================
+checkDuplicateWithAI(file: File): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('employeeId', employeeId);
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/check-duplicate`,
+    formData
+  ).pipe(
+    catchError(err => {
+      console.warn('⚠️ AI service indisponible:', err);
+      return of({ isDuplicate: false, reason: 'Service IA indisponible' });
+    })
   );
 }
 }
