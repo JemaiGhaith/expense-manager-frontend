@@ -326,8 +326,6 @@ getNotesByStatus(status: string): Observable<ExpenseNote[]> {
     this.getHeaders()
   );
 }
-
-
 // =====================
 // AI DUPLICATE CHECK
 // =====================
@@ -348,12 +346,61 @@ checkDuplicateWithAI(file: File): Observable<any> {
 
   return this.http.post<any>(
     `${this.BASE_URL}/ai/check-duplicate`,
-    formData
+    formData,
+    { headers: headers }
   ).pipe(
     catchError(err => {
       console.warn('⚠️ AI service indisponible:', err);
       return of({ isDuplicate: false, reason: 'Service IA indisponible' });
     })
+  );
+}
+
+// ========== NOUVELLES MÉTHODES POUR ADMIN ==========
+
+/**
+ * Refus définitif par l'admin (commentaire obligatoire)
+ */
+adminRejectExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
+  return this.http.put<ExpenseNote>(
+    `${this.BASE_URL}/expenses/admin/reject/${noteId}?comment=${encodeURIComponent(comment)}`,
+    {},
+    this.getHeaders()
+  );
+}
+
+/**
+ * Remboursement par l'admin (commentaire optionnel)
+ */
+adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseNote> {
+  let url = `${this.BASE_URL}/expenses/admin/reimburse/${noteId}`;
+  if (comment && comment.trim()) {
+    url += `?comment=${encodeURIComponent(comment)}`;
+  }
+  return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
+}
+
+// ========== NOUVELLES MÉTHODES POUR MANAGER ==========
+
+/**
+ * Validation par le manager (commentaire optionnel)
+ */
+managerValidateExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+  return this.http.put<ExpenseNote>(
+    `${this.BASE_URL}/expenses/manager/validate/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+    {},
+    this.getHeaders()
+  );
+}
+
+/**
+ * Refus par le manager (commentaire obligatoire)
+ */
+managerRejectExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+  return this.http.put<ExpenseNote>(
+    `${this.BASE_URL}/expenses/manager/reject/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+    {},
+    this.getHeaders()
   );
 }
 }

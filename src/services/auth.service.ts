@@ -81,6 +81,7 @@ export class AuthService {
     }
   }
 
+
   private extractRolesFromToken(token: any): string[] {
     const roles: string[] = [];
     
@@ -255,6 +256,20 @@ export class AuthService {
       return null;
     }
   }
+  getUserId(): string | null {
+  // Essayer d'abord depuis localStorage
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    return employeeId;
+  }
   
+  // Sinon, essayer depuis le token
+  const token = this.keycloak.tokenParsed;
+  if (token && token['sub']) {
+    return token['sub'];
+  }
+  
+  return null;
+}
   
 }

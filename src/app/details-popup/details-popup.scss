@@ -647,3 +647,35 @@
   pointer-events: none;
   margin-bottom: 5px;
 }
+// Dans details-popup.scss
+.decision-comment-card {
+  &.comment-refused {
+    border-left: 4px solid #dc3545 !important;
+  }
+  
+  &.comment-approved {
+    border-left: 4px solid #28a745 !important;
+  }
+  
+  &.comment-pending {
+    border-left: 4px solid #ffc107 !important;
+  }
+  
+  .comment-text {
+    background-color: #f8f9fa;
+    position: relative;
+    
+    .quote-icon {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      opacity: 0.3;
+      font-size: 1.2rem;
+      color: #6c757d;
+    }
+    
+    p {
+      padding-left: 30px;
+    }
+  }
+}

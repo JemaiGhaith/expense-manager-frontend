@@ -71,13 +71,17 @@ export const NavigationItems: NavigationItem[] = [
         }
       },
       {
-        id: 'reimbursements-all',
-        title: 'Tous les ordres',
+        id: 'note-archive',
+        title: 'Archive des notes',
         type: 'item',
-        url: '/dashboard/reimbursements-all',
-        icon: 'feather icon-list',
+        url: '/dashboard/note-archive',
+        icon: 'feather icon-folder',
         classes: 'nav-item',
-        breadcrumbs: true
+        breadcrumbs: true,
+        badge: {
+          title: 'Finalisées',
+          type: 'badge badge-secondary'
+        }
       },
     ]
   },

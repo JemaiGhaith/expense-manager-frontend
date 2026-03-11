@@ -20,6 +20,7 @@ import { DepartmentAdminService } from '../../../../../../services/department-ad
 import { DepartmentDetailsPopupComponent } from '../../departments/department-details-popup.component';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
+import { NotificationService } from '../../../../../../services/notification.service';
 
 @Component({
   selector: 'app-validated-notes-list',
@@ -109,6 +110,7 @@ export class ValidatedNotesListComponent implements OnInit {
   selectedNoteForReject: ExpenseNote | null = null;
   rejectComment: string = '';
   isRejecting: boolean = false;
+  downloadingFile: string | null = null;
 
 
   constructor(
@@ -117,12 +119,14 @@ export class ValidatedNotesListComponent implements OnInit {
     private projectService: ProjectAdminService,
     private router: Router,
     private userService: UserApiService,  // ✅ Ajoutez cette ligne
-    private currencyService: CurrencyService
+    private currencyService: CurrencyService,
+    private notificationService: NotificationService  // ✅ AJOUTER
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
   }
   private departmentService = inject(DepartmentAdminService);
+  public expenseApi = inject(ExpenseApiService);
 
   ngOnInit(): void {
     this.initializeCurrency(); // ✅ AJOUTER CETTE LIGNE
@@ -183,36 +187,70 @@ export class ValidatedNotesListComponent implements OnInit {
   /**
    * Confirme le refus et appelle l'API
    */
-  confirmReject(): void {
-    if (!this.selectedNoteForReject) return;
+ // Dans validated-notes-list.component.ts - Modifier confirmReject()
 
-    this.isRejecting = true;
+confirmReject(): void {
+  if (!this.selectedNoteForReject) return;
 
-    const note = this.selectedNoteForReject;
-    const comment = this.rejectComment.trim() || 'Refusé sans commentaire';
-
-    this.expenseApiService.refuseExpenseNote(note.id!, comment).subscribe({
-      next: () => {
-        this.isRejecting = false;
-        this.closeRejectModal();
-        this.loadValidatedNotes(); // Recharger la liste
-
-        // Fermer le popup de détails si c'est la même note
-        if (this.selectedNote?.id === note.id) {
-          this.closeDetails();
-        }
-
-        // Afficher une notification de succès (optionnel)
-        this.showSuccessNotification('Note refusée avec succès');
-      },
-      error: (err) => {
-        console.error('❌ Erreur rejet:', err);
-        this.isRejecting = false;
-        this.showErrorNotification('Erreur lors du refus de la note');
-      }
-    });
+  // ✅ Commentaire obligatoire pour le refus admin
+  const comment = this.rejectComment.trim();
+  if (!comment) {
+    this.showErrorNotification('Le commentaire est obligatoire pour le refus');
+    return;
   }
 
+  this.isRejecting = true;
+  const note = this.selectedNoteForReject;
+  const adminName = localStorage.getItem('username') || 'Administrateur';
+
+  // ✅ Utiliser le nouvel endpoint admin
+  this.expenseApiService.adminRejectExpenseNote(note.id!, comment).subscribe({
+    next: (updatedNote: ExpenseNote) => {
+      this.isRejecting = false;
+      this.closeRejectModal();
+      this.loadValidatedNotes();
+      
+      // ✅ Notification
+      this.notificationService.addDecisionNotification({
+        employeeId: note.employeeId,
+        noteId: note.id!,
+        noteReference: `NOT-${note.id}`,
+        amount: note.totalAmount || 0,
+        decisionType: 'rejected',
+        reason: comment,
+        decisionBy: 'Admin'
+      });
+      
+      // Redirection vers l'archive
+      this.router.navigate(['/dashboard/note-archive']);
+      
+      if (this.selectedNote?.id === note.id) {
+        this.closeDetails();
+      }
+
+      this.showSuccessNotification(`Note #${note.id} refusée avec succès`);
+    },
+    error: (err) => {
+      console.error('❌ Erreur rejet:', err);
+      this.isRejecting = false;
+      this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+    }
+  });
+}
+
+// ✅ Nouvelle méthode pour le remboursement
+reimburseNote(note: ExpenseNote, comment?: string): void {
+  this.expenseApiService.adminReimburseExpenseNote(note.id!, comment).subscribe({
+    next: (updatedNote) => {
+      this.showSuccessNotification(`Note #${note.id} remboursée avec succès`);
+      this.loadValidatedNotes();
+    },
+    error: (err) => {
+      console.error('❌ Erreur remboursement:', err);
+      this.showErrorNotification('Erreur lors du remboursement');
+    }
+  });
+}
   /**
    * Affiche une notification de succès
    */
@@ -844,5 +882,76 @@ rejectNote(note: ExpenseNote, event?: Event): void {
   maskEmployeeId(id?: string): string {
     if (!id || id.length <= 8) return id ?? '';
     return id.substring(0, 4) + '••••' + id.substring(id.length - 4);
+  }
+  async previewFile(filename: string): Promise<void> {
+    if (!filename) {
+      this.showError('Aucun fichier disponible');
+      return;
+    }
+
+    if (!this.selectedNote?.employeeId) {
+      this.showError('Information employé manquante');
+      return;
+    }
+
+    const employeeId = this.selectedNote.employeeId;
+    this.downloadingFile = filename;
+
+    try {
+      if (this.expenseApi.isPreviewable(filename)) {
+        await this.expenseApi.openFile(employeeId, filename);
+        console.log('📂 Fichier ouvert avec succès');
+      } else {
+        await this.downloadJustificatif(filename);
+      }
+    } catch (error) {
+      console.error('❌ Erreur preview fichier:', error);
+      this.showError('Erreur lors de la prévisualisation du fichier');
+    } finally {
+      this.downloadingFile = null;
+    }
+  }
+  onPreviewFile(filename: string): void {
+    this.previewFile(filename);
+  }
+  private showError(message: string): void {
+    alert(`❌ ${message}`);
+  }
+    private showSuccess(message: string): void {
+    alert(`✅ ${message}`);
+  }
+downloadJustificatif(filename: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (!filename || !this.selectedNote) {
+        this.showError('Aucun fichier disponible');
+        reject('Aucun fichier disponible');
+        return;
+      }
+
+      const employeeId = this.selectedNote.employeeId;
+      this.downloadingFile = filename;
+
+      this.expenseApi.downloadFile(employeeId, filename).subscribe({
+        next: (blob) => {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = this.expenseApi.getFileName(filename);
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+          this.downloadingFile = null;
+          this.showSuccess(`Fichier ${filename} téléchargé`);
+          resolve();
+        },
+        error: (err) => {
+          console.error('❌ Erreur téléchargement:', err);
+          this.downloadingFile = null;
+          this.showError('Erreur lors du téléchargement');
+          reject(err);
+        }
+      });
+    });
   }
 }

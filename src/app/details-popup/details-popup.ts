@@ -999,4 +999,67 @@ onClose(): void {
   this.filteredLines = [];
   this.downloadingFile = null;
 }
+// Dans details-popup.component.ts
+
+/**
+ * Détermine si la décision a été prise par un manager
+ */
+isManagerDecision(): boolean {
+  return this.note?.decidedBy?.startsWith('M:') || false;
+}
+
+/**
+ * Récupère le nom du décideur
+ */
+getDeciderName(): string {
+  if (!this.note?.decidedBy) return 'Inconnu';
+  
+  if (this.note.decidedBy.startsWith('M:')) {
+    return this.note.decidedBy.substring(2); // Enlève "M:"
+  } else if (this.note.decidedBy === 'Admin') {
+    return 'Administrateur';
+  }
+  
+  return this.note.decidedBy;
+}
+
+/**
+ * Récupère le rôle du décideur
+ */
+getDeciderRole(): string {
+  if (!this.note?.decidedBy) return '';
+  
+  if (this.note.decidedBy.startsWith('M:')) {
+    return 'Manager';
+  } else if (this.note.decidedBy === 'Admin') {
+    return 'Administrateur';
+  }
+  
+  return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
+}
+
+/**
+ * Récupère le libellé du commentaire selon le statut
+ */
+getDecisionLabel(): string {
+  if (!this.note) return 'Commentaire';
+  
+  switch (this.note.status) {
+    case ExpenseStatus.REFUSEE:
+      return 'Motif de refus';
+    case ExpenseStatus.VALIDEE:
+      return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
+    case ExpenseStatus.REMBOURSEE:
+      return 'Commentaire de remboursement';
+    default:
+      return 'Commentaire';
+  }
+}
+
+/**
+ * Récupère la date de la décision
+ */
+getDecisionDate(): Date | string | null {
+  return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
+}
 }

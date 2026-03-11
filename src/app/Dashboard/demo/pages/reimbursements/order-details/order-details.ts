@@ -69,6 +69,14 @@ export class OrderDetailsComponent implements OnInit {
       next: (updatedOrder) => {
         this.order = updatedOrder;
         this.showPaymentModal = false;
+      this.router.navigate(['/dashboard/note-archive'], {
+          queryParams: { 
+            orderId: this.orderId,
+            status: 'PAID',
+            confirmed: 'true',
+            timestamp: new Date().getTime() // Pour éviter le cache
+          }
+        });
       },
       error: (err) => {
         this.error = err.error?.message || 'Erreur lors de la confirmation';

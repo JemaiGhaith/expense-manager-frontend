@@ -12,13 +12,39 @@ export interface Notification {
   employeeId: string;
 }
 
+// ✅ NOUVELLE INTERFACE POUR LES NOTIFICATIONS DE DÉCISION
+export interface DecisionNotification {
+  id: string;
+  type: 'decision';
+  decisionType: 'rejected' | 'approved' | 'reimbursed' | 'cancelled';
+  title: string;
+  message: string;
+  details: {
+    noteId: number;
+    noteReference: string;
+    amount: number;
+    reason?: string;
+    decisionBy: string;
+    decisionDate: Date;
+  };
+  read: boolean;
+  icon: string;
+  createdAt: Date;
+  employeeId: string;
+}
+
+// ✅ Garder le typage interne mais exporter l'interface originale
+// Le store interne utilise un type plus large
+type InternalNotification = Notification | DecisionNotification;
+
 @Injectable({
   providedIn: 'root'
 })
 export class NotificationService {
-  // Store notifications with signals
-  private notifications = signal<Notification[]>([]);
+  // ✅ Store interne avec type union
+  private notifications = signal<InternalNotification[]>([]);
   
+  // ✅ API publique reste compatible avec l'interface Notification existante
   // Computed signals for reactive updates
   unreadCount = computed(() => 
     this.notifications().filter(n => !n.read).length
@@ -126,12 +152,110 @@ export class NotificationService {
     return this.getNotificationsByEmployee(employeeId);
   }
   
-  // Get notifications for a specific employee
-  getNotificationsByEmployee(employeeId: string): Notification[] {
-    return this.notifications().filter(n => n.employeeId === employeeId);
+  // ✅ NOUVELLE MÉTHODE : Ajouter une notification de décision (refus/validation)
+  addDecisionNotification(params: {
+    employeeId: string;
+    noteId: number;
+    noteReference: string;
+    amount: number;
+    decisionType: 'rejected' | 'approved' | 'reimbursed' | 'cancelled';
+    reason?: string;
+    decisionBy: string;
+  }): void {
+    const titles = {
+      rejected: 'Note refusée',
+      approved: 'Note validée',
+      reimbursed: 'Note remboursée',
+      cancelled: 'Note annulée'
+    };
+    
+    const messages = {
+      rejected: `La note #${params.noteReference} a été refusée`,
+      approved: `La note #${params.noteReference} a été validée`,
+      reimbursed: `La note #${params.noteReference} a été remboursée`,
+      cancelled: `La note #${params.noteReference} a été annulée`
+    };
+    
+    const icons = {
+      rejected: 'bi-x-circle',
+      approved: 'bi-check-circle',
+      reimbursed: 'bi-cash',
+      cancelled: 'bi-slash-circle'
+    };
+    
+    const decisionNotification: DecisionNotification = {
+      id: this.generateId(),
+      type: 'decision',
+      decisionType: params.decisionType,
+      title: titles[params.decisionType],
+      message: messages[params.decisionType],
+      details: {
+        noteId: params.noteId,
+        noteReference: params.noteReference,
+        amount: params.amount,
+        reason: params.reason,
+        decisionBy: params.decisionBy,
+        decisionDate: new Date()
+      },
+      read: false,
+      icon: icons[params.decisionType],
+      createdAt: new Date(),
+      employeeId: params.employeeId
+    };
+    
+    // ✅ Compatibilité avec le système existant
+    const legacyNotification: Notification = {
+      id: this.generateId(),
+      type: params.decisionType === 'rejected' ? 'rejected' : 
+            params.decisionType === 'approved' ? 'approved' : 
+            params.decisionType === 'reimbursed' ? 'reimbursed' : 'pending',
+      title: titles[params.decisionType],
+      message: `${messages[params.decisionType]}${params.reason ? ` : ${params.reason}` : ''}`,
+      time: this.getTimeAgo(new Date()),
+      read: false,
+      icon: icons[params.decisionType],
+      createdAt: new Date(),
+      employeeId: params.employeeId
+    };
+    
+    // ✅ Ajouter les deux types
+    this.notifications.update(current => [
+      decisionNotification,
+      legacyNotification,
+      ...current
+    ]);
+    
+    this.saveToStorage();
   }
   
-  // Add a single notification
+  // ✅ MODIFIÉ : Retourne Notification[] pour compatibilité
+  getNotificationsByEmployee(employeeId: string): Notification[] {
+    // Ne retourner que les notifications standards, pas les décisions
+    return this.notifications()
+      .filter(n => n.type !== 'decision' && n.employeeId === employeeId) as Notification[];
+  }
+  
+  // ✅ NOUVELLE MÉTHODE : Pour récupérer les décisions séparément
+  getDecisionNotificationsByEmployee(employeeId: string): DecisionNotification[] {
+    return this.notifications()
+      .filter(n => n.type === 'decision' && n.employeeId === employeeId) as DecisionNotification[];
+  }
+  
+  // ✅ NOUVELLE MÉTHODE : Récupérer les décisions récentes
+  getRecentDecisions(employeeId: string, limit: number = 5): DecisionNotification[] {
+    return this.notifications()
+      .filter(n => n.type === 'decision' && n.employeeId === employeeId)
+      .slice(0, limit) as DecisionNotification[];
+  }
+  
+  // ✅ NOUVELLE MÉTHODE : Récupérer les notifications standards récentes
+  getRecentNotifications(employeeId: string, limit: number = 10): Notification[] {
+    return this.notifications()
+      .filter(n => n.type !== 'decision' && n.employeeId === employeeId)
+      .slice(0, limit) as Notification[];
+  }
+  
+  // ✅ MODIFIÉ : Garder la compatibilité
   addNotification(notification: Omit<Notification, 'id' | 'createdAt'>): void {
     const newNotification: Notification = {
       id: this.generateId(),
@@ -205,10 +329,22 @@ export class NotificationService {
       if (saved) {
         const parsed = JSON.parse(saved);
         // Convert string dates back to Date objects
-        const notifications = parsed.map((n: any) => ({
-          ...n,
-          createdAt: new Date(n.createdAt)
-        }));
+        const notifications = parsed.map((n: any) => {
+          const base = {
+            ...n,
+            createdAt: new Date(n.createdAt)
+          };
+          
+          // Si c'est une décision, convertir aussi decisionDate
+          if (n.type === 'decision' && n.details?.decisionDate) {
+            return {
+              ...base,
+              details: { ...n.details, decisionDate: new Date(n.details.decisionDate) }
+            } as DecisionNotification;
+          }
+          
+          return base as Notification;
+        });
         this.notifications.set(notifications);
       }
     } catch (e) {
@@ -241,29 +377,29 @@ export class NotificationService {
       return date.toLocaleDateString('fr-FR');
     }
   }
-  // Add this method to NotificationService class
-
-hasMissingDocuments(notes: any[]): boolean {
-  if (!notes || notes.length === 0) {
-    return false;
-  }
   
-  // Check if any note has lines without justificatifs
-  return notes.some(note => {
-    const lines = (note as any).expenseLines || [];
-    return lines.some((line: any) => !line.justificatifPath);
-  });
-}
-
-// Also add this method to get the count
-getMissingDocumentsCount(notes: any[]): number {
-  if (!notes || notes.length === 0) {
-    return 0;
+  // Existing methods
+  hasMissingDocuments(notes: any[]): boolean {
+    if (!notes || notes.length === 0) {
+      return false;
+    }
+    
+    // Check if any note has lines without justificatifs
+    return notes.some(note => {
+      const lines = (note as any).expenseLines || [];
+      return lines.some((line: any) => !line.justificatifPath);
+    });
   }
-  
-  return notes.filter(note => {
-    const lines = (note as any).expenseLines || [];
-    return lines.some((line: any) => !line.justificatifPath);
-  }).length;
-}
+
+  // Also add this method to get the count
+  getMissingDocumentsCount(notes: any[]): number {
+    if (!notes || notes.length === 0) {
+      return 0;
+    }
+    
+    return notes.filter(note => {
+      const lines = (note as any).expenseLines || [];
+      return lines.some((line: any) => !line.justificatifPath);
+    }).length;
+  }
 }
