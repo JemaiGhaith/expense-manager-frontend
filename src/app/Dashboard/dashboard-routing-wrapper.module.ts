@@ -59,11 +59,10 @@ const routes: Routes = [
           import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list')
             .then(c => c.ReimbursementListComponent)
       },
-      {
-        path: 'reimbursements-all',
+        {path: 'note-archive',
         loadComponent: () =>
-          import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list')
-            .then(c => c.ReimbursementListComponent)
+          import('./demo/pages/reimbursements/note-archive/note-archive')
+            .then(c => c.NoteArchiveComponent)
       },
       {
         path: 'reimbursements-order/:id',
@@ -76,12 +75,6 @@ const routes: Routes = [
         loadComponent: () =>
           import('./demo/pages/reimbursements/reimbursement-form/reimbursement-form')
             .then(c => c.ReimbursementFormComponent)
-      },
-      {
-        path: 'reimbursements-employee/:employeeId',
-        loadComponent: () =>
-          import('./demo/pages/reimbursements/employee-history/employee-history')
-            .then(c => c.EmployeeHistoryComponent)
       },
     ]
   },

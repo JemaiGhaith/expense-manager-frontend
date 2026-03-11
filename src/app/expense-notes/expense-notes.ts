@@ -383,23 +383,30 @@ getProjectStatusLabelFromString(status: string): string {
     this.validateComment = '';
   }
 
-  validateNoteWithComment(): void {
-    if (!this.selectedNote) return;
+ // Dans validateNoteWithComment()
+// Dans validateNoteWithComment()
+validateNoteWithComment(): void {
+  if (!this.selectedNote) return;
 
-    this.expenseApi.validateExpenseNoteWithComment(
-      this.selectedNote.id!,
-      this.validateComment
-    ).subscribe({
-      next: (updatedNote) => {
-        this.handleValidationSuccess(updatedNote);
-      },
-      error: (err) => {
-        console.error('Erreur validation:', err);
-        this.showError('Erreur lors de la validation');
-      }
-    });
-  }
-
+  // ✅ Récupérer l'ID et le nom du manager connecté
+  const managerId = this.authService.getUserId() || '';
+  const managerName = this.authService.getFullName() || 'Manager';
+  
+  this.expenseApi.managerValidateExpenseNote(
+    this.selectedNote.id!,
+    this.validateComment || '',
+    managerId,        // ✅ AJOUTER managerId
+    managerName       // ✅ AJOUTER managerName
+  ).subscribe({
+    next: (updatedNote) => {
+      this.handleValidationSuccess(updatedNote);
+    },
+    error: (err) => {
+      console.error('Erreur validation:', err);
+      this.showError('Erreur lors de la validation');
+    }
+  });
+}
   private handleValidationSuccess(updatedNote: ExpenseNote): void {
     const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
     if (index !== -1) {
@@ -1281,28 +1288,37 @@ get criticalProjects(): ProjectBudgetUsage[] {
     this.rejectComment = '';
   }
 
-  rejectNote(): void {
-    if (!this.selectedNote || !this.rejectComment.trim()) return;
+ rejectNote(): void {
+  if (!this.selectedNote || !this.rejectComment.trim()) return;
 
-    this.expenseApi.refuseExpenseNote(this.selectedNote.id!, this.rejectComment).subscribe({
-      next: (updatedNote) => {
-        const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
-        if (index !== -1) {
-          this.allNotes[index] = updatedNote;
-          this.expenseNotes[index] = updatedNote;
-        }
-        this.selectedNote = updatedNote;
-        this.showSuccess('Note refusée avec succès');
-        this.closeRejectModal();
-        this.applyFilters();
-      },
-      error: (err) => {
-        console.error('Erreur refus:', err);
-        this.showError('Erreur lors du refus');
+  // ✅ Récupérer l'ID et le nom du manager connecté
+  const managerId = this.authService.getUserId() || '';
+  const managerName = this.authService.getFullName() || 'Manager';
+  
+  // ✅ Utiliser la nouvelle méthode avec les 4 paramètres
+  this.expenseApi.managerRejectExpenseNote(
+    this.selectedNote.id!, 
+    this.rejectComment, 
+    managerId,         // ✅ AJOUTER managerId
+    managerName        // ✅ AJOUTER managerName
+  ).subscribe({
+    next: (updatedNote) => {
+      const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
+      if (index !== -1) {
+        this.allNotes[index] = updatedNote;
+        this.expenseNotes[index] = updatedNote;
       }
-    });
-  }
-
+      this.selectedNote = updatedNote;
+      this.showSuccess('Note refusée avec succès');
+      this.closeRejectModal();
+      this.applyFilters();
+    },
+    error: (err) => {
+      console.error('Erreur refus:', err);
+      this.showError('Erreur lors du refus');
+    }
+  });
+}
   // ==================== MÉTHODES DE GESTION DES FICHIERS ====================
 
   async previewFile(filename: string): Promise<void> {

@@ -210,84 +210,99 @@
           </div>
         </div>
         <!-- ===== COMMENTAIRE DU MANAGER ===== -->
-        <div *ngIf="note?.managerComment" class="row mb-3">
-          <div class="col-12">
-            <div class="card border-0 manager-comment-card" [ngClass]="{
-           'comment-refused': note?.status === 'REFUSEE',
-           'comment-approved': note?.status === 'VALIDEE',
-           'comment-pending': note?.status === 'EN_ATTENTE'
-         }">
-              <div class="card-body py-3">
-                <div class="d-flex align-items-start">
-                  <!-- Icône selon le statut -->
-                  <div class="comment-icon me-3">
-                    <i class="feather" [ngClass]="{
-                 'icon-x-circle text-danger': note?.status === 'REFUSEE',
-                 'icon-check-circle text-success': note?.status === 'VALIDEE',
-                 'icon-clock text-warning': note?.status === 'EN_ATTENTE',
-                 'icon-message-circle text-primary': note?.status !== 'REFUSEE' && note?.status !== 'VALIDEE' && note?.status !== 'EN_ATTENTE'
-               }"></i>
-                  </div>
+        <!-- ===== SECTION COMMENTAIRE DE DÉCISION (Manager OU Admin) ===== -->
+<div *ngIf="note?.decisionComment" class="row mb-3">
+  <div class="col-12">
+    <div class="card border-0 decision-comment-card" [ngClass]="{
+      'comment-refused': note?.status === 'REFUSEE',
+      'comment-approved': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+      'comment-pending': note?.status === 'EN_ATTENTE'
+    }">
+      <div class="card-body py-3">
+        <div class="d-flex align-items-start">
+          <!-- Icône selon le statut et le décideur -->
+          <div class="comment-icon me-3">
+            <i class="feather" [ngClass]="{
+              'icon-x-circle text-danger': note?.status === 'REFUSEE',
+              'icon-check-circle text-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+              'icon-clock text-warning': note?.status === 'EN_ATTENTE',
+              'icon-message-circle text-primary': true
+            }"></i>
+          </div>
 
-                  <!-- Contenu du commentaire -->
-                  <div class="comment-content flex-grow-1">
-                    <!-- En-tête avec badge - ✅ PLUS DE TEXT-UPPERCASE -->
-                    <div class="d-flex align-items-center mb-2">
-                      <h6 class="fw-semibold mb-0 small text-muted">
-                        <i class="feather icon-message-square me-1"></i>
-                        Commentaire du manager
-                      </h6>
-                      <span class="badge ms-2" [ngClass]="{
-                      'bg-danger': note?.status === 'REFUSEE',
-                      'bg-success': note?.status === 'VALIDEE',
-                      'bg-warning text-dark': note?.status === 'EN_ATTENTE'
-                    }">
-                        {{ getCommentStatusLabel() }}
-                      </span>
-                    </div>
+          <!-- Contenu du commentaire -->
+          <div class="comment-content flex-grow-1">
+            <!-- En-tête avec badge et décideur -->
+            <div class="d-flex align-items-center mb-2 flex-wrap">
+              <h6 class="fw-semibold mb-0 small text-muted me-2">
+                <i class="feather icon-message-square me-1"></i>
+                {{ getDecisionLabel() }}
+              </h6>
+              
+              <!-- Badge de statut -->
+              <span class="badge me-2" [ngClass]="{
+                'bg-danger': note?.status === 'REFUSEE',
+                'bg-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+                'bg-warning text-dark': note?.status === 'EN_ATTENTE'
+              }">
+                {{ getStatusText(note?.status) }}
+              </span>
+              
+              <!-- Qui a décidé ? -->
+              <span class="badge" [ngClass]="{
+                'bg-info': isManagerDecision(),
+                'bg-secondary': !isManagerDecision()
+              }">
+                <i class="feather icon-user me-1"></i>
+                {{ getDeciderName() }}
+              </span>
+            </div>
 
-                    <!-- Texte du commentaire -->
-                    <div class="comment-text p-2 rounded-2 mb-2">
-                      <i class="feather icon-message-square quote-icon"></i>
-                      <p class="mb-0 small fst-italic">
-                        "{{ note?.managerComment }}"
-                      </p>
-                    </div>
+            <!-- Texte du commentaire -->
+            <div class="comment-text p-2 rounded-2 mb-2">
+              <i class="feather icon-message-square quote-icon"></i>
+              <p class="mb-0 small fst-italic">
+                "{{ note?.decisionComment }}"
+              </p>
+            </div>
 
-                    <!-- Pied du commentaire -->
-                    <div class="d-flex justify-content-between align-items-center">
-                      <small class="text-muted">
-                        <i class="feather icon-clock me-1"></i>
-                        {{ note?.updatedAt ? (note?.updatedAt | date:'dd/MM/yyyy HH:mm') : (note?.createdAt |
-                        date:'dd/MM/yyyy HH:mm') }}
-                      </small>
-                      <small class="text-muted">
-                        <i class="feather icon-user me-1"></i>
-                        Manager
-                      </small>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <!-- Pied du commentaire avec date -->
+            <div class="d-flex justify-content-between align-items-center">
+              <small class="text-muted">
+                <i class="feather icon-clock me-1"></i>
+                {{ getDecisionDate() | date:'dd/MM/yyyy HH:mm' }}
+              </small>
+              <small class="text-muted">
+                <i class="feather icon-user me-1"></i>
+                {{ getDeciderRole() }}
+              </small>
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        <!-- Message si pas de commentaire mais statut nécessitant un commentaire -->
-        <div *ngIf="note && !note?.managerComment && (note?.status === 'REFUSEE' || note?.status === 'VALIDEE')"
-          class="row mb-3">
-          <div class="col-12">
-            <div class="alert alert-warning border-0 mb-0 py-2">
-              <div class="d-flex align-items-center">
-                <i class="feather icon-alert-triangle me-2 text-warning"></i>
-                <small>
-                  <span class="fw-semibold">Aucun commentaire</span> - Cette note a été {{ note?.status === 'REFUSEE' ?
-                  'refusée' : 'validée' }} sans commentaire.
-                </small>
-              </div>
-            </div>
-          </div>
-        </div>
+<!-- Message si pas de commentaire mais statut nécessitant un commentaire -->
+<div *ngIf="note && !note?.decisionComment && (note?.status === 'REFUSEE' || note?.status === 'VALIDEE')"
+  class="row mb-3">
+  <div class="col-12">
+    <div class="alert alert-warning border-0 mb-0 py-2">
+      <div class="d-flex align-items-center">
+        <i class="feather icon-alert-triangle me-2 text-warning"></i>
+        <small>
+          <span class="fw-semibold">Aucun commentaire</span> - Cette note a été {{ 
+            note?.status === 'REFUSEE' ? 'refusée' : 
+            note?.status === 'VALIDEE' ? 'validée' : 
+            note?.status === 'REMBOURSEE' ? 'remboursée' : ''
+          }} sans commentaire.
+        </small>
+      </div>
+    </div>
+  </div>
+</div>
+        
 
         <!-- Lignes de frais -->
         <h6 class="fw-semibold mb-3">

@@ -333,6 +333,7 @@
   (close)="closeDetails()"
   (validate)="goToReimbursement($event.id)"
   (reject)="rejectNote($event)"
+  (previewFile)="onPreviewFile($event)">  <!-- ✅ AJOUTER CETTE LIGNE -->
 ></app-details-popup>
 
 <!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->

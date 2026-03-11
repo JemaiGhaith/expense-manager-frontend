@@ -215,8 +215,13 @@ export class ReimbursementFormComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.showPaymentModal = false;
-        this.router.navigate(['/dashboard/reimbursements-pending']);
-      },
+      this.router.navigate(['/dashboard/note-archive'], {
+        queryParams: {
+          orderId: this.createdOrderId,  // Optionnel: pour mettre en évidence l'ordre créé
+          confirmed: 'true',              // Optionnel: pour afficher un message de succès
+          timestamp: new Date().getTime() // Pour éviter le cache
+        }
+      });      },
       error: (err) => {
         this.error = err.error?.message || 'Erreur lors de la confirmation du paiement';
       }

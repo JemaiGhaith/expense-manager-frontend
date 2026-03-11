@@ -185,31 +185,30 @@ export class ReimbursementListComponent implements OnInit {
   }
   // ==================== LOAD DATA ====================
 
-  loadOrders(): void {
-    this.loading = true;
-    this.error = null;
+loadOrders(): void {
+  this.loading = true;
+  this.error = null;
 
-    const observable = this.filter === 'ALL'
-      ? this.reimbursementService.getAllOrders()
-      : this.reimbursementService.getAllOrders({ status: this.filter });
+  // ✅ Charger UNIQUEMENT les ordres EN_ATTENTE
+  this.reimbursementService.getAllOrders().subscribe({
+    next: (data) => {
+      // Filtrer pour garder uniquement EN_ATTENTE
+      this.orders = data.filter(order => order.status === PaymentOrderStatus.EN_ATTENTE);
+      this.loadEmployeeNames();
+      this.calculateStats();
+      this.applyFilters();
+      this.loading = false;
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement ordres en attente:', err);
+      this.error = 'Impossible de charger les ordres en attente.';
+      this.loading = false;
+    }
+  });
+}
 
-    observable.subscribe({
-      next: (data) => {
-        this.orders = data;
-
-        this.loadEmployeeNames();
-
-        this.calculateStats();
-        this.applyFilters();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement ordres:', err);
-        this.error = 'Impossible de charger les ordres de paiement. Veuillez réessayer.';
-        this.loading = false;
-      }
-    });
-  }
+// ✅ Modifier le header pour être plus explicite
+// Dans le template, changer le titre et le badge
   /**
    * Charge les noms des employés
    */
