@@ -4,11 +4,27 @@ import { SignInUp } from './sign-in-up/sign-in-up';
 import { AddNote } from './add-note/add-note';
 import { canActivateAuthRole } from './guards/auth-role.guard';
 import { ForbiddenComponent } from './forbidden/forbidden.component';
+import { MyExpenseNotes } from './my-expense-notes/my-expense-notes';
+import { ExpenseNotes } from './expense-notes/expense-notes';
+import { roleRedirectGuard } from './guards/role-redirect.guard'; // Add this import
+import { ManagerHome } from './manager-home/manager-home';
+import { EmployeeHome } from './employee-home/employee-home';
+import { CategoryListComponent } from './Dashboard/demo/pages/categories/category-list/category-list';
+import { ProjectListComponent } from './Dashboard/demo/pages/projects/project-list/project-list';
+import { DepartmentListComponent } from './Dashboard/demo/pages/departments/department-list/department-list';
+import { AdminProfileComponent } from './Dashboard/demo/pages/admin-profile/admin-profile';
+import { ManagerProfileComponent } from './profiles/manager-profile/manager-profile';
+import { EmployeeProfileComponent } from './profiles/employee-profile/employee-profile';
+
+import { Rules } from './rules/rules';
+import { PasswordChangeGuard } from './guards/password-change.guard';
+import { EmployeeProjectsComponent } from './employee-projects.component/employee-projects.component';
 
 export const routes: Routes = [
   {
     path: '',
-    component: PublicComponent
+    component: PublicComponent,
+    canActivate: [roleRedirectGuard] // Add guard to home page
   },
   {
     path: 'login',
@@ -20,10 +36,54 @@ export const routes: Routes = [
     canActivate: [canActivateAuthRole],
     data: { role: 'EMPLOYEE' }
   },
+  { 
+    path: 'Myexpense-notes', 
+    component: MyExpenseNotes 
+  },
+  
+  { 
+    path: 'my-projects', 
+    component: EmployeeProjectsComponent 
+  },
+  { 
+    path: 'manager-home', 
+    component: ManagerHome,
+    canActivate: [canActivateAuthRole,PasswordChangeGuard],
+    data: { role: 'MANAGER' }
+  },
+  { 
+    path: 'employee-home', 
+    component: EmployeeHome,
+     canActivate: [PasswordChangeGuard],
+  },
+  { 
+    path: 'expense-notes', 
+    component: ExpenseNotes,
+    canActivate: [canActivateAuthRole],
+    data: { role: 'MANAGER' }
+  },
   {
     path: 'forbidden',
     component: ForbiddenComponent,
   },
+    {
+    path: 'rules',
+    component: Rules,
+  },
+    {
+    path: 'category-list',
+    component: CategoryListComponent,
+  },
+  {
+    path: 'project-list',
+    component: ProjectListComponent,
+  },
+
+   {
+    path: 'department-list',
+    component: DepartmentListComponent,
+  },
+   
   {
     path: 'dashboard',
     canActivate: [canActivateAuthRole],
@@ -32,5 +92,17 @@ export const routes: Routes = [
       import('./Dashboard/dashboard-routing-wrapper.module')
         .then(m => m.DashboardRoutingModule)
   },
+{
+  path: 'manager-profile',
+  component: ManagerProfileComponent,
+  canActivate: [canActivateAuthRole],
+  data: { role: 'MANAGER' }
+},
+{
+  path: 'employee-profile',
+  component: EmployeeProfileComponent,
+  canActivate: [canActivateAuthRole],
+  data: { role: 'EMPLOYEE' }
+},
   { path: '**', redirectTo: '' }
 ];

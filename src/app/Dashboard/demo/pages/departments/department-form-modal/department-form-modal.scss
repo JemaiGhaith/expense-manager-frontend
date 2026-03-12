@@ -1,0 +1,73 @@
+// Styles du modal
+.modal.show {
+  display: block;
+  background-color: rgba(0, 0, 0, 0.5);
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-content {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.modal-header {
+  background-color: #f8fafc;
+  padding: 1.5rem;
+  
+  .btn-close {
+    transition: transform 0.2s ease;
+    
+    &:hover {
+      transform: rotate(90deg);
+    }
+  }
+}
+
+.modal-body {
+  max-height: 80vh;
+  overflow-y: auto;
+  
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 10px;
+    
+    &:hover {
+      background: #64748b;
+    }
+  }
+}
+
+// Style des cartes dans le modal
+.card.bg-light {
+  background-color: #f8fafc !important;
+  border: 2px solid #e2e8f0 !important;
+}
+
+// Animation d'apparition
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+// Responsive
+@media (max-width: 768px) {
+  .modal-dialog {
+    margin: 0.5rem;
+  }
+  
+  .modal-body {
+    padding: 1rem !important;
+  }
+}

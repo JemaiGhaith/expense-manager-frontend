@@ -1,0 +1,360 @@
+<!-- SUPPRIMEZ CES LIGNES COMPLÈTEMENT -->
+<!-- 
+<app-navigation ...></app-navigation>
+<app-nav-bar ...></app-nav-bar>
+-->
+
+<!-- Gardez seulement le contenu, sans conteneurs supplémentaires -->
+<div class="row">
+  <div class="col-sm-12">
+
+    <!-- HEADER avec statistiques -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h3 mb-1 fw-semibold admin-title">
+          <i class="feather icon-grid me-2"></i>
+          Départements
+        </h1>
+        <p class="text-muted small mb-0" style="font-size: 0.8rem; letter-spacing: 0.2px;">
+          {{ totalDepartments }} département(s) · {{ activeDepartments }} actifs · {{ inactiveDepartments }} inactifs
+        </p>
+      </div>
+      <button class="btn-admin-primary" (click)="openAddDepartment()">
+        <i class="feather icon-plus-circle"></i>
+        Nouveau département
+      </button>
+    </div>
+
+    <!-- ===== STATISTIQUES CARDS HORIZONTALES ===== -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="stat-card stat-card-total">
+          <div class="stat-icon">
+            <i class="feather icon-grid"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Total départements</span>
+            <span class="stat-value">{{ totalDepartments }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="stat-card stat-card-active">
+          <div class="stat-icon">
+            <i class="feather icon-check-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Départements actifs</span>
+            <span class="stat-value">{{ activeDepartments }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="stat-card stat-card-inactive">
+          <div class="stat-icon">
+            <i class="feather icon-pause-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Départements inactifs</span>
+            <span class="stat-value">{{ inactiveDepartments }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== FILTRES COMPACTS ===== -->
+    <div class="filters-card mb-4">
+      <div class="filters-body">
+        <div class="row g-2 align-items-center">
+          
+          <!-- Recherche -->
+          <div class="col-md-4">
+            <div class="search-box">
+              <i class="feather icon-search search-icon"></i>
+              <input
+                type="text"
+                class="form-control search-input"
+                placeholder="Rechercher un département..."
+                [(ngModel)]="searchTerm"
+                (ngModelChange)="onFilterChange()"
+              />
+            </div>
+          </div>
+
+          <!-- Filtre Statut -->
+          <div class="col-md-2">
+            <div class="status-filters">
+              <div class="form-check form-check-inline">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="showActive"
+                  [(ngModel)]="showActive"
+                  (ngModelChange)="onFilterChange()"
+                />
+                <label class="form-check-label" for="showActive">
+                  Actifs
+                </label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="showInactive"
+                  [(ngModel)]="showInactive"
+                  (ngModelChange)="onFilterChange()"
+                />
+                <label class="form-check-label" for="showInactive">
+                  Inactifs
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filtre Période -->
+          <div class="col-md-4">
+            <div class="date-filters">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">
+                  <i class="feather icon-calendar"></i>
+                </span>
+                <input
+                  type="date"
+                  class="form-control"
+                  [(ngModel)]="dateRange.start"
+                  (ngModelChange)="onFilterChange()"
+                  placeholder="Début"
+                />
+                <span class="input-group-text">→</span>
+                <input
+                  type="date"
+                  class="form-control"
+                  [(ngModel)]="dateRange.end"
+                  (ngModelChange)="onFilterChange()"
+                  placeholder="Fin"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="col-md-2 text-end">
+            <span *ngIf="getActiveFiltersCount() > 0" 
+                  class="badge bg-filter me-2">
+              <i class="feather icon-filter me-1"></i>
+              {{ getActiveFiltersCount() }}
+            </span>
+            <button class="btn btn-sm btn-outline-secondary" 
+                    (click)="clearFilters()"
+                    [disabled]="getActiveFiltersCount() === 0">
+              <i class="feather icon-x"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-primary ms-1" 
+                    (click)="loadDepartments()">
+              <i class="feather icon-refresh-cw"></i>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RÉCAPITULATIF DES FILTRES ===== -->
+    <div *ngIf="getActiveFiltersCount() > 0" class="active-filters mb-4">
+      <span class="active-filters-label">Filtres actifs :</span>
+      
+      <span *ngIf="searchTerm" class="filter-tag">
+        <i class="feather icon-search"></i>
+        "{{ searchTerm }}"
+        <i class="feather icon-x" (click)="searchTerm = ''; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="showActive" class="filter-tag filter-tag-active">
+        <i class="feather icon-check-circle"></i>
+        Actifs
+        <i class="feather icon-x" (click)="showActive = false; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="showInactive" class="filter-tag filter-tag-inactive">
+        <i class="feather icon-pause-circle"></i>
+        Inactifs
+        <i class="feather icon-x" (click)="showInactive = false; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="dateRange.start || dateRange.end" class="filter-tag">
+        <i class="feather icon-calendar"></i>
+        {{ dateRange.start ? (dateRange.start | date:'dd/MM/yyyy') : '...' }} 
+        → 
+        {{ dateRange.end ? (dateRange.end | date:'dd/MM/yyyy') : '...' }}
+        <i class="feather icon-x" (click)="dateRange = { start: null, end: null }; onFilterChange()"></i>
+      </span>
+      
+      <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
+        <i class="feather icon-x-circle"></i>
+        Tout effacer
+      </span>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="text-muted mt-3">Chargement des départements...</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error" class="alert alert-danger">
+      <i class="feather icon-alert-triangle me-2"></i>
+      {{ error }}
+    </div>
+
+    <!-- Liste -->
+    <div *ngIf="!loading && !error">
+
+      <!-- Info pagination -->
+      <div *ngIf="filteredDepartments.length > 0" class="d-flex justify-content-between align-items-center mb-3">
+        <div class="results-info">
+          <span class="fw-semibold">{{ getStartIndex() }}-{{ getEndIndex() }}</span>
+          <span class="text-muted mx-1">sur</span>
+          <span class="fw-semibold">{{ filteredDepartments.length }}</span>
+          <span class="text-muted ms-1">départements</span>
+        </div>
+        <div class="d-flex align-items-center">
+          <span class="text-muted small me-2">Afficher</span>
+          <select class="form-select form-select-sm" style="width: auto;"
+                  [(ngModel)]="itemsPerPage" (ngModelChange)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="filteredDepartments.length === 0" class="empty-state">
+        <div class="empty-state-icon">
+          <i class="feather icon-grid"></i>
+        </div>
+        <h5 class="empty-state-title">Aucun département trouvé</h5>
+        <p class="empty-state-text">
+          {{ searchTerm ? 'Aucun résultat pour votre recherche.' : 'Commencez par créer votre premier département.' }}
+        </p>
+        <button *ngIf="!searchTerm" class="btn btn-admin-primary" (click)="openAddDepartment()">
+          <i class="feather icon-plus-circle me-2"></i>Créer un département
+        </button>
+        <button *ngIf="searchTerm" class="btn btn-outline-secondary" (click)="clearFilters()">
+          <i class="feather icon-x me-2"></i>Effacer les filtres
+        </button>
+      </div>
+
+      <!-- Departments Grid -->
+      <div *ngIf="filteredDepartments.length > 0" class="departments-grid">
+        <div *ngFor="let department of paginatedDepartments" class="department-card">
+          
+          <!-- En-tête -->
+          <div class="department-header" [ngClass]="'department-header-' + department.status.toLowerCase()">
+            <div class="department-code">
+              <i class="feather icon-grid"></i>
+              {{ department.code }}
+            </div>
+            <span class="department-id">#{{ department.id }}</span>
+          </div>
+
+          <!-- Corps -->
+          <div class="department-body">
+            <h6 class="department-name">{{ department.name }}</h6>
+            
+            <p class="department-description">
+              {{ department.description || 'Aucune description' }}
+            </p>
+
+            <!-- Informations de contact -->
+            <div class="department-contact">
+              <div *ngIf="department.email" class="contact-item">
+                <i class="feather icon-mail"></i>
+                <span>{{ department.email }}</span>
+              </div>
+              <div *ngIf="department.phone" class="contact-item">
+                <i class="feather icon-phone"></i>
+                <span>{{ department.phone }}</span>
+              </div>
+              <div *ngIf="department.location" class="contact-item">
+                <i class="feather icon-map-pin"></i>
+                <span>{{ department.location }}</span>
+              </div>
+            </div>
+
+            <!-- Badge statut et date création -->
+            <div class="department-footer">
+              <span class="badge {{ getStatusBadgeClass(department.status) }}">
+                {{ getStatusText(department.status) }}
+              </span>
+              <span class="created-date">
+                <i class="feather icon-clock"></i>
+                {{ formatDate(department.createdAt) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="department-actions">
+            <button class="btn-action btn-edit" (click)="openEditDepartment(department)">
+              <i class="feather icon-edit-2"></i>
+              <span>Modifier</span>
+            </button>
+            <button class="btn-action btn-toggle" 
+                    [class.btn-toggle-active]="department.status === 'ACTIF'"
+                    (click)="toggleDepartmentStatus(department)">
+              <i class="feather" [ngClass]="department.status === 'ACTIF' ? 'icon-pause-circle' : 'icon-play-circle'"></i>
+              <span>{{ department.status === 'ACTIF' ? 'Désactiver' : 'Activer' }}</span>
+            </button>
+            <button class="btn-action btn-delete" (click)="confirmDelete(department)">
+              <i class="feather icon-trash-2"></i>
+              <span>Supprimer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      <div *ngIf="totalPages > 1" class="pagination-container">
+        <nav aria-label="Pagination">
+          <ul class="pagination">
+            <!-- Previous -->
+            <li class="page-item" [class.disabled]="currentPage === 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage - 1)">
+                <i class="feather icon-chevron-left"></i>
+              </a>
+            </li>
+            
+            <!-- Pages -->
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" 
+                class="page-item" [class.active]="currentPage === i + 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(i + 1)">
+                {{ i + 1 }}
+              </a>
+            </li>
+            
+            <!-- Next -->
+            <li class="page-item" [class.disabled]="currentPage === totalPages">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage + 1)">
+                <i class="feather icon-chevron-right"></i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- POPUP FORMULAIRE DÉPARTEMENT -->
+<app-department-form-modal
+  *ngIf="showFormPopup"
+  [department]="selectedDepartment"
+  [editMode]="editMode"
+  (close)="onFormPopupClose()"
+  (saved)="onDepartmentSaved($event)">
+</app-department-form-modal>
+
+<!-- SUPPRIMEZ LE FOOTER À LA FIN -->
+<!-- <app-footer ...></app-footer> -->

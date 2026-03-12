@@ -1,0 +1,1065 @@
+import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
+import { ExpenseLine, Project } from '../add-note/add-note';
+import { ExpenseApiService } from '../../services/expense-api.service';
+import { CategoryService, Category, CategoryField, CategoryEventService } from '../../services/category.service';
+import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
+
+@Component({
+  selector: 'app-details-popup',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './details-popup.html',
+  styleUrls: ['./details-popup.scss']
+})
+export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
+  @Input() note: ExpenseNote | null = null;
+  @Input() show: boolean = false;
+  @Input() projects: Project[] = [];
+  @Input() users: Record<string, string> = {};
+  @Input() expenseApi!: ExpenseApiService;
+  @Input() isManager: boolean = false;
+  @Input() isAdmin: boolean = false;
+  // ✅ Catégories chargées dynamiquement
+  categories: Category[] = [];
+
+  // ✅ Propriétés de devise
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+
+  @Output() close = new EventEmitter<void>();
+  @Output() validate = new EventEmitter<ExpenseNote>();
+  @Output() reject = new EventEmitter<ExpenseNote>();
+  @Output() previewFile = new EventEmitter<string>();
+
+  allLines: ExpenseLine[] = [];
+  filteredLines: ExpenseLine[] = [];
+  loading: boolean = false;
+  loadingCategories: boolean = false;
+  downloadingFile: string | null = null;
+  Number = Number;
+  // Filtres
+  categoryFilter: string = 'ALL';
+  searchTerm: string = '';
+  minAmount: number | null = null;
+  maxAmount: number | null = null;
+  hasJustificatif: string = 'ALL';
+
+  // Map pour stocker les champs par catégorie (cache)
+  private fieldsCache: Map<number, CategoryField[]> = new Map();
+
+  // ✅ Subscriptions pour nettoyage
+  private subscriptions: Subscription = new Subscription();
+
+  constructor(
+    public categoryService: CategoryService,
+    private categoryEventService: CategoryEventService,
+    private expenseApiService: ExpenseApiService,
+    private currencyService: CurrencyService // ✅ AJOUTÉ
+  ) { }
+
+  // ====================
+  // LIFECYCLE HOOKS
+  // ====================
+
+  ngOnInit(): void {
+    this.resetFilters();
+
+    // ✅ Initialiser les devises
+    this.initializeCurrency();
+
+    // ✅ Chargement initial des catégories
+    this.loadCategories();
+
+    // ✅ S'abonner aux événements de mise à jour des catégories
+    this.subscriptions.add(
+      this.categoryEventService.categoriesUpdated$.subscribe(() => {
+        console.log('📢 DetailsPopup - Événement categoriesUpdated reçu, rechargement...');
+        this.loadCategories(true);
+      })
+    );
+
+    // ✅ S'abonner au cache des catégories
+    this.subscriptions.add(
+      this.categoryEventService.categoriesCache$.subscribe(categories => {
+        if (categories && categories.length > 0) {
+          console.log(`📦 DetailsPopup - Cache mis à jour: ${categories.length} catégories`);
+          this.categories = categories;
+          this.buildFieldsCache();
+          this.applyFilters();
+        }
+      })
+    );
+  }
+  // Dans DetailsPopup class, ajoutez ces propriétés et méthodes
+  @Input() projectBudgets: Map<number, number> = new Map();
+  @Input() projectExpenseTotals: Map<number, number> = new Map();
+
+  /**
+   * Vérifie si le budget d'un projet est dépassé
+   */
+  hasBudgetDepassement(projectId: number): boolean {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget) return false;
+    return total > budget;
+  }
+  closePopup(): void {
+    console.log('🟢 closePopup appelé');
+    this.close.emit();  // Déclenche l'événement
+  }
+  /**
+   * Récupère le budget d'un projet
+   */
+  getProjectBudget(projectId: number): number {
+    const budget = this.projectBudgets.get(projectId);
+    return budget ? this.convertAmount(budget) : 0;
+  }
+
+  /**
+   * Calcule le montant du dépassement de budget
+   */
+  getBudgetDepassementAmount(projectId: number): number {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget || total <= budget) return 0;
+    return this.convertAmount(total - budget);
+  }
+
+  /**
+   * Calcule le pourcentage d'utilisation du budget
+   */
+  getBudgetUsagePercentage(projectId: number): number {
+    const budget = this.projectBudgets.get(projectId);
+    const total = this.projectExpenseTotals.get(projectId) || 0;
+
+    if (!budget || budget === 0) return 0;
+    return (total / budget) * 100;
+  }
+  /**
+ * Récupère le plafond brut en TND (pour affichage optionnel)
+ */
+  getCategoryPlafondRaw(categoryId: number): number {
+    const category = this.categories.find(c => c.id === categoryId);
+    return category?.plafond || 0;
+  }
+
+  /**
+   * Récupère le budget brut en TND (pour affichage optionnel)
+   */
+  getProjectBudgetRaw(projectId: number): number {
+    return this.projectBudgets.get(projectId) || 0;
+  }
+
+  /**
+   * Récupère le total brut en TND (pour affichage optionnel)
+   */
+  getProjectTotalRaw(projectId: number): number {
+    return this.projectExpenseTotals.get(projectId) || 0;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // ✅ Quand la popup s'ouvre
+    if (changes['show'] && this.show) {
+      this.loadCategories(true);
+    }
+
+    // ✅ Quand la note change
+    if (changes['note'] && this.note && this.show) {
+      this.loadNoteDetails();
+    }
+
+    // ✅ Quand les projets changent
+    if (changes['projects'] && this.projects) {
+      console.log(`📋 DetailsPopup - ${this.projects.length} projets disponibles`);
+    }
+  }
+
+  ngOnDestroy(): void {
+    // ✅ Nettoyage des subscriptions
+    this.subscriptions.unsubscribe();
+    console.log('🧹 DetailsPopup - Nettoyé');
+  }
+
+  // ====================
+  // MÉTHODES DE DEVISE
+  // ====================
+
+  initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.subscriptions.add(
+      this.currencyService.currentCurrency$.subscribe(currency => {
+        this.currentCurrency = currency;
+      })
+    );
+
+    // Charger la préférence utilisateur
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+  // ==================== VÉRIFICATION DES PLAFONDS ====================
+
+  /**
+   * Vérifie si une ligne dépasse le plafond de sa catégorie
+   */
+  checkPlafondDepassement(line: ExpenseLine): boolean {
+    if (!line.categoryId) return false;
+
+    const category = this.categories.find(c => c.id === line.categoryId);
+    if (!category || !category.plafond) return false;
+
+    // Comparaison directe (les montants sont en TND)
+    return (line.amount || 0) > category.plafond;
+  }
+
+  /**
+   * Calcule le montant du dépassement pour une ligne
+   */
+  getMontantDepassement(line: ExpenseLine): number {
+    if (!line.categoryId) return 0;
+
+    const category = this.categories.find(c => c.id === line.categoryId);
+    if (!category || !category.plafond) return 0;
+
+    const amount = line.amount || 0;
+    const depassement = amount - category.plafond;
+    return depassement > 0 ? this.convertAmount(depassement) : 0;
+  }
+
+  /**
+   * Calcule le pourcentage de dépassement
+   */
+  getPourcentageDepassement(line: ExpenseLine): number {
+    if (!line.categoryId) return 0;
+
+    const category = this.categories.find(c => c.id === line.categoryId);
+    if (!category || !category.plafond || !line.amount) return 0;
+
+    return Math.round((line.amount / category.plafond) * 100);
+  }
+
+  /**
+   * Retourne la classe CSS pour le montant selon le dépassement
+   */
+  getMontantClass(line: ExpenseLine): string {
+    return this.checkPlafondDepassement(line) ? 'text-danger fw-bold' : 'fw-bold';
+  }
+  /**
+   * Récupère le plafond d'une catégorie (retourne 0 si null)
+   */
+  getCategoryPlafond(categoryId: number): number {
+    const category = this.categories.find(c => c.id === categoryId);
+    // ✅ Convertir le plafond dans la devise courante
+    return category?.plafond ? this.convertAmount(category.plafond) : 0;
+  }
+  /**
+   * Convertir un montant de TND vers la devise courante
+   */
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  /**
+   * Obtenir le montant total converti
+   */
+  getConvertedTotalAmount(): number {
+    if (!this.note?.totalAmount) return 0;
+    return this.convertAmount(this.note.totalAmount);
+  }
+
+  /**
+   * Obtenir le montant total filtré converti
+   */
+  getConvertedFilteredTotal(): number {
+    const total = this.filteredLines.reduce((sum, line) => sum + (line.amount || 0), 0);
+    return this.convertAmount(total);
+  }
+
+  /**
+   * Prix par nuit converti
+   */
+  getConvertedPricePerNight(line: ExpenseLine): number {
+    const priceInTND = this.getPricePerNight(
+      line.amount,
+      this.getFieldValue(line, 'nombre_nuits') || this.getFieldValue(line, 'nombreNuits')
+    );
+    return this.convertAmount(priceInTND);
+  }
+
+  /**
+   * Prix par personne converti
+   */
+  getConvertedPricePerPerson(line: ExpenseLine): number {
+    const priceInTND = this.getPricePerPerson(
+      line.amount,
+      this.getFieldValue(line, 'nombre_personnes') || this.getFieldValue(line, 'nombrePersonnes')
+    );
+    return this.convertAmount(priceInTND);
+  }
+
+  /**
+   * Coût par km converti
+   */
+  getConvertedCostPerKm(line: ExpenseLine): number {
+    const costInTND = this.getCostPerKm(
+      line.amount,
+      this.getFieldValue(line, 'kilometrage')
+    );
+    return this.convertAmount(costInTND);
+  }
+
+  // ====================
+  // CHARGEMENT DES DONNÉES
+  // ====================
+
+  /**
+   * ✅ Charge les catégories avec option de force refresh
+   */
+  loadCategories(forceRefresh: boolean = false): void {
+    if (this.loadingCategories && !forceRefresh) {
+      console.log('⏳ DetailsPopup - Déjà en cours de chargement...');
+      return;
+    }
+
+    this.loadingCategories = true;
+    console.log('📥 DetailsPopup - Chargement des catégories (TOUTES)...');
+
+    // Utiliser le cache si disponible
+    const cachedCategories = this.categoryEventService.getCurrentCategories();
+    if (!forceRefresh && cachedCategories && cachedCategories.length > 0) {
+      console.log('📦 DetailsPopup - Utilisation du cache:', cachedCategories.length);
+      this.categories = cachedCategories;
+      this.loadingCategories = false;
+      this.buildFieldsCache();
+      return;
+    }
+
+    // Appeler l'endpoint ADMIN qui retourne TOUTES les catégories
+    this.categoryService.getAllCategories().subscribe({
+      next: (data) => {
+        this.categories = data;
+        this.loadingCategories = false;
+        console.log('✅ DetailsPopup - TOUTES les catégories chargées:', this.categories.length);
+
+        const activeCount = this.categories.filter(c => c.active).length;
+        const inactiveCount = this.categories.length - activeCount;
+        console.log(`   📊 Actives: ${activeCount}, Inactives: ${inactiveCount}`);
+
+        this.buildFieldsCache();
+        this.categoryEventService.updateCategoriesCache(data);
+        this.applyFilters();
+      },
+      error: (err) => {
+        this.loadingCategories = false;
+        console.error('❌ DetailsPopup - Erreur chargement catégories:', err);
+
+        // Fallback: essayer avec les actives seulement
+        console.log('⚠️ Fallback: chargement des catégories actives...');
+        this.categoryService.getActiveCategoriesForEmployees().subscribe({
+          next: (data) => {
+            this.categories = data;
+            this.buildFieldsCache();
+          },
+          error: (err2) => {
+            console.error('❌ Fallback aussi en erreur:', err2);
+          }
+        });
+      }
+    });
+  }
+
+  /**
+   * ✅ Charge les détails de la note
+   */
+  loadNoteDetails(): void {
+    if (!this.note?.id) {
+      console.warn('⚠️ DetailsPopup - Aucune note à charger');
+      return;
+    }
+
+    this.loading = true;
+    this.resetFilters();
+
+    this.expenseApiService.getExpenseNoteLines(this.note.id).subscribe({
+      next: (lines) => {
+        this.allLines = lines;
+        console.log('✅ DetailsPopup - Lignes chargées:', lines.length);
+        this.debugDynamicFields(lines);
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('❌ DetailsPopup - Erreur chargement lignes:', err);
+        this.loading = false;
+      }
+    });
+  }
+
+  /**
+   * ✅ Debug - Afficher les champs dynamiques
+   */
+  private debugDynamicFields(lines: ExpenseLine[]): void {
+    if (!lines || lines.length === 0) return;
+
+    console.log('🔍 DEBUG - Analyse des champs dynamiques:');
+    lines.forEach((line, index) => {
+      const categoryName = this.getCategoryName(line.categoryId);
+      console.log(`  Ligne ${index + 1} - ${categoryName}:`);
+
+      Object.keys(line).forEach(key => {
+        if (!['id', 'expenseNoteId', 'categoryId', 'amount', 'expenseDate', 'description', 'justificatifPath'].includes(key)) {
+          const value = (line as any)[key];
+          if (value !== null && value !== undefined) {
+            console.log(`    📌 ${key}: ${value}`);
+          }
+        }
+      });
+    });
+  }
+
+
+  // ====================
+  // GESTION DES CATÉGORIES ET CHAMPS
+  // ====================
+
+  /**
+   * ✅ Reconstruire le cache des champs
+   */
+  private buildFieldsCache(): void {
+    this.fieldsCache.clear();
+
+    this.categories.forEach(category => {
+      if (category.id && category.fields) {
+        const sortedFields = [...category.fields].sort((a, b) => a.displayOrder - b.displayOrder);
+        this.fieldsCache.set(category.id, sortedFields);
+      }
+    });
+
+    console.log('📦 DetailsPopup - Cache reconstruit:', this.fieldsCache.size, 'catégories');
+  }
+
+  /**
+   * ✅ Récupérer les champs d'une catégorie
+   */
+  getCategoryFields(categoryId: number): CategoryField[] {
+    if (!categoryId) return [];
+
+    let fields = this.fieldsCache.get(categoryId);
+
+    if (!fields) {
+      const category = this.categories.find(c => c.id === categoryId);
+      if (category?.fields) {
+        fields = [...category.fields].sort((a, b) => a.displayOrder - b.displayOrder);
+        this.fieldsCache.set(categoryId, fields);
+      }
+    }
+
+    return fields || [];
+  }
+
+  /**
+   * ✅ Récupérer le nom de la catégorie
+   */
+  getCategoryName(categoryId: number): string {
+    if (!categoryId) return 'Non catégorisé';
+    const category = this.categories.find(c => c.id === categoryId);
+    return category?.name || `Catégorie #${categoryId}`;
+  }
+
+  /**
+   * ✅ Récupérer la valeur d'un champ
+   */
+  getFieldValue(line: ExpenseLine, fieldName: string): any {
+    if (!line || !fieldName) return null;
+
+    // 1️⃣ Essayer le champ direct
+    if (line[fieldName] !== undefined) {
+      return line[fieldName];
+    }
+
+    // 2️⃣ Essayer le snake_case
+    const snakeCase = this.categoryService.toSnakeCase(fieldName);
+    if (line[snakeCase] !== undefined) {
+      return line[snakeCase];
+    }
+
+    // 3️⃣ Recherche insensible à la casse
+    const fieldNameLower = fieldName.toLowerCase();
+    const snakeCaseLower = snakeCase.toLowerCase();
+
+    for (const key in line) {
+      const keyLower = key.toLowerCase();
+      if (keyLower === fieldNameLower || keyLower === snakeCaseLower) {
+        return line[key];
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * ✅ Vérifier si une ligne a des détails à afficher
+   */
+  showCategoryDetails(line: ExpenseLine): boolean {
+    if (!line.categoryId) return false;
+
+    const fields = this.getCategoryFields(line.categoryId);
+    if (fields.length === 0) return false;
+
+    return fields.some(field => {
+      const value = this.getFieldValue(line, field.fieldName);
+      return value !== null && value !== undefined && value !== '';
+    });
+  }
+
+  /**
+   * ✅ Formater la valeur d'un champ pour l'affichage
+   */
+
+formatFieldValue(field: CategoryField, line: ExpenseLine): string {
+  const value = this.getFieldValue(line, field.fieldName);
+  
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+  
+  switch (field.fieldType) {
+    case 'NUMBER':
+      // Convertir en nombre si c'est une chaîne
+      let numValue: number;
+      
+      if (typeof value === 'string') {
+        // Remplacer la virgule par un point pour la conversion
+        numValue = parseFloat(value.replace(',', '.'));
+      } else {
+        numValue = value;
+      }
+      
+      // Vérifier si c'est un nombre valide
+      if (isNaN(numValue)) return value.toString();
+      
+      // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
+      // Si c'est un entier, on l'affiche sans décimales
+      if (Number.isInteger(numValue)) {
+        return numValue.toString();
+      } else {
+        // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
+        return numValue.toLocaleString('fr-TN', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 2
+        });
+      }
+      
+    case 'DATE':
+      try {
+        return new Date(value).toLocaleDateString('fr-TN', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric'
+        });
+      } catch {
+        return value.toString();
+      }
+      
+    default:
+      // Pour les textes, selects, etc. on retourne la valeur brute
+      return value.toString();
+  }
+}
+
+  /**
+   * ✅ Calculer le prix par nuit
+   */
+  getPricePerNight(amount: number, nombreNuits: number | null | undefined): number {
+    if (!nombreNuits || nombreNuits === 0) return amount;
+    return amount / nombreNuits;
+  }
+
+  /**
+   * ✅ Calculer le prix par personne
+   */
+  getPricePerPerson(amount: number, nombrePersonnes: number | null | undefined): number {
+    if (!nombrePersonnes || nombrePersonnes === 0) return amount;
+    return amount / nombrePersonnes;
+  }
+
+  /**
+   * ✅ Calculer le coût par km
+   */
+  getCostPerKm(amount: number, kilometrage: number | null | undefined): number {
+    if (!kilometrage || kilometrage === 0) return amount;
+    return amount / kilometrage;
+  }
+
+  // ====================
+  // FILTRES
+  // ====================
+
+  resetFilters(): void {
+    this.categoryFilter = 'ALL';
+    this.searchTerm = '';
+    this.minAmount = null;
+    this.maxAmount = null;
+    this.hasJustificatif = 'ALL';
+  }
+
+  applyFilters(): void {
+    if (!this.allLines || this.allLines.length === 0) {
+      this.filteredLines = [];
+      return;
+    }
+
+    let filtered = [...this.allLines];
+
+    if (this.categoryFilter !== 'ALL') {
+      const categoryId = parseInt(this.categoryFilter, 10);
+      filtered = filtered.filter(line => line.categoryId === categoryId);
+    }
+
+    if (this.searchTerm && this.searchTerm.trim() !== '') {
+      const term = this.searchTerm.toLowerCase().trim();
+      filtered = filtered.filter(line =>
+        line.description?.toLowerCase().includes(term) ||
+        this.getCategoryName(line.categoryId)?.toLowerCase().includes(term)
+      );
+    }
+
+    if (this.minAmount !== null && !isNaN(this.minAmount)) {
+      const minInTND = this.convertToTND(this.minAmount);
+      filtered = filtered.filter(line => line.amount >= minInTND);
+    }
+
+    if (this.maxAmount !== null && !isNaN(this.maxAmount)) {
+      const maxInTND = this.convertToTND(this.maxAmount);
+      filtered = filtered.filter(line => line.amount <= maxInTND);
+    }
+
+    if (this.hasJustificatif !== 'ALL') {
+      if (this.hasJustificatif === 'YES') {
+        filtered = filtered.filter(line => line.justificatifPath && line.justificatifPath.trim() !== '');
+      } else if (this.hasJustificatif === 'NO') {
+        filtered = filtered.filter(line => !line.justificatifPath || line.justificatifPath.trim() === '');
+      }
+    }
+
+    this.filteredLines = filtered;
+  }
+
+  /**
+   * Convertir un montant de la devise courante vers TND pour les filtres
+   */
+  private convertToTND(amountInCurrent: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND') {
+      return amountInCurrent;
+    }
+    return this.currencyService.convertAmount(amountInCurrent, this.currentCurrency.code, 'TND');
+  }
+
+  onFilterChange(): void {
+    this.applyFilters();
+  }
+
+  clearFilters(): void {
+    this.resetFilters();
+    this.applyFilters();
+  }
+
+  /**
+   * ✅ Récupérer les catégories uniques présentes dans les lignes
+   */
+  getUniqueCategories(): Category[] {
+    if (!this.categories || !this.allLines || this.allLines.length === 0) {
+      return [];
+    }
+
+    const categoryIds = new Set(this.allLines.map(line => line.categoryId));
+    return this.categories
+      .filter(cat => cat.id && categoryIds.has(cat.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * ✅ Obtenir les statistiques des lignes filtrées
+   */
+  getStats(): any {
+    const total = this.filteredLines.length;
+    const totalAmount = this.getConvertedFilteredTotal();
+    const withJustificatif = this.filteredLines.filter(line =>
+      line.justificatifPath && line.justificatifPath.trim() !== ''
+    ).length;
+
+    return { total, totalAmount, withJustificatif };
+  }
+
+  // ====================
+  // UTILITAIRES
+  // ====================
+
+  getProjectName(projectId: number): string {
+    const project = this.projects.find(p => p.id === projectId);
+    return project?.name || `Projet #${projectId}`;
+  }
+
+  /**
+ * Prévisualiser un fichier (justificatif)
+ */
+onPreviewFile(filename: string): void {
+  if (!filename || !this.note) {
+    console.error('❌ Aucun fichier ou note disponible');
+    alert('Aucun fichier disponible');
+    return;
+  }
+
+  const employeeId = this.note.employeeId;
+  this.downloadingFile = filename;
+
+  // Vérifier si le fichier est prévisualisable (PDF, images)
+  if (this.isPreviewable(filename)) {
+    // Utiliser openFile qui retourne une Promise
+    this.expenseApiService.openFile(employeeId, filename)
+      .then(() => {
+        console.log('✅ Fichier ouvert avec succès');
+        this.downloadingFile = null;
+      })
+      .catch(error => {
+        console.error('❌ Erreur ouverture fichier:', error);
+        alert('Erreur lors de l\'ouverture du fichier');
+        this.downloadingFile = null;
+      });
+  } else {
+    // Sinon, télécharger
+    this.onDownloadFile(filename);
+  }
+}
+
+/**
+ * Télécharger un fichier
+ */
+onDownloadFile(filename: string): void {
+  if (!filename || !this.note) {
+    alert('❌ Aucun fichier disponible');
+    return;
+  }
+
+  const employeeId = this.note.employeeId;
+  this.downloadingFile = filename;
+
+  this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+    next: (blob) => {
+      // Créer une URL pour le blob
+      const url = window.URL.createObjectURL(blob);
+      
+      // Créer un lien de téléchargement
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.getFileName(filename); // Nom du fichier
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      // Nettoyer l'URL
+      window.URL.revokeObjectURL(url);
+      
+      this.downloadingFile = null;
+      console.log('✅ Fichier téléchargé avec succès');
+    },
+    error: (err) => {
+      this.downloadingFile = null;
+      console.error('❌ Erreur téléchargement:', err);
+      alert('❌ Erreur lors du téléchargement du fichier');
+    }
+  });
+}
+
+/**
+ * Vérifie si un fichier est prévisualisable dans le navigateur
+ */
+isPreviewable(filename: string): boolean {
+  const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
+  const lowerFilename = filename.toLowerCase();
+  return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
+}
+
+
+
+  // In your DetailsPopup class, update these methods:
+
+  /**
+   * Get file icon class based on file extension
+   */
+  getFileIcon(filename: string | null | undefined): string {
+    if (!filename) return 'bi bi-file-earmark'; // Default icon if no filename
+    const ext = filename.toLowerCase().split('.').pop();
+    switch (ext) {
+      case 'pdf': return 'bi bi-file-earmark-pdf text-danger';
+      case 'jpg':
+      case 'jpeg':
+      case 'png': return 'bi bi-file-earmark-image text-primary';
+      case 'doc':
+      case 'docx': return 'bi bi-file-earmark-word text-info';
+      case 'xls':
+      case 'xlsx': return 'bi bi-file-earmark-excel text-success';
+      default: return 'bi bi-file-earmark';
+    }
+  }
+
+  /**
+   * Get filename from full path
+   */
+  getFileName(filePath: string | null | undefined): string {
+    if (!filePath) return ''; // Return empty string if no path
+    const parts = filePath.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
+  getFileType(filename: string): string {
+    if (!filename) return 'Fichier';
+    const ext = filename.toLowerCase().split('.').pop();
+    switch (ext) {
+      case 'pdf': return 'PDF';
+      case 'jpg': case 'jpeg': return 'JPEG';
+      case 'png': return 'PNG';
+      case 'doc': case 'docx': return 'Word';
+      default: return 'Fichier';
+    }
+  }
+
+  getStatusClass(status?: ExpenseStatus): string {
+    switch (status) {
+      case ExpenseStatus.VALIDEE: return 'bg-success';
+      case ExpenseStatus.REFUSEE: return 'bg-danger';
+      case ExpenseStatus.EN_ATTENTE: return 'bg-warning text-dark';
+      case ExpenseStatus.REMBOURSEE: return 'bg-info';
+      default: return 'bg-secondary';
+    }
+  }
+
+  getStatusText(status?: ExpenseStatus): string {
+    switch (status) {
+      case ExpenseStatus.VALIDEE: return 'Validée';
+      case ExpenseStatus.REFUSEE: return 'Refusée';
+      case ExpenseStatus.EN_ATTENTE: return 'En attente';
+      case ExpenseStatus.REMBOURSEE: return 'Remboursée';
+      default: return 'Inconnu';
+    }
+  }
+
+  getEmployeeName(): string {
+    if (!this.note?.employeeId) return '';
+    return this.users[this.note.employeeId] || `Employé ${this.note.employeeId}`;
+  }
+
+  // ====================
+  // COULEURS DYNAMIQUES POUR LES CATÉGORIES
+  // ====================
+
+  getCategoryColorClass(categoryId: number): string {
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category) return 'bg-secondary';
+
+    const name = category.name.toLowerCase();
+
+    if (name.includes('transport')) return 'bg-info';
+    if (name.includes('hébergement') || name.includes('hebergement')) return 'bg-success';
+    if (name.includes('restauration')) return 'bg-warning text-dark';
+    if (name.includes('carburant')) return 'bg-secondary';
+    if (name.includes('divers')) return 'bg-primary';
+
+    const colors = ['bg-primary', 'bg-info', 'bg-success', 'bg-warning', 'bg-danger'];
+    const index = (categoryId % colors.length);
+    return colors[index];
+  }
+
+  // ====================
+  // VÉRIFICATION DES CHAMPS
+  // ====================
+
+  hasField(categoryId: number, fieldName: string): boolean {
+    const fields = this.getCategoryFields(categoryId);
+    return fields.some(field => field.fieldName === fieldName);
+  }
+
+  /**
+   * ✅ Rafraîchir manuellement les données
+   */
+  refresh(): void {
+    console.log('🔄 DetailsPopup - Rafraîchissement manuel');
+    this.loadCategories(true);
+    this.loadNoteDetails();
+  }
+
+  /**
+   * ✅ Formater le montant avec devise
+   */
+  formatAmount(amount: number): string {
+    return amount.toLocaleString('fr-TN', {
+      style: 'currency',
+      currency: 'TND',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  /**
+   * ✅ Obtenir le label lisible d'un champ
+   */
+  getFieldLabel(fieldName: string): string {
+    const labels: Record<string, string> = {
+      'depart': 'Départ',
+      'destination': 'Destination',
+      'transport_type': 'Type de transport',
+      'transportType': 'Type de transport',
+      'nombre_nuits': 'Nuits',
+      'nombreNuits': 'Nuits',
+      'hotel_name': 'Hôtel',
+      'hotelName': 'Hôtel',
+      'nombre_personnes': 'Personnes',
+      'nombrePersonnes': 'Personnes',
+      'repas_type': 'Repas',
+      'repasType': 'Repas',
+      'kilometrage': 'Km',
+      'vehicule': 'Véhicule',
+      'detail': 'Détail'
+    };
+
+    return labels[fieldName] || fieldName.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1').trim();
+  }
+  // Dans DetailsPopup class
+
+  /**
+   * Prévisualiser l'accord
+   */
+  onPreviewAccord(): void {
+    if (!this.note?.accordPath) return;
+    this.previewFile.emit(this.note.accordPath);
+  }
+
+  /**
+   * Télécharger l'accord
+   */
+  onDownloadAccord(): void {
+    if (!this.note?.accordPath || !this.note) return;
+
+    const employeeId = this.note.employeeId;
+    const filename = this.note.accordPath;
+    this.downloadingFile = filename;
+
+    this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = this.getFileName(filename);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        this.downloadingFile = null;
+      },
+      error: (err) => {
+        this.downloadingFile = null;
+        console.error('❌ Erreur téléchargement accord:', err);
+        alert('❌ Erreur lors du téléchargement de l\'accord');
+      }
+    });
+  }
+
+  /**
+   * Retourne le libellé du statut du commentaire
+   */
+  getCommentStatusLabel(): string {
+    if (!this.note) return '';
+    console.log('ciommentaire !!!!!!!!!!!!!!!!!!!!!!!!!!!', this.note.managerComment)
+    switch (this.note.status) {
+      case 'REFUSEE':
+        return 'Motif de refus';
+      case 'VALIDEE':
+        return 'Commentaire de validation';
+      case 'EN_ATTENTE':
+        return 'Commentaire en attente';
+      default:
+        return 'Commentaire';
+    }
+  }
+  // Modifier la méthode onClose() existante
+onClose(): void {
+  console.log('🟢 onClose appelé');
+  this.close.emit(); // Émet l'événement vers le parent
+  this.resetFilters();
+  this.allLines = [];
+  this.filteredLines = [];
+  this.downloadingFile = null;
+}
+// Dans details-popup.component.ts
+
+/**
+ * Détermine si la décision a été prise par un manager
+ */
+isManagerDecision(): boolean {
+  return this.note?.decidedBy?.startsWith('M:') || false;
+}
+
+/**
+ * Récupère le nom du décideur
+ */
+getDeciderName(): string {
+  if (!this.note?.decidedBy) return 'Inconnu';
+  
+  if (this.note.decidedBy.startsWith('M:')) {
+    return this.note.decidedBy.substring(2); // Enlève "M:"
+  } else if (this.note.decidedBy === 'Admin') {
+    return 'Administrateur';
+  }
+  
+  return this.note.decidedBy;
+}
+
+/**
+ * Récupère le rôle du décideur
+ */
+getDeciderRole(): string {
+  if (!this.note?.decidedBy) return '';
+  
+  if (this.note.decidedBy.startsWith('M:')) {
+    return 'Manager';
+  } else if (this.note.decidedBy === 'Admin') {
+    return 'Administrateur';
+  }
+  
+  return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
+}
+
+/**
+ * Récupère le libellé du commentaire selon le statut
+ */
+getDecisionLabel(): string {
+  if (!this.note) return 'Commentaire';
+  
+  switch (this.note.status) {
+    case ExpenseStatus.REFUSEE:
+      return 'Motif de refus';
+    case ExpenseStatus.VALIDEE:
+      return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
+    case ExpenseStatus.REMBOURSEE:
+      return 'Commentaire de remboursement';
+    default:
+      return 'Commentaire';
+  }
+}
+
+/**
+ * Récupère la date de la décision
+ */
+getDecisionDate(): Date | string | null {
+  return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
+}
+}

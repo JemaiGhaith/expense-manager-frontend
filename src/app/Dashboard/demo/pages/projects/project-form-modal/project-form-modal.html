@@ -1,0 +1,402 @@
+<div class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      
+      <!-- Header -->
+      <div class="modal-header border-bottom">
+        <div>
+          <h5 class="modal-title fw-semibold" style="color: #de511a;">
+           <i class="feather {{ editMode ? 'icon-edit-2' : 'icon-plus-circle' }}"></i>
+            {{ editMode ? 'Modifier' : 'Ajouter' }} un projet
+          </h5>
+          <p class="text-muted small mb-0">
+            {{ editMode ? 'Modifier les informations du projet' : 'Créer un nouveau projet' }}
+          </p>
+        </div>
+  <!-- ✅ Bouton avec icône à l'intérieur -->
+  <button type="button" class="btn-close" (click)="onCancel()">
+    <i class="feather icon-x"></i>
+  </button>   </div>
+
+      <!-- Body -->
+      <div class="modal-body p-4">
+        
+        <!-- Error Alert -->
+        <div *ngIf="error" class="alert alert-danger alert-dismissible fade show mb-4">
+          <i class="feather icon-alert-triangle me-2"></i>
+          {{ error }}
+          <button type="button" class="btn-close" (click)="error = ''"></button>
+        </div>
+
+        <!-- Formulaire -->
+        <form [formGroup]="projectForm" (ngSubmit)="onSubmit()">
+          
+          <!-- Informations générales -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-info me-2" style="color: #de511a;"></i>
+                Informations générales
+              </h6>
+              
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Nom du projet <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" [class.is-invalid]="hasError('name')"
+                         formControlName="name" placeholder="Ex: Développement CRM">
+                  <div *ngIf="hasError('name')" class="invalid-feedback">{{ getErrorMessage('name') }}</div>
+                </div>
+                
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Code projet <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" [class.is-invalid]="hasError('code')"
+                         formControlName="code" placeholder="Ex: CRM-2024">
+                  <div *ngIf="hasError('code')" class="invalid-feedback">{{ getErrorMessage('code') }}</div>
+                </div>
+                
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Département <span class="text-danger">*</span></label>
+                  <select class="form-select" [class.is-invalid]="hasError('departmentId')"
+                          formControlName="departmentId">
+                    <option value="" disabled selected>-- Sélectionner un département --</option>
+                    <option *ngFor="let dept of departments" [value]="dept.id">
+                      {{ dept.code }} - {{ dept.name }}
+                    </option>
+                  </select>
+                  <div *ngIf="hasError('departmentId')" class="invalid-feedback">{{ getErrorMessage('departmentId') }}</div>
+                </div>
+                
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Statut <span class="text-danger">*</span></label>
+                  <select class="form-select" [class.is-invalid]="hasError('status')" formControlName="status">
+                    <option *ngFor="let status of projectStatuses" [value]="status.value">
+                      {{ status.label }}
+                    </option>
+                  </select>
+                  <div *ngIf="hasError('status')" class="invalid-feedback">{{ getErrorMessage('status') }}</div>
+                </div>
+                
+                <div class="col-12">
+                  <label class="form-label fw-semibold">Description</label>
+                  <textarea class="form-control" formControlName="description" rows="3"
+                            placeholder="Description détaillée du projet..."></textarea>
+                  <div *ngIf="hasError('description')" class="invalid-feedback">{{ getErrorMessage('description') }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Budget et Dates -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-dollar-sign me-2" style="color: #de511a;"></i>
+                Budget et période
+              </h6>
+              
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Budget alloué</label>
+                  <div class="input-group">
+                    <span class="input-group-text">{{ currentCurrency?.symbol || 'TND' }}</span>
+                    <input type="number" class="form-control" [class.is-invalid]="hasError('budget')"
+                           [(ngModel)]="displayBudget" (ngModelChange)="onBudgetChange()"
+                           name="displayBudget" [step]="currentCurrency?.code === 'TND' ? '0.001' : '0.01'"
+                           min="0" placeholder="0.00" [ngModelOptions]="{standalone: true}">
+                  </div>
+                  <div *ngIf="currentCurrency?.code !== 'TND' && projectForm.get('budget')?.value" 
+                       class="mt-1 small text-muted">
+                    <i class="feather icon-info me-1"></i> Stocké en TND: {{ projectForm.get('budget')?.value | number:'1.2-2' }} TND
+                  </div>
+                  <div *ngIf="hasError('budget')" class="invalid-feedback d-block">{{ getErrorMessage('budget') }}</div>
+                  <small class="text-muted">Laissez vide pour aucun budget défini</small>
+                </div>
+                
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Date de début</label>
+                  <input type="date" class="form-control" [class.is-invalid]="hasError('startDate')"
+                         formControlName="startDate">
+                  <div *ngIf="hasError('startDate')" class="invalid-feedback">{{ getErrorMessage('startDate') }}</div>
+                </div>
+                
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Date de fin prévisionnelle</label>
+                  <input type="date" class="form-control" [class.is-invalid]="hasError('endDate')"
+                         formControlName="endDate">
+                  <div *ngIf="hasError('endDate')" class="invalid-feedback">{{ getErrorMessage('endDate') }}</div>
+                </div>
+                
+                <div *ngIf="hasDateRangeError()" class="col-12">
+                  <div class="alert alert-warning py-2 mb-0">
+                    <i class="feather icon-alert-circle me-1"></i> {{ getDateRangeErrorMessage() }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Équipe du projet -->
+          <div class="card border-0 bg-light mb-4">
+            <div class="card-body">
+              <h6 class="fw-semibold mb-3">
+                <i class="feather icon-users me-2" style="color: #de511a;"></i>
+                Équipe du projet
+              </h6>
+              <p class="text-muted small mb-2">Sélectionnez les membres de l'équipe (optionnel)</p>
+              
+              <div *ngIf="loadingUsers" class="text-center py-3">
+                <div class="spinner-border spinner-border-sm text-primary me-2"></div> Chargement des utilisateurs...
+              </div>
+              
+              <div *ngIf="!loadingUsers && users.length === 0" class="alert alert-info py-2">
+                Aucun utilisateur disponible
+              </div>
+              
+              <div *ngIf="!loadingUsers && filteredUsers.length > 0" class="user-selector">
+                
+                <!-- 🔍 Champ de recherche -->
+                <div class="mb-3">
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0"><i class="feather icon-search text-muted"></i></span>
+                    <input type="text" class="form-control border-start-0" 
+                           placeholder="Rechercher un employé (nom, email, département)..."
+                           [(ngModel)]="searchUserTerm" (ngModelChange)="onSearchChange()"
+                           [ngModelOptions]="{standalone: true}">
+                    <button *ngIf="searchUserTerm" class="btn btn-outline-secondary" type="button" (click)="clearSearch()">
+                      <i class="feather icon-x"></i>
+                    </button>
+                  </div>
+                </div>
+                
+                <!-- Boutons de sélection -->
+                <div class="mb-3 d-flex justify-content-between align-items-center">
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary" (click)="selectAllFiltered()">
+                      <i class="feather icon-check-square me-1"></i>Tout sélectionner
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="deselectAllFiltered()">
+                      <i class="feather icon-square me-1"></i>Tout désélectionner
+                    </button>
+                  </div>
+                  <span class="badge bg-info rounded-pill px-3 py-2">
+                    {{ selectedMemberIds.length }} / {{ totalFilteredCount }} sélectionné(s)
+                  </span>
+                </div>
+                
+                <!-- Message si aucun résultat -->
+                <div *ngIf="filteredUsers.length === 0 && searchUserTerm" class="alert alert-info py-2">
+                  Aucun employé ne correspond à "{{ searchUserTerm }}"
+                </div>
+                
+                <!-- Liste des utilisateurs avec pagination -->
+                <div *ngIf="filteredUsers.length > 0">
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6" *ngFor="let user of paginatedUsers">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" [id]="'user-' + user.id"
+                               [checked]="isUserSelected(user.id!)" (change)="toggleUserSelection(user.id!, $event)">
+                        <label class="form-check-label user-label" [for]="'user-' + user.id">
+                          <span class="user-name-link" (click)="openUserDetails($event, user)">
+                            {{ user.firstName }} {{ user.lastName }}
+                          </span>
+                          <small class="text-muted d-block">
+                            {{ user.email }} · {{ user.departmentName || 'Sans département' }}
+                          </small>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <!-- Pagination -->
+                  <div *ngIf="totalPages > 1" class="d-flex justify-content-between align-items-center">
+                    <div class="text-muted small">
+                      Affichage {{ (currentPage - 1) * pageSize + 1 }} - 
+                      {{ Math.min(currentPage * pageSize, filteredUsers.length) }} sur {{ filteredUsers.length }} employés
+                    </div>
+                    <nav aria-label="Pagination employés">
+                      <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item" [class.disabled]="currentPage === 1">
+                          <button type="button" class="page-link" (click)="previousPage()">
+                            <i class="feather icon-chevron-left"></i>
+                          </button>
+                        </li>
+                        <ng-container *ngFor="let page of getPageNumbers()">
+                          <li class="page-item" *ngIf="isNumber(page)" [class.active]="page === currentPage">
+                            <button type="button" class="page-link" (click)="goToPage(page)">{{ page }}</button>
+                          </li>
+                          <li class="page-item disabled" *ngIf="!isNumber(page)">
+                            <span class="page-link">...</span>
+                          </li>
+                        </ng-container>
+                        <li class="page-item" [class.disabled]="currentPage === totalPages">
+                          <button type="button" class="page-link" (click)="nextPage()">
+                            <i class="feather icon-chevron-right"></i>
+                          </button>
+                        </li>
+                      </ul>
+                    </nav>
+                  </div>
+                </div>
+              </div>
+              
+              <div *ngIf="!loadingUsers && filteredUsers.length === 0 && !searchUserTerm" class="text-center py-4">
+                <i class="feather icon-users display-4 text-muted opacity-25 mb-3"></i>
+                <p class="text-muted mb-0">Aucun employé disponible</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boutons d'action -->
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" (click)="onCancel()">
+              <i class="feather icon-x me-2"></i>Annuler
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="submitting">
+              <span *ngIf="submitting">
+                <span class="spinner-border spinner-border-sm me-2"></span> Enregistrement...
+              </span>
+              <span *ngIf="!submitting">
+                <i class="feather icon-save me-2"></i> {{ editMode ? 'Mettre à jour' : 'Créer' }}
+              </span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== POPUP DÉTAILS UTILISATEUR - VERSION CORRIGÉE ===== -->
+<div class="user-popup-overlay" *ngIf="showUserDetailsPopup" (click)="closeUserDetailsPopup()">
+  <div class="user-popup" (click)="$event.stopPropagation()">
+
+    <!-- En-tête compact - comme dans department-popup -->
+    <div class="user-popup-header" *ngIf="selectedUserForPopup">
+      <div class="d-flex align-items-center gap-3">
+        <div class="user-avatar" [ngStyle]="{'background-color': getUserColor(selectedUserForPopup)}">
+          {{ getInitials(selectedUserForPopup) }}
+        </div>
+        <div>
+          <h5 class="user-name">{{ selectedUserForPopup.firstName }} {{ selectedUserForPopup.lastName }}</h5>
+          <div class="user-meta">
+            <span class="user-username">&#64;{{ selectedUserForPopup.username }}</span>
+            <span class="user-badge" [ngClass]="selectedUserForPopup.enabled ? 'badge-active' : 'badge-inactive'">
+              {{ selectedUserForPopup.enabled ? 'Actif' : 'Inactif' }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-close" (click)="closeUserDetailsPopup()" aria-label="Fermer">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <!-- Corps compact -->
+    <div class="user-popup-body" *ngIf="selectedUserForPopup">
+
+      <!-- Grille d'informations -->
+      <div class="info-grid">
+        <!-- Email -->
+        <div class="info-item" *ngIf="selectedUserForPopup.email">
+          <div class="info-label"><i class="feather icon-mail"></i> <span>Email</span></div>
+          <div class="info-value with-actions">
+            <span class="email-text">{{ selectedUserForPopup.email }}</span>
+            <div class="action-group">
+              <a [href]="'mailto:' + selectedUserForPopup.email" class="action-icon" title="Envoyer un email">
+                <i class="feather icon-mail"></i>
+              </a>
+              <button class="action-icon" (click)="copyToClipboard(selectedUserForPopup.email)" title="Copier">
+                <i class="feather icon-copy"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rôle -->
+        <div class="info-item">
+          <div class="info-label"><i class="feather icon-shield"></i> <span>Rôle</span></div>
+          <div class="info-value">
+            <span class="role-badge" [ngClass]="{
+              'role-admin': isAdmin(selectedUserForPopup),
+              'role-manager': isUserManager(selectedUserForPopup),
+              'role-employee': !isAdmin(selectedUserForPopup) && !isUserManager(selectedUserForPopup)
+            }">
+              <i class="feather" [ngClass]="{
+                'icon-shield': isAdmin(selectedUserForPopup),
+                'icon-users': isUserManager(selectedUserForPopup),
+                'icon-user': !isAdmin(selectedUserForPopup) && !isUserManager(selectedUserForPopup)
+              }"></i>
+              {{ getRoleDisplay(selectedUserForPopup) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Département - avec lien cliquable -->
+        <div class="info-item" *ngIf="selectedUserForPopup.departmentName || selectedUserForPopup.departmentId">
+          <div class="info-label"><i class="feather icon-grid"></i> <span>Département</span></div>
+          <div class="info-value">
+            <a class="department-link" 
+               (click)="viewDepartment.emit(selectedUserForPopup.departmentId)" 
+               title="Cliquer pour voir les détails du département">
+              <span class="department-chip">
+                <i class="feather icon-grid me-1"></i>
+                {{ selectedUserForPopup.departmentName || ('Département #' + selectedUserForPopup.departmentId) }}
+                <i class="feather icon-external-link ms-1" style="font-size: 0.7rem;"></i>
+              </span>
+            </a>
+          </div>
+        </div>
+
+        <!-- ID Utilisateur -->
+        <div class="info-item">
+          <div class="info-label"><i class="feather icon-hash"></i> <span>ID</span></div>
+          <div class="info-value with-actions">
+            <code class="user-id">{{ selectedUserForPopup.id | slice:0:12 }}...</code>
+            <button class="action-icon" (click)="copyToClipboard(selectedUserForPopup.id)" title="Copier l'ID">
+              <i class="feather icon-copy"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section Projets actifs -->
+      <div class="projects-section" *ngIf="!loadingUserProjects">
+        <div class="section-header">
+          <i class="feather icon-briefcase"></i>
+          <span>Projets actifs ({{ userProjects.length }})</span>
+        </div>
+        
+        <div *ngIf="userProjects.length === 0" class="empty-state">
+          <i class="feather icon-folder"></i> <span>Aucun projet actif</span>
+        </div>
+        
+        <div *ngIf="userProjects.length > 0" class="projects-list">
+          <div *ngFor="let project of userProjects" class="project-chip">
+            <i class="feather icon-check-circle text-success"></i>
+            <div class="project-info">
+              <span class="project-name">{{ project.name }}</span>
+              <span class="project-code">{{ project.code }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div *ngIf="loadingUserProjects" class="loading-state">
+        <div class="spinner-border spinner-border-sm text-primary"></div>
+        <span>Chargement des projets...</span>
+      </div>
+    </div>
+
+    <!-- Pied - comme dans department-popup -->
+    <div class="user-popup-footer">
+      <button class="btn-close-popup" (click)="closeUserDetailsPopup()">
+        <i class="feather icon-x me-1"></i>Fermer
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Backdrop -->
+<div class="modal-backdrop fade show"></div>

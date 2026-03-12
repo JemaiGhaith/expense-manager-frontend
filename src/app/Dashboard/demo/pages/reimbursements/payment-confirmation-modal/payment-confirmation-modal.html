@@ -1,0 +1,69 @@
+<div *ngIf="isOpen" class="modal-overlay">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="feather icon-check-circle me-2 text-success"></i>
+          Confirmer le paiement
+        </h5>
+        <button type="button" class="btn-close" (click)="onCloseClick()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info">
+          <p class="mb-1">
+            <strong>Ordre #{{ orderId }}</strong> créé avec succès !
+          </p>
+          <p class="mb-0">
+            Montant à payer: <strong class="text-success">{{ formatCurrency(totalAmount) }}</strong>
+          </p>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()">
+          <div class="mb-3">
+            <label class="form-label fw-bold">Méthode de paiement</label>
+            <div class="btn-group w-100" role="group">
+              <label *ngFor="let method of paymentMethods" 
+                     class="btn" 
+                     [class.btn-primary]="form.get('method')?.value === method"
+                     [class.btn-outline-primary]="form.get('method')?.value !== method">
+                <input 
+                  type="radio"
+                  class="btn-check"
+                  [value]="method"
+                  formControlName="method"
+                  style="display: none;"
+                >
+                {{ getMethodLabel(method) }}
+              </label>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Référence de paiement (optionnel)</label>
+            <input
+              type="text"
+              class="form-control"
+              formControlName="reference"
+              placeholder="N° de transaction, référence virement..."
+            />
+          </div>
+
+          <div class="alert alert-light small mb-3">
+            <i class="feather icon-info me-1"></i>
+            Le paiement est effectué en dehors de l'application. Confirmez ici une fois le virement manuel effectué.
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-secondary" (click)="onSkipClick()">
+              Plus tard
+            </button>
+            <button type="submit" class="btn btn-success" [disabled]="!form.valid || loading">
+              <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
+              {{ loading ? 'Confirmation...' : 'Confirmer le paiement' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

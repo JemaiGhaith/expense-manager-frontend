@@ -11,6 +11,8 @@ import { ChatMsgComponent } from './chat-msg/chat-msg.component';
 import { SharedModule } from '../../../../shared/shared.module';
 import { AuthService } from '../../../../../../../services/auth.service';
 import { UiStateService } from '../../../../../../../services/ui-state.service';
+import { Currency, CurrencyService } from '../../../../../../../services/currency.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-nav-right',
@@ -35,11 +37,13 @@ export class NavRightComponent {
   visibleUserList: boolean;
   chatMessage: boolean;
   friendId!: number;
-
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
   // constructor
-  constructor(public ui: UiStateService) {
+  constructor(public ui: UiStateService,  private currencyService: CurrencyService,private router: Router) {
     this.visibleUserList = false;
     this.chatMessage = false;
+    this.initializeCurrency();
   }
 
   // public method
@@ -63,6 +67,52 @@ async confirmLogout(): Promise<void> {
   this.ui.showLogoutConfirm = false;
   await this.authService.logout();
 }
+// AJOUTER LES MÉTHODES DE DEVISE
+private initializeCurrency(): void {
+  this.currencies = this.currencyService.getCurrencies();
+  this.currencyService.currentCurrency$.subscribe(currency => {
+    this.currentCurrency = currency;
+  });
+  
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    this.currencyService.loadUserPreference(employeeId);
+  }
+}
 
+changeCurrency(currencyCode: string): void {
+  this.currencyService.setCurrentCurrency(currencyCode);
+  const employeeId = localStorage.getItem('employeeId');
+  if (employeeId) {
+    this.currencyService.saveUserPreference(employeeId, currencyCode);
+  }
+}
 
+getConvertedAmount(amount: number): number {
+  if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
+    return amount;
+  }
+  return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+}
+
+formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
+  if (amount === null || amount === undefined) {
+    amount = 0;
+  }
+  
+  if (showSymbol) {
+    const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
+    return this.currencyService.formatAmount(amount, currency, 'TND');
+  }
+  
+  return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+    minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+    maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+  }).format(amount);
+}
+navigateToProfile(event: Event) {
+  event.preventDefault();
+  event.stopPropagation();
+  this.router.navigate(['/dashboard/admin-profile']);
+}
 }

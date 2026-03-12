@@ -1,1 +1,76 @@
-// This file is intentionally left empty to allow customers to add custom CSS if needed.
+// navigation.component.scss
+.pcoded-navbar {
+  background: #fff;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+  position: fixed;
+  top: 70px;
+  left: 0;
+  width: 264px;
+  height: calc(100vh - 70px);
+  z-index: 1028;
+
+  &.navbar-collapsed {
+    width: 70px;
+
+    .pcoded-inner-navbar > li > a {
+      .pcoded-mtext {
+        opacity: 0;
+        visibility: hidden;
+        width: 0;
+      }
+    }
+
+    .pcoded-menu-caption {
+      display: none;
+    }
+
+    app-card {
+      display: none;
+    }
+
+    .version {
+      display: none;
+    }
+  }
+
+  &.mob-open {
+    transform: translateX(0);
+  }
+
+  @media (max-width: 991.98px) {
+    transform: translateX(-100%);
+
+    &.mob-open {
+      transform: translateX(0);
+      width: 264px;
+    }
+  }
+}
+
+.navbar-wrapper {
+  height: 100%;
+}
+
+// Animation pour l'ouverture/fermeture
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pcoded-inner-navbar > li {
+  animation: slideIn 0.3s ease-out;
+  animation-fill-mode: both;
+}
+
+@for $i from 1 through 20 {
+  .pcoded-inner-navbar > li:nth-child(#{$i}) {
+    animation-delay: #{$i * 0.05}s;
+  }
+}

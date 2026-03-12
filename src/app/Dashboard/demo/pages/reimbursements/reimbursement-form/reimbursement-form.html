@@ -1,0 +1,145 @@
+<div class="reimbursement-page">
+  <div class="container-fluid">
+    <div class="main-card">
+
+      <!-- HEADER -->
+      <div class="main-header">
+        <div class="header-left">
+          <div class="icon-wrapper">
+            <i class="feather icon-dollar-sign"></i>
+          </div>
+          <div>
+            <h4 class="title">Remboursement - Note #{{ note.id }}</h4>
+            <div class="header-subtitle">
+              <span class="subtitle-item">
+                <i class="feather icon-user"></i>
+                <span class="employee-link" (click)="openUserDetails(note.employeeId, $event)">
+                  {{ employeeNames[note.employeeId] || note.employeeId }}
+                </span>
+              </span>
+              <span class="subtitle-separator">•</span>
+              <span class="subtitle-item">
+                <i class="feather icon-briefcase"></i>
+                <span class="project-link" (click)="viewProjectDetails(note.projectId)">
+                  {{ note.projectName || getProjectName(note.projectId) }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-badge">
+          <span class="status-badge info">
+            <i class="feather icon-clock me-1"></i>
+            En attente de remboursement
+          </span>
+        </div>
+      </div>
+
+      <!-- LOADING -->
+      <div *ngIf="loading" class="loading-state">
+        <div class="spinner">
+          <div class="double-bounce1"></div>
+          <div class="double-bounce2"></div>
+        </div>
+        <p class="loading-text">Chargement des détails...</p>
+      </div>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error-box">
+        <i class="feather icon-alert-circle"></i>
+        <span>{{ error }}</span>
+      </div>
+
+      <!-- FORM -->
+      <div *ngIf="!loading" class="form-content">
+       <!-- LISTE DES LIGNES -->
+<div class="lines-section">
+  <div class="section-header">
+    <div class="section-title">
+      <i class="feather icon-list"></i>
+      <h5>Lignes de frais à rembourser</h5>
+    </div>
+    <span class="section-badge">{{ getSelectedLinesCount() }}/{{ lines.length }} sélectionnée(s)</span>
+  </div>
+
+  <div class="lines-container">
+    <app-reimbursement-line-item
+      *ngFor="let line of lines"
+      [line]="line"
+      [limit]="limits[line.id]"
+      [initialAmount]="lineReimbursements[line.id]?.reimbursedAmount ?? null"
+      [initialComment]="lineReimbursements[line.id]?.comment ?? ''"
+      (reimbursementChange)="onLineChange($event.lineId, $event.amount, $event.comment)"
+    ></app-reimbursement-line-item>
+  </div>
+</div>
+
+        <!-- RÉSUMÉ ET ACTIONS -->
+        <div class="summary-card">
+          <div class="summary-content">
+            <div class="summary-info">
+              <div class="info-item">
+                <span class="info-label">Lignes sélectionnées</span>
+                <span class="info-value">{{ getSelectedLinesCount() }} / {{ lines.length }}</span>
+              </div>
+              <div class="info-item total">
+                <span class="info-label">Total à rembourser</span>
+                <span class="total-amount">{{ formatCurrency(calculateTotal()) }}</span>
+              </div>
+            </div>
+            
+            <div class="action-buttons">
+              <button class="btn-cancel" (click)="onCancel()">
+                <i class="feather icon-x"></i>
+                Annuler
+              </button>
+              <button class="btn-submit" 
+                      [disabled]="submitting || getSelectedLinesCount() === 0"
+                      (click)="onSubmit()">
+                <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2"></span>
+                <i class="feather icon-check-circle"></i>
+                {{ submitting ? 'Création...' : 'Créer l\'ordre de paiement' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION -->
+<app-payment-confirmation-modal
+  [isOpen]="showPaymentModal"
+  [orderId]="createdOrderId"
+  [totalAmount]="calculateTotal()"
+  (onClose)="showPaymentModal = false"
+  (onConfirm)="onPaymentConfirm($event)"
+  (onSkip)="onPaymentSkip()"
+></app-payment-confirmation-modal>
+
+<!-- MODAL DÉTAILS UTILISATEUR -->
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal"
+  [user]="selectedUserForModal"
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+
+<!-- POPUP DÉTAILS PROJET -->
+<app-project-details-popup 
+  [project]="selectedProject"
+  [show]="showProjectDetailsPopup"
+  [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  (close)="closeProjectDetailsPopup()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-project-details-popup>
+
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
+<app-department-details-popup
+  [department]="selectedDepartment"
+  [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails"
+  (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>

@@ -1,0 +1,345 @@
+<div class="validated-notes-page">
+  <div class="container-fluid">
+
+    <!-- HEADER -->
+    <div class="main-card">
+
+      <div class="main-header">
+        <div class="header-left">
+          <div class="icon-wrapper">
+            <i class="feather icon-check-circle"></i>
+          </div>
+          <div>
+            <h4 class="title">Notes de frais validées</h4>
+            <span class="subtitle">Prêtes à être remboursées</span>
+          </div>
+        </div>
+
+        <div class="header-badge">
+          <span class="status-badge success">
+            {{ filteredNotes.length }} validées
+          </span>
+        </div>
+      </div>
+
+      <!-- FILTERS -->
+      <div class="filters-section">
+        <div class="row g-3">
+
+          <div class="col-lg-3 col-md-6">
+            <div class="modern-input">
+              <i class="feather icon-search"></i>
+              <input 
+                type="text"
+                placeholder="Rechercher employé ou ID..."
+                [(ngModel)]="searchTerm"
+                (input)="applyFilters()"
+              >
+            </div>
+          </div>
+
+          <div class="col-lg-3 col-md-6">
+            <select 
+              class="modern-select"
+              [(ngModel)]="selectedProjectId"
+              (change)="applyFilters()"
+            >
+              <option [ngValue]="null">Tous les projets</option>
+              <option *ngFor="let project of projects" [ngValue]="project.id">
+                {{ project.name }}
+              </option>
+            </select>
+          </div>
+
+          <div class="col-lg-4 col-md-8">
+            <div class="date-range">
+              <input 
+                type="date"
+                [(ngModel)]="dateRange.start"
+                (change)="applyFilters()"
+              >
+              <span class="separator">→</span>
+              <input 
+                type="date"
+                [(ngModel)]="dateRange.end"
+                (change)="applyFilters()"
+              >
+            </div>
+          </div>
+
+          <div class="col-lg-2 col-md-4">
+            <button 
+              *ngIf="getActiveFiltersCount() > 0"
+              class="clear-btn"
+              (click)="clearFilters()"
+            >
+              <i class="feather icon-x-circle"></i>
+              Effacer ({{ getActiveFiltersCount() }})
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-section">
+
+        <div class="stat-card">
+          <div class="stat-label">Total validées</div>
+          <div class="stat-value">{{ filteredNotes.length }}</div>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">
+            {{ formatCurrency(getTotalAmount()) }}
+          </div>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Employés concernés</div>
+          <div class="stat-value">
+            {{ getUniqueEmployeesCount() }}
+          </div>
+        </div>
+
+      </div>
+
+      <!-- LOADING -->
+      <div *ngIf="loading" class="loading-state">
+        <div class="spinner-border text-primary"></div>
+      </div>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error-box">
+        <i class="feather icon-alert-circle"></i>
+        {{ error }}
+      </div>
+
+      <!-- EMPTY -->
+      <div *ngIf="!loading && filteredNotes.length === 0" class="empty-state">
+        <i class="feather icon-inbox"></i>
+        <p>Aucune note validée trouvée</p>
+      </div>
+
+      <!-- TABLE -->
+      <div *ngIf="!loading && filteredNotes.length > 0" class="table-wrapper">
+        <table class="modern-table">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Employé</th>
+              <th>Projet</th>
+              <th class="text-end">Montant</th>
+              <th>Date</th>
+              <th>Statut</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr *ngFor="let note of paginatedNotes">
+              <td class="note-id">#{{ note.id }}</td>
+
+             <td>
+  <div class="employee-cell" (click)="openUserDetails(note.employeeId, $event)">
+    <div class="employee-avatar" [style.background]="getAvatarColor(note.employeeId)">
+      {{ getInitials(employeeNames[note.employeeId] || note.employeeId) }}
+    </div>
+    <div class="employee-info">
+      <span class="employee-name">{{ employeeNames[note.employeeId] || note.employeeId }}</span>
+      <small class="employee-id">{{ maskEmployeeId(note.employeeId) }}</small>
+    </div>
+    <i class="feather icon-chevron-right view-details-icon"></i>
+  </div>
+</td>
+
+              <td class="project-name-link" (click)="$event.stopPropagation(); viewProjectDetails(note.projectId)">{{ getProjectName(note.projectId) }}</td>
+
+              <td class="amount text-end">
+                {{ formatCurrency(note.totalAmount || 0) }}
+              </td>
+
+              <td>{{ formatDate(note.createdAt) }}</td>
+
+              <td>
+                <span [class]="'status-badge ' + getStatusBadgeClass(note.status)">
+                  {{ getStatusText(note.status) }}
+                </span>
+              </td>
+
+              <td class="text-center">
+                <div class="action-buttons">
+                  <button 
+                    class="icon-btn info"
+                    (click)="viewNoteDetails(note)"
+                    [disabled]="!note.id"
+                  >
+                    <i class="feather icon-eye"></i>
+                  </button>
+
+                  <button 
+                    class="icon-btn success"
+                    (click)="goToReimbursement(note.id)"
+                    [disabled]="!note.id"
+                  >
+                    <i class="feather icon-check-circle"></i>
+                  </button>
+
+                <button 
+  class="icon-btn danger"
+  (click)="rejectNote(note, $event)"
+  [disabled]="!note.id"
+>
+  <i class="feather icon-x-circle"></i>
+</button>
+                </div>
+              </td>
+
+            </tr>
+          </tbody>
+        </table>
+      </div>
+<!-- ===== MODAL DE CONFIRMATION DE REFUS - PROFESSIONNEL ===== -->
+<div class="modal-overlay" *ngIf="showRejectModal" (click)="closeRejectModal()">
+  <div class="reject-modal" (click)="$event.stopPropagation()">
+    
+    <!-- Header avec icône -->
+    <div class="modal-header">
+      <div class="header-icon">
+        <i class="feather icon-alert-circle"></i>
+      </div>
+      <button class="close-btn" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="modal-body">
+      <h3 class="modal-title">Confirmer le refus</h3>
+      
+      <div class="note-info" *ngIf="selectedNoteForReject">
+        <div class="info-row">
+          <span class="info-label">Note #</span>
+          <span class="info-value">{{ selectedNoteForReject.id }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Employé</span>
+          <span class="info-value">{{ employeeNames[selectedNoteForReject.employeeId] || selectedNoteForReject.employeeId }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Montant</span>
+          <span class="info-value amount">{{ formatCurrency(selectedNoteForReject.totalAmount || 0) }}</span>
+        </div>
+      </div>
+
+      <p class="confirmation-text">
+        Êtes-vous sûr de vouloir refuser cette note de frais ?
+      </p>
+      <p class="warning-text">
+        Cette action est irréversible et enverra une notification à l'employé.
+      </p>
+
+      <!-- Commentaire optionnel -->
+      <div class="comment-section">
+        <label for="rejectComment" class="comment-label">
+          <i class="feather icon-message-square"></i>
+          Commentaire (optionnel)
+        </label>
+        <textarea 
+          id="rejectComment"
+          class="comment-input"
+          rows="3"
+          placeholder="Indiquez la raison du refus..."
+          [(ngModel)]="rejectComment"
+        ></textarea>
+      </div>
+    </div>
+
+    <!-- Footer avec boutons -->
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i>
+        Annuler
+      </button>
+      <button class="btn-confirm" (click)="confirmReject()" [disabled]="isRejecting">
+        <span *ngIf="!isRejecting">
+          <i class="feather icon-check-circle"></i>
+          Confirmer le refus
+        </span>
+        <span *ngIf="isRejecting">
+          <span class="spinner-border spinner-border-sm me-2"></span>
+          Traitement...
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+     <!-- PAGINATION -->
+      <div *ngIf="!loading && filteredNotes.length > 0" class="pagination-section">
+
+        <div class="pagination-info">
+          Affichage {{ getStartIndex() }} - {{ getEndIndex() }}
+          sur {{ filteredNotes.length }}
+        </div>
+
+        <div class="pagination-controls">
+
+          <select [(ngModel)]="itemsPerPage" (change)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">
+              {{ size }} / page
+            </option>
+          </select>
+
+          <ul class="pagination">
+            <li [class.disabled]="currentPage === 1" (click)="onPageChange(currentPage - 1)">
+              <i class="feather icon-chevron-left"></i>
+            </li>
+
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" [class.active]="currentPage === i + 1"
+              (click)="onPageChange(i + 1)">
+              {{ i + 1 }}
+            </li>
+
+            <li [class.disabled]="currentPage === totalPages" (click)="onPageChange(currentPage + 1)">
+              <i class="feather icon-chevron-right"></i>
+            </li>
+          </ul>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ===== POPUP DÉTAILS PROJET (COMPOSANT STANDALONE) ===== -->
+<app-project-details-popup 
+  [project]="selectedProject"
+  [show]="showProjectDetailsPopup"
+  [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  (close)="closeProjectDetailsPopup()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-project-details-popup>
+<!-- MODAL DÉTAILS UTILISATEUR -->
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal"
+  [user]="selectedUserForModal"
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+<app-details-popup
+  [show]="showDetailsPopup"
+  [note]="selectedNote"
+  [isAdmin]="true"
+  (close)="closeDetails()"
+  (validate)="goToReimbursement($event.id)"
+  (reject)="rejectNote($event)"
+  (previewFile)="onPreviewFile($event)">  <!-- ✅ AJOUTER CETTE LIGNE -->
+></app-details-popup>
+
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
+<app-department-details-popup
+  [department]="selectedDepartment"
+  [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails"
+  (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>

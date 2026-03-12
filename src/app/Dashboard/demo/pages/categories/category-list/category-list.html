@@ -1,0 +1,378 @@
+<!-- SUPPRIMEZ CES LIGNES COMPLÈTEMENT -->
+<!-- 
+<app-navigation ...></app-navigation>
+<app-nav-bar ...></app-nav-bar>
+-->
+
+<!-- Gardez seulement le contenu, sans conteneurs supplémentaires -->
+<div class="row">
+  <div class="col-sm-12">
+
+    <!-- HEADER avec statistiques -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h3 mb-1 fw-semibold admin-title">
+          <i class="feather icon-tags me-2"></i>
+          Catégories
+        </h1>
+        <p class="text-muted small mb-0">
+          {{ totalCategories }} catégorie(s) · {{ activeCategories }} actives · {{ inactiveCategories }} inactives
+        </p>
+      </div>
+      <button class="btn-admin-primary" (click)="openAddCategory()">
+        <i class="feather icon-plus-circle me-2"></i>
+        Nouvelle catégorie
+      </button>
+    </div>
+
+    <!-- ===== STATISTIQUES CARDS HORIZONTALES ===== -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="stat-card stat-card-total">
+          <div class="stat-icon">
+            <i class="feather icon-tags"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Total catégories</span>
+            <span class="stat-value">{{ totalCategories }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="stat-card stat-card-active">
+          <div class="stat-icon">
+            <i class="feather icon-check-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Catégories actives</span>
+            <span class="stat-value">{{ activeCategories }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="stat-card stat-card-inactive">
+          <div class="stat-icon">
+            <i class="feather icon-pause-circle"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Catégories inactives</span>
+            <span class="stat-value">{{ inactiveCategories }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== FILTRES COMPACTS ===== -->
+    <div class="filters-card mb-4">
+      <div class="filters-body">
+        <div class="row g-2 align-items-center">
+          
+          <!-- Recherche -->
+          <div class="col-md-4">
+            <div class="search-box">
+              <i class="feather icon-search search-icon"></i>
+              <input
+                type="text"
+                class="form-control search-input"
+                placeholder="Rechercher une catégorie..."
+                [(ngModel)]="searchTerm"
+                (ngModelChange)="onFilterChange()"
+              />
+            </div>
+          </div>
+
+          <!-- Filtre Statut -->
+          <div class="col-md-2">
+            <div class="status-filters">
+              <div class="form-check form-check-inline">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="showActive"
+                  [(ngModel)]="showActive"
+                  (ngModelChange)="onFilterChange()"
+                />
+                <label class="form-check-label" for="showActive">
+                  Actifs
+                </label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="showInactive"
+                  [(ngModel)]="showInactive"
+                  (ngModelChange)="onFilterChange()"
+                />
+                <label class="form-check-label" for="showInactive">
+                  Inactifs
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filtre Plafond -->
+          <div class="col-md-4">
+            <div class="date-filters">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">
+                  <i class="feather icon-dollar-sign"></i>
+                </span>
+                <input
+                  type="number"
+                  class="form-control"
+                  [(ngModel)]="plafondMin"
+                  (ngModelChange)="onFilterChange()"
+                  placeholder="Min"
+                />
+                <span class="input-group-text">→</span>
+                <input
+                  type="number"
+                  class="form-control"
+                  [(ngModel)]="plafondMax"
+                  (ngModelChange)="onFilterChange()"
+                  placeholder="Max"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="col-md-2 text-end">
+            <span *ngIf="getActiveFiltersCount() > 0" 
+                  class="badge bg-filter me-2">
+              <i class="feather icon-filter me-1"></i>
+              {{ getActiveFiltersCount() }}
+            </span>
+            <button class="btn btn-sm btn-outline-secondary" 
+                    (click)="clearFilters()"
+                    [disabled]="getActiveFiltersCount() === 0">
+              <i class="feather icon-x"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-primary ms-1" 
+                    (click)="loadCategories()">
+              <i class="feather icon-refresh-cw"></i>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RÉCAPITULATIF DES FILTRES ACTIFS ===== -->
+    <div *ngIf="getActiveFiltersCount() > 0" class="active-filters mb-4">
+      <span class="active-filters-label">Filtres actifs :</span>
+      
+      <span *ngIf="searchTerm" class="filter-tag">
+        <i class="feather icon-search"></i>
+        "{{ searchTerm }}"
+        <i class="feather icon-x" (click)="searchTerm = ''; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="showActive" class="filter-tag filter-tag-active">
+        <i class="feather icon-check-circle"></i>
+        Actifs
+        <i class="feather icon-x" (click)="showActive = false; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="showInactive" class="filter-tag filter-tag-inactive">
+        <i class="feather icon-pause-circle"></i>
+        Inactifs
+        <i class="feather icon-x" (click)="showInactive = false; onFilterChange()"></i>
+      </span>
+      
+      <span *ngIf="plafondMin !== null || plafondMax !== null" class="filter-tag">
+        <i class="feather icon-dollar-sign"></i>
+        {{ plafondMin !== null ? (getConvertedAmount(plafondMin) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '0' }} 
+        → 
+        {{ plafondMax !== null ? (getConvertedAmount(plafondMax) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '∞' }}
+        <i class="feather icon-x" (click)="plafondMin = null; plafondMax = null; onFilterChange()"></i>
+      </span>
+      
+      <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
+        <i class="feather icon-x-circle"></i>
+        Tout effacer
+      </span>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="text-muted mt-3">Chargement des catégories...</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error" class="alert alert-danger">
+      <i class="feather icon-alert-triangle me-2"></i>
+      {{ error }}
+    </div>
+
+    <!-- Liste -->
+    <div *ngIf="!loading && !error">
+
+      <!-- Info pagination -->
+      <div *ngIf="filteredCategories.length > 0" class="d-flex justify-content-between align-items-center mb-3">
+        <div class="results-info">
+          <span class="fw-semibold">{{ getStartIndex() }}-{{ getEndIndex() }}</span>
+          <span class="text-muted mx-1">sur</span>
+          <span class="fw-semibold">{{ filteredCategories.length }}</span>
+          <span class="text-muted ms-1">catégories</span>
+        </div>
+        <div class="d-flex align-items-center">
+          <span class="text-muted small me-2">Afficher</span>
+          <select class="form-select form-select-sm" style="width: auto;"
+                  [(ngModel)]="itemsPerPage" (ngModelChange)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="filteredCategories.length === 0" class="empty-state">
+        <div class="empty-state-icon">
+          <i class="feather icon-tags"></i>
+        </div>
+        <h5 class="empty-state-title">Aucune catégorie trouvée</h5>
+        <p class="empty-state-text">
+          {{ searchTerm ? 'Aucun résultat pour votre recherche.' : 'Commencez par créer votre première catégorie.' }}
+        </p>
+        <button *ngIf="!searchTerm" class="btn-admin-primary" (click)="openAddCategory()">
+          <i class="feather icon-plus-circle me-2"></i>Créer une catégorie
+        </button>
+        <button *ngIf="searchTerm" class="btn btn-outline-secondary" (click)="clearFilters()">
+          <i class="feather icon-x me-2"></i>Effacer les filtres
+        </button>
+      </div>
+
+      <!-- Categories Grid -->
+      <div *ngIf="filteredCategories.length > 0" class="categories-grid">
+        <div *ngFor="let category of paginatedCategories" class="category-card">
+          
+          <!-- En-tête -->
+          <div class="category-header" [ngClass]="category.active ? 'category-header-active' : 'category-header-inactive'">
+            <div class="category-code">
+              <i class="feather icon-tag"></i>
+              {{ category.name }}
+            </div>
+            <span class="category-id">#{{ category.id }}</span>
+          </div>
+
+          <!-- Corps -->
+          <div class="category-body">
+            
+            <p class="category-description">
+              {{ category.description || 'Aucune description' }}
+            </p>
+
+            <!-- Informations plafond -->
+            <div class="category-plafond">
+              <div class="plafond-item">
+                <i class="feather icon-dollar-sign"></i>
+                <span>
+                  Plafond: 
+                  {{ category.plafond ? (getConvertedAmount(category.plafond) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : 'Non défini' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Statistiques champs -->
+            <div class="category-stats">
+              <div class="stat-item">
+                <span class="stat-label">Champs</span>
+                <span class="stat-number">{{ getTotalFieldsCount(category) }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Requis</span>
+                <span class="stat-number">{{ getRequiredFieldsCount(category) }}</span>
+              </div>
+            </div>
+
+            <!-- Aperçu des champs -->
+            <div *ngIf="category.fields?.length" class="category-fields">
+              <span class="fields-label">Champs :</span>
+              <div class="fields-list">
+                <span *ngFor="let field of category.fields.slice(0,3)" class="field-badge">
+                  {{ field.fieldName }}
+                  <span *ngIf="field.required" class="field-required">*</span>
+                </span>
+                <span *ngIf="category.fields.length > 3" class="field-badge more">
+                  +{{ category.fields.length - 3 }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Badge statut -->
+            <div class="category-footer">
+              <span class="badge" [ngClass]="category.active ? 'badge-active' : 'badge-inactive'">
+                {{ category.active ? 'Actif' : 'Inactif' }}
+              </span>
+              
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="category-actions">
+            <button class="btn-action btn-edit" (click)="openEditCategory(category)">
+              <i class="feather icon-edit-2"></i>
+              <span>Modifier</span>
+            </button>
+            <button class="btn-action btn-toggle" 
+                    [class.btn-toggle-active]="category.active"
+                    (click)="toggleCategoryStatus(category)">
+              <i class="feather" [ngClass]="category.active ? 'icon-pause-circle' : 'icon-play-circle'"></i>
+              <span>{{ category.active ? 'Désactiver' : 'Activer' }}</span>
+            </button>
+            <button class="btn-action btn-delete" (click)="confirmDelete(category)">
+              <i class="feather icon-trash-2"></i>
+              <span>Supprimer</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      <div *ngIf="totalPages > 1" class="pagination-container">
+        <nav aria-label="Pagination">
+          <ul class="pagination">
+            <!-- Previous -->
+            <li class="page-item" [class.disabled]="currentPage === 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage - 1)">
+                <i class="feather icon-chevron-left"></i>
+              </a>
+            </li>
+            
+            <!-- Pages -->
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" 
+                class="page-item" [class.active]="currentPage === i + 1">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(i + 1)">
+                {{ i + 1 }}
+              </a>
+            </li>
+            
+            <!-- Next -->
+            <li class="page-item" [class.disabled]="currentPage === totalPages">
+              <a class="page-link" href="javascript:void(0)" (click)="onPageChange(currentPage + 1)">
+                <i class="feather icon-chevron-right"></i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- POPUP FORMULAIRE CATÉGORIE -->
+<app-category-form-popup
+  *ngIf="showFormPopup"
+  [category]="selectedCategory"
+  [editMode]="editMode"
+  (close)="onFormPopupClose()"
+  (saved)="onCategorySaved($event)">
+</app-category-form-popup>
+
+<!-- SUPPRIMEZ LE FOOTER À LA FIN -->
+<!-- <app-footer ...></app-footer> -->

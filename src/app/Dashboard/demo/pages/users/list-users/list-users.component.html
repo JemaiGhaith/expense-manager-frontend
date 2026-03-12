@@ -1,0 +1,416 @@
+<!-- SUPPRIMEZ CES LIGNES COMPLÈTEMENT -->
+<!-- 
+<app-navigation ...></app-navigation>
+<app-nav-bar ...></app-nav-bar>
+-->
+
+<!-- Gardez seulement le contenu, sans conteneurs supplémentaires -->
+<div class="row">
+  <div class="col-sm-12">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h3 mb-1 fw-semibold admin-title">
+          <i class="feather icon-users me-2"></i>
+          Utilisateurs
+        </h1>
+        <p class="text-muted small mb-0">
+          {{ totalUsers }} utilisateur(s) · {{ activeUsers }} actifs · {{ inactiveUsers }} inactifs · {{
+          totalDepartments }} département(s)
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-success" (click)="openAddUser()">
+          <i class="feather icon-user-plus me-2"></i>Nouvel utilisateur
+        </button>
+        <button class="btn btn-outline-primary" (click)="exportUsers()">
+          <i class="feather icon-download me-2"></i>Exporter
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== STATISTIQUES CARDS ===== -->
+    <div class="stats-row row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-primary">
+            <i class="feather icon-users"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Total</span>
+            <span class="stat-value">{{ totalUsers }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-success">
+            <i class="feather icon-user-check"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Actifs</span>
+            <span class="stat-value">{{ activeUsers }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-warning">
+            <i class="feather icon-user-x"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Inactifs</span>
+            <span class="stat-value">{{ inactiveUsers }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-info">
+            <i class="feather icon-grid"></i>
+          </div>
+          <div class="stat-content">
+            <span class="stat-label">Départements</span>
+            <span class="stat-value">{{ totalDepartments }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== FILTRES ===== -->
+    <div class="filters-bar mb-4">
+      <div class="row g-2">
+        <div class="col-md-3">
+          <div class="search-box">
+            <i class="feather icon-search"></i>
+            <input type="text" class="form-control" placeholder="Rechercher un utilisateur..."
+              [(ngModel)]="searchTerm" (ngModelChange)="filterUsers()">
+          </div>
+        </div>
+
+        <!-- FILTRE RÔLE -->
+        <div class="col-md-3">
+          <div class="btn-group w-100" role="group">
+            <button class="btn" [class.btn-primary]="roleFilter === 'manager'"
+              [class.btn-outline-primary]="roleFilter !== 'manager'" (click)="setRoleFilter('manager')">
+              <i class="feather icon-users me-1"></i>Managers
+            </button>
+            <button class="btn" [class.btn-primary]="roleFilter === 'employee'"
+              [class.btn-outline-primary]="roleFilter !== 'employee'" (click)="setRoleFilter('employee')">
+              <i class="feather icon-user me-1"></i>Employés
+            </button>
+          </div>
+        </div>
+
+        <div class="col-md-2">
+          <select class="form-select" [(ngModel)]="departmentFilter" (ngModelChange)="filterUsers()">
+            <option value="">Tous départements</option>
+            <option *ngFor="let dept of departments" [value]="dept.id">
+              {{ dept.name }}
+            </option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="filterUsers()">
+            <option value="">Tous statuts</option>
+            <option value="ACTIF">Actifs</option>
+            <option value="INACTIF">Inactifs</option>
+          </select>
+        </div>
+        <div class="col-md-2 text-end">
+          <span *ngIf="getActiveFiltersCount() > 0" class="badge bg-filter me-2">
+            <i class="feather icon-filter me-1"></i>
+            {{ getActiveFiltersCount() }}
+          </span>
+          <button class="btn btn-sm btn-outline-secondary me-1" (click)="clearFilters()"
+            [disabled]="getActiveFiltersCount() === 0">
+            <i class="feather icon-x"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-primary" (click)="loadUsers()">
+            <i class="feather icon-refresh-cw"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RÉCAPITULATIF DES FILTRES ACTIFS ===== -->
+    <div *ngIf="getActiveFiltersCount() > 0" class="active-filters mb-4">
+      <span class="active-filters-label">Filtres actifs :</span>
+
+      <span *ngIf="searchTerm" class="filter-tag">
+        <i class="feather icon-search"></i>
+        "{{ searchTerm }}"
+        <i class="feather icon-x" (click)="searchTerm = ''; filterUsers()"></i>
+      </span>
+
+      <span *ngIf="roleFilter" class="filter-tag" [class.filter-tag-primary]="roleFilter === 'manager'">
+        <i class="feather" [ngClass]="roleFilter === 'manager' ? 'icon-users' : 'icon-user'"></i>
+        {{ roleFilter === 'manager' ? 'Managers' : 'Employés' }}
+        <i class="feather icon-x" (click)="roleFilter = ''; filterUsers()"></i>
+      </span>
+
+      <span *ngIf="departmentFilter" class="filter-tag">
+        <i class="feather icon-grid"></i>
+        {{ getDepartmentName(parseInt(departmentFilter)) }}
+        <i class="feather icon-x" (click)="departmentFilter = ''; filterUsers()"></i>
+      </span>
+
+      <span *ngIf="statusFilter" class="filter-tag"
+        [ngClass]="statusFilter === 'ACTIF' ? 'filter-tag-active' : 'filter-tag-inactive'">
+        <i class="feather" [ngClass]="statusFilter === 'ACTIF' ? 'icon-user-check' : 'icon-user-x'"></i>
+        {{ statusFilter === 'ACTIF' ? 'Actifs' : 'Inactifs' }}
+        <i class="feather icon-x" (click)="statusFilter = ''; filterUsers()"></i>
+      </span>
+
+      <span class="filter-tag filter-tag-clear" (click)="clearFilters()">
+        <i class="feather icon-x-circle"></i>
+        Tout effacer
+      </span>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="text-muted mt-3">Chargement des utilisateurs...</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error" class="alert alert-danger">
+      <i class="feather icon-alert-triangle me-2"></i>
+      {{ error }}
+    </div>
+
+    <!-- Liste -->
+    <div *ngIf="!loading && !error">
+
+      <!-- Info pagination -->
+      <div *ngIf="filteredUsers.length > 0" class="d-flex justify-content-between align-items-center mb-3">
+        <div class="results-info">
+          Affichage <span class="fw-semibold">{{ getStartIndex() }}-{{ getEndIndex() }}</span>
+          sur <span class="fw-semibold">{{ filteredUsers.length }}</span> utilisateurs
+        </div>
+        <div class="d-flex align-items-center">
+          <span class="text-muted small me-2">Afficher</span>
+          <select class="form-select form-select-sm" style="width: auto;" [(ngModel)]="itemsPerPage"
+            (ngModelChange)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div *ngIf="filteredUsers.length === 0" class="empty-state text-center py-5">
+        <div class="mb-4">
+          <i class="feather icon-users display-1 text-muted opacity-25"></i>
+        </div>
+        <h5 class="fw-semibold mb-2">Aucun utilisateur trouvé</h5>
+        <p class="text-muted mb-4">
+          {{ searchTerm || departmentFilter || statusFilter || roleFilter ? 'Aucun résultat ne correspond à vos filtres.' : 'Aucun utilisateur dans le système.' }}
+        </p>
+        <button *ngIf="searchTerm || departmentFilter || statusFilter || roleFilter"
+          class="btn btn-outline-secondary" (click)="clearFilters()">
+          <i class="feather icon-x me-2"></i>Effacer les filtres
+        </button>
+      </div>
+
+      <!-- Tableau -->
+      <div *ngIf="filteredUsers.length > 0" class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Utilisateur</th>
+              <th>Email</th>
+              <th>Prénom</th>
+              <th>Nom</th>
+              <th>Rôle</th>
+              <th>Département</th>
+              <th>Statut</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let user of getPaginatedUsers(); let i = index">
+              <td>{{ getStartIndex() + i }}</td>
+              <td>
+                <div class="user-info">
+                  <div class="user-avatar" [ngStyle]="{'background-color': getUserColor(user)}">
+                    {{ getInitials(user) }}
+                  </div>
+                  <div class="user-details">
+                    <span class="username">{{ user.username }}</span>
+                  </div>
+                </div>
+              </td>
+
+              <!-- EMAIL AVEC LIEN MAILTO -->
+              <td>
+                <div *ngIf="user.email" class="email-container">
+                  <a class="email-link" [href]="'mailto:' + user.email"
+                    title="Envoyer un email à {{ user.email }}">
+                    <i class="feather icon-mail"></i>
+                    <span class="email-text">{{ user.email }}</span>
+                  </a>
+                  <button class="btn-copy" (click)="copyEmail(user.email)" title="Copier l'adresse email">
+                    <i class="feather icon-copy"></i>
+                  </button>
+                </div>
+                <span *ngIf="!user.email" class="text-muted">
+                  <i class="feather icon-minus"></i>
+                </span>
+              </td>
+
+              <td>{{ user.firstName || '-' }}</td>
+              <td>{{ user.lastName || '-' }}</td>
+
+              <!-- RÔLE -->
+              <td>
+                <span class="badge role-badge" [ngClass]="{
+                  'badge-admin': isAdmin(user),
+                  'badge-manager': isManager(user),
+                  'badge-employee': !isAdmin(user) && !isManager(user)
+                }">
+                  <i class="feather" [ngClass]="{
+                    'icon-shield': isAdmin(user),
+                    'icon-users': isManager(user),
+                    'icon-user': !isAdmin(user) && !isManager(user)
+                  }"></i>
+                  {{ isAdmin(user) ? 'Admin' : (isManager(user) ? 'Manager' : 'Employé') }}
+                </span>
+              </td>
+
+              <!-- DÉPARTEMENT -->
+              <td>
+                <!-- Si on a departmentName directement -->
+                <a *ngIf="user.departmentName" class="department-link"
+                  (click)="viewDepartmentDetails(user.departmentId)"
+                  title="Cliquer pour voir les détails du département">
+                  <span class="badge bg-info text-white">
+                    <i class="feather icon-grid me-1"></i>
+                    {{ user.departmentName }}
+                  </span>
+                </a>
+
+                <!-- Si on a l'objet department avec name -->
+                <a *ngIf="!user.departmentName && user.department?.name" class="department-link"
+                  (click)="viewDepartmentDetails(user.department?.id)"
+                  title="Cliquer pour voir les détails du département">
+                  <span class="badge bg-info text-white">
+                    <i class="feather icon-grid me-1"></i>
+                    {{ user.department?.name }}
+                  </span>
+                </a>
+
+                <!-- Si on a seulement departmentId -->
+                <a *ngIf="!user.departmentName && !user.department?.name && user.departmentId"
+                  class="department-link" (click)="viewDepartmentDetails(user.departmentId)"
+                  title="Cliquer pour voir les détails du département">
+                  <span class="badge bg-info text-white">
+                    <i class="feather icon-grid me-1"></i>
+                    {{ getDepartmentName(user.departmentId) }}
+                  </span>
+                </a>
+
+                <!-- Pas de département -->
+                <span *ngIf="!user.departmentName && !user.department?.name && !user.departmentId"
+                  class="text-muted">
+                  <i class="feather icon-minus"></i>
+                </span>
+              </td>
+
+              <!-- STATUT -->
+              <td>
+                <span class="badge" [ngClass]="user.enabled ? 'badge-active' : 'badge-inactive'">
+                  {{ user.enabled ? 'Actif' : 'Inactif' }}
+                </span>
+              </td>
+
+              <!-- ACTIONS -->
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <!-- BOUTON VOIR DÉTAILS (remplace l'ancien bouton oeil) -->
+                  <button class="btn btn-outline-info btn-sm" (click)="viewUserDetails(user)"
+                    title="Voir les détails de l'utilisateur">
+                    <i class="feather icon-eye"></i>
+                  </button>
+
+                  <!-- BOUTON MODIFIER DANS L'APPLICATION -->
+                  <button class="btn btn-outline-primary" (click)="editUser(user.id)"
+                    title="Modifier dans l'application">
+                    <i class="feather icon-edit-2"></i>
+                  </button>
+
+                  <button class="btn btn-outline-danger" (click)="confirmDelete(user)"
+                    title="Supprimer l'utilisateur">
+                    <i class="feather icon-trash-2"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div *ngIf="totalPages > 1" class="pagination-container mt-4">
+        <nav aria-label="Pagination">
+          <ul class="pagination justify-content-center">
+            <li class="page-item" [class.disabled]="currentPage === 1">
+              <a class="page-link" href="javascript:void(0)" (click)="changePage(currentPage - 1)">
+                <i class="feather icon-chevron-left"></i>
+              </a>
+            </li>
+            <li *ngFor="let page of pages" class="page-item" [class.active]="page === currentPage">
+              <a class="page-link" href="javascript:void(0)" (click)="changePage(page)">{{ page }}</a>
+            </li>
+            <li class="page-item" [class.disabled]="currentPage === totalPages">
+              <a class="page-link" href="javascript:void(0)" (click)="changePage(currentPage + 1)">
+                <i class="feather icon-chevron-right"></i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<app-department-details-popup
+  *ngIf="showDepartmentModal"
+  [department]="selectedDepartment"
+  [show]="showDepartmentModal"
+  [loading]="loadingDepartment"
+  (close)="closeDepartmentModal()">
+</app-department-details-popup>
+
+<!-- LOADING OVERLAY -->
+<div *ngIf="loadingDepartment" class="loading-overlay">
+  <div class="spinner-border text-primary" role="status"></div>
+</div>
+
+<!-- MODAL DE CONFIRMATION SUPPRESSION -->
+<app-delete-confirmation-modal 
+  *ngIf="showDeleteModal" 
+  [userName]="userToDelete?.name || ''"
+  [userId]="userToDelete?.id || ''" 
+  (confirm)="deleteUser($event)" 
+  (cancel)="closeDeleteModal()">
+</app-delete-confirmation-modal>
+
+<!-- MODAL DÉTAILS UTILISATEUR -->
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal" 
+  [user]="selectedUserForDetails" 
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+
+<!-- SUPPRIMEZ LE FOOTER À LA FIN -->
+<!-- <app-footer ...></app-footer> -->

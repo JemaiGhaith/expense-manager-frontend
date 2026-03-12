@@ -1,0 +1,400 @@
+<div class="admin-archive-page">
+  <div class="container-fluid">
+    <div class="main-card">
+
+      <!-- HEADER -->
+      <div class="main-header">
+        <div class="header-left">
+          <div class="icon-wrapper">
+            <i class="feather icon-folder"></i>
+          </div>
+          <div>
+            <h4 class="title">Archive Administrative</h4>
+            <span class="subtitle">Toutes les décisions finalisées (payées ou refusées)</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="refresh-btn" (click)="reload()" [disabled]="loading">
+            <i class="feather icon-refresh-cw" [class.spinning]="loading"></i>
+            Actualiser
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTRES AVANCÉS -->
+      <div class="filters-section">
+        <div class="row g-3">
+
+          <!-- Recherche -->
+          <div class="col-lg-4 col-md-6">
+            <div class="modern-input">
+              <i class="feather icon-search"></i>
+              <input 
+                type="text"
+                placeholder="Rechercher (employé, ID, projet...)"
+                [(ngModel)]="searchTerm"
+                (input)="applyFilters()"
+              >
+            </div>
+          </div>
+
+          <!-- Filtre Statut -->
+          <div class="col-lg-2 col-md-6">
+            <select 
+              class="modern-select"
+              [(ngModel)]="filterStatus"
+              (change)="applyFilters()"
+            >
+              <option value="ALL">Tous statuts</option>
+              <option value="PAID">Payés uniquement</option>
+              <option value="REJECTED">Refusés uniquement</option>
+            </select>
+          </div>
+
+          <!-- Filtre Type -->
+          <div class="col-lg-2 col-md-6">
+            <select 
+              class="modern-select"
+              [(ngModel)]="filterType"
+              (change)="applyFilters()"
+            >
+              <option value="ALL">Tous types</option>
+              <option value="ORDER">Ordres uniquement</option>
+              <option value="NOTE">Notes refusées uniquement</option>
+            </select>
+          </div>
+
+          <!-- Filtre Employé -->
+          <div class="col-lg-2 col-md-6">
+            <select 
+              class="modern-select"
+              [(ngModel)]="selectedEmployeeId"
+              (change)="applyFilters()"
+            >
+              <option [ngValue]="null">Tous employés</option>
+              <option *ngFor="let emp of employees" [ngValue]="emp.id">
+                {{ emp.name }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Filtre Projet -->
+          <div class="col-lg-2 col-md-6">
+            <select 
+              class="modern-select"
+              [(ngModel)]="selectedProjectId"
+              (change)="applyFilters()"
+            >
+              <option [ngValue]="null">Tous projets</option>
+              <option *ngFor="let proj of projects" [ngValue]="proj.id">
+                {{ proj.name }}
+              </option>
+            </select>
+          </div>
+
+        </div>
+
+        <div class="row g-3 mt-2">
+          <!-- Filtre Date -->
+          <div class="col-lg-8 col-md-8">
+            <div class="date-range">
+              <input 
+                type="date"
+                [(ngModel)]="dateRange.start"
+                (change)="applyFilters()"
+                placeholder="Date début"
+              >
+              <span class="separator">→</span>
+              <input 
+                type="date"
+                [(ngModel)]="dateRange.end"
+                (change)="applyFilters()"
+                placeholder="Date fin"
+              >
+            </div>
+          </div>
+
+          <!-- Bouton Effacer -->
+          <div class="col-lg-4 col-md-4 text-end">
+            <button 
+              *ngIf="getActiveFiltersCount() > 0"
+              class="clear-btn"
+              (click)="clearFilters()"
+            >
+              <i class="feather icon-x-circle"></i>
+              Effacer ({{ getActiveFiltersCount() }})
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATISTIQUES -->
+      <div class="stats-section">
+        <div class="stat-card">
+          <div class="stat-label">Total archivé</div>
+          <div class="stat-value">{{ totalItems }}</div>
+          <small>décisions</small>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Payés</div>
+          <div class="stat-value">{{ totalPaid }}</div>
+          <small>ordres payés</small>
+        </div>
+
+        <div class="stat-card danger">
+          <div class="stat-label">Refusés</div>
+          <div class="stat-value">{{ totalRejected }}</div>
+          <small>ordres/notes refusés</small>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">{{ formatCurrency(totalAmount) }}</div>
+          <small>toutes décisions</small>
+        </div>
+      </div>
+
+      <!-- LOADING -->
+      <div *ngIf="loading" class="loading-state">
+        <div class="spinner-border text-primary"></div>
+        <p>Chargement de l'archive...</p>
+      </div>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error-box">
+        <i class="feather icon-alert-circle"></i>
+        {{ error }}
+      </div>
+
+      <!-- EMPTY -->
+      <div *ngIf="!loading && filteredItems.length === 0" class="empty-state">
+        <i class="feather icon-inbox"></i>
+        <p>Aucun élément archivé trouvé</p>
+        <small *ngIf="getActiveFiltersCount() > 0">Essayez de modifier vos filtres</small>
+        <small *ngIf="getActiveFiltersCount() === 0">Aucune décision finalisée pour le moment</small>
+      </div>
+
+      <!-- TABLEAU -->
+      <div *ngIf="!loading && filteredItems.length > 0" class="table-wrapper">
+        <table class="modern-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Réf.</th>
+              <th>Employé</th>
+              <th>Projet</th>
+              <th class="text-end">Montant</th>
+              <th>Décision</th>
+              <th>Date décision</th>
+              <th>Détails</th>
+              <th class="text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of paginatedItems" (click)="viewItemDetails(item)" class="clickable-row">
+              
+              <!-- Type avec badge -->
+              <td>
+                <span class="type-badge" [class.order-type]="item.type === 'ORDER'" [class.note-type]="item.type === 'NOTE'">
+                  <i [class]="'feather ' + getTypeIcon(item.type)"></i>
+                  {{ getTypeLabel(item.type) }}
+                </span>
+              </td>
+              
+              <!-- Référence -->
+              <td class="reference">#{{ item.id }}</td>
+              
+              <!-- Employé - AJOUTÉ: avec avatar et clic pour voir détails -->
+              <td>
+                <div class="employee-cell" (click)="openUserDetails(item.employeeId, $event)">
+                  <div class="employee-avatar" [style.background]="getAvatarColor(item.employeeId)">
+                    {{ getInitials(item.employeeName) }}
+                  </div>
+                  <div class="employee-info">
+                    <span class="employee-name">{{ item.employeeName }}</span>
+                    <small class="employee-id">{{ maskEmployeeId(item.employeeId) }}</small>
+                  </div>
+                  <i class="feather icon-chevron-right view-details-icon"></i>
+                </div>
+              </td>
+              
+              <!-- Projet - AJOUTÉ: clic pour voir détails -->
+              <td>
+                <div class="project-cell" *ngIf="item.projectId; else noProject" 
+                     (click)="viewProjectDetails(item.projectId, $event)">
+                  <span class="project-name-link">{{ getProjectName(item.projectId) }}</span>
+                  <i class="feather icon-chevron-right view-details-icon"></i>
+                </div>
+                <ng-template #noProject>
+                  <span class="text-muted">-</span>
+                </ng-template>
+              </td>
+              
+              <!-- Montant -->
+              <td class="amount text-end">{{ formatCurrency(item.amount) }}</td>
+              
+              <!-- Statut/Décision -->
+              <td>
+                <div class="decision-info">
+                  <span [class]="'status-badge ' + item.statusClass">
+                    {{ item.statusLabel }}
+                  </span>
+                  <span *ngIf="item.rejectionReason" class="rejection-indicator" 
+                        [title]="'Raison: ' + item.rejectionReason">
+                    <i class="feather icon-alert-circle"></i>
+                  </span>
+                </div>
+              </td>
+              
+              <!-- Date décision -->
+              <td>{{ formatDate(item.decisionDate || item.createdAt) }}</td>
+              
+              <!-- Détails supplémentaires améliorés - AVEC MANAGER CLIQUABLE -->
+              <td>
+                <!-- Pour les ordres -->
+                <div *ngIf="item.type === 'ORDER'" class="order-details">
+                  <span *ngIf="item.paymentMethod" class="badge-info">
+                    <i class="feather icon-credit-card"></i> {{ item.paymentMethod }}
+                  </span>
+                  <span *ngIf="item.paymentDate" class="badge-info">
+                    <i class="feather icon-calendar"></i> {{ formatDate(item.paymentDate) }}
+                  </span>
+                </div>
+                
+                <!-- Pour les notes refusées - AFFICHAGE PROFESSIONNEL AVEC MANAGER CLIQUABLE -->
+                <div *ngIf="item.type === 'NOTE' && item.rejectionReason" class="rejection-details">
+                  <div class="rejection-badge" [ngClass]="{
+                    'manager-badge': item.decisionBy?.includes('Manager'),
+                    'admin-badge': item.decisionBy === 'Admin'
+                  }">
+                    <i class="feather icon-message-square"></i>
+                    <span class="rejection-preview" [title]="item.rejectionReason">
+                      {{ item.rejectionReason.length > 40 ? (item.rejectionReason | slice:0:40) + '...' : item.rejectionReason }}
+                    </span>
+                  </div>
+                  <div *ngIf="item.decisionBy" class="rejection-meta">
+                    <small>
+                      <i class="feather icon-user" [ngClass]="{
+                        'text-success': item.decisionBy.includes('Manager'),
+                        'text-danger': item.decisionBy === 'Admin'
+                      }"></i>
+                      Par: 
+                      
+                      <!-- Si c'est un manager et qu'on a un ID, RENDU CLIQUABLE -->
+                      <span *ngIf="item.decisionBy.includes('Manager') && item.managerId" 
+                            class="manager-clickable" 
+                            (click)="openManagerDetails(item, $event)"
+                            [ngClass]="{
+                              'manager-text': item.decisionBy.includes('Manager'),
+                              'admin-text': item.decisionBy === 'Admin'
+                            }">
+                        {{ item.decisionBy }}
+                        <i class="feather icon-chevron-right view-details-icon-small"></i>
+                      </span>
+                      
+                      <!-- Si c'est un manager mais sans ID, afficher sans clic -->
+                      <span *ngIf="item.decisionBy.includes('Manager') && !item.managerId" 
+                            class="manager-text no-id">
+                        {{ item.decisionBy }}
+                      </span>
+                      
+                      <!-- Si c'est Admin, pas cliquable -->
+                      <span *ngIf="item.decisionBy === 'Admin'" class="admin-text">
+                        {{ item.decisionBy }}
+                      </span>
+                    </small>
+                  </div>
+                </div>
+                
+                <!-- Fallback -->
+                <span *ngIf="item.type === 'NOTE' && !item.rejectionReason" class="text-muted">
+                  <i class="feather icon-minus"></i> Aucun commentaire
+                </span>
+              </td>
+              
+              <!-- Action -->
+              <td class="text-center">
+                <button class="icon-btn primary" (click)="downloadPdf(item, $event)" *ngIf="item.type === 'ORDER'">
+                  <i class="feather icon-download"></i>
+                </button>
+                <span *ngIf="item.type === 'NOTE'" class="text-muted">-</span>
+              </td>
+              
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PAGINATION -->
+      <div *ngIf="!loading && filteredItems.length > 0" class="pagination-section">
+        <div class="pagination-info">
+          Affichage {{ getStartIndex() }} - {{ getEndIndex() }} sur {{ filteredItems.length }}
+        </div>
+        <div class="pagination-controls">
+          <select [(ngModel)]="itemsPerPage" (change)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">
+              {{ size }} / page
+            </option>
+          </select>
+          <ul class="pagination">
+            <li [class.disabled]="currentPage === 1" (click)="onPageChange(currentPage - 1)">
+              <i class="feather icon-chevron-left"></i>
+            </li>
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" 
+                [class.active]="currentPage === i + 1"
+                (click)="onPageChange(i + 1)">
+              {{ i + 1 }}
+            </li>
+            <li [class.disabled]="currentPage === totalPages" (click)="onPageChange(currentPage + 1)">
+              <i class="feather icon-chevron-right"></i>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== POPUP DÉTAILS NOTE ===== -->
+<app-details-popup
+  *ngIf="showDetailsPopup"
+  [show]="showDetailsPopup"
+  [note]="selectedNoteForPopup"
+  [isAdmin]="false"
+  [isManager]="false"
+  [projects]="projects"
+  [users]="getUsersObject()"
+  [expenseApi]="expenseApi"
+  [projectBudgets]="projectBudgets"
+  [projectExpenseTotals]="projectExpenseTotals"
+  (close)="closeDetailsPopup()"
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>
+
+<!-- ===== MODAL DÉTAILS UTILISATEUR ===== -->
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal"
+  [user]="selectedUserForModal"
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+
+<!-- ===== POPUP DÉTAILS PROJET ===== -->
+<app-project-details-popup 
+  [project]="selectedProject"
+  [show]="showProjectDetailsPopup"
+  [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  (close)="closeProjectDetailsPopup()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-project-details-popup>
+
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT ===== -->
+<app-department-details-popup
+  [department]="selectedDepartment"
+  [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails"
+  (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>
