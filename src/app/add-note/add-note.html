@@ -741,6 +741,30 @@
                             </button>
                           </div>
                         </div>
+
+                        <!-- ── INDICATEUR ANALYSE EN COURS POUR ACCORD ── -->
+                         <div *ngIf="duplicateAccordWarning" class="alert alert-warning mt-2 p-2 d-flex align-items-start">
+  <i class="bi bi-robot me-2 mt-1 text-warning fs-5"></i>
+  <div>
+    <small class="fw-bold d-block">
+      ⚠️ L'IA a détecté un possible doublon pour l'accord
+    </small>
+    <small class="d-block">
+      Similaire à : <strong>{{ duplicateAccordWarning.matchedFile }}</strong>
+    </small>
+    <small class="d-block">
+      Confiance : <strong>{{ duplicateAccordWarning.confidence * 100 | number:'1.0-0' }}%</strong>
+      — {{ duplicateAccordWarning.reason }}
+    </small>
+    <small class="text-muted d-block mt-1">
+      Vous pouvez quand même soumettre si c'est un document différent.
+    </small>
+  </div>
+</div>
+<div *ngIf="isCheckingAccordDuplicate && accordFile" class="mt-2 d-flex align-items-center text-muted">
+  <span class="spinner-border spinner-border-sm me-2"></span>
+  <small>L'IA analyse l'accord...</small>
+</div>
                       </div>
                     </div>
 

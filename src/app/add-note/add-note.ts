@@ -120,9 +120,17 @@ export class AddNote implements OnInit {
     confidence: number;
     reason: string;
   }[] = [];
+
+  duplicateAccordWarning: {
+  filename: string;
+  matchedFile: string;
+  confidence: number;
+  reason: string;
+} | null = null;
+
   isCheckingDuplicate = false;
 
-
+isCheckingAccordDuplicate = false;
   private readonly TUNISIA_HOLIDAYS = [
     '01-01', '14-01', '20-03', '09-04', '01-05',
     '25-07', '13-08', '15-10', '17-12'
@@ -1171,6 +1179,8 @@ export class AddNote implements OnInit {
       this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
       return;
     }
+// Supprimer l'ancien warning IA pour l'accord
+  this.duplicateAccordWarning = null;
 
     this.accordFile = file;
     this.accordFileName = file.name;
@@ -1178,8 +1188,36 @@ export class AddNote implements OnInit {
       accordAdded: true,
       accordReadable: false
     });
-  }
 
+      this.checkDuplicateAccordIA(file);
+
+  }
+private checkDuplicateAccordIA(file: File): void {
+  this.isCheckingAccordDuplicate = true;
+
+  console.log(`🤖 [IA] Vérification doublon pour l'accord: ${file.name}`);
+
+  this.expenseApi.checkDuplicateWithAI(file).subscribe({
+    next: (result: any) => {
+      this.isCheckingAccordDuplicate = false;
+      console.log('🤖 [IA] Résultat accord:', result);
+
+      if (result?.isDuplicate === true || result?.duplicate === true) {
+        this.duplicateAccordWarning = {
+          filename: file.name,
+          matchedFile: result.matchedFile || 'fichier inconnu',
+          confidence: result.confidence || 0,
+          reason: result.reason || 'Doublon détecté'
+        };
+        console.warn(`⚠️ DOUBLON IA détecté sur l'accord: ${file.name}`);
+      }
+    },
+    error: (err) => {
+      this.isCheckingAccordDuplicate = false;
+      console.warn('⚠️ Service IA indisponible pour l\'accord:', err.message);
+    }
+  });
+}
   removeAccordFile(): void {
     this.accordFile = null;
     this.accordFileName = '';
