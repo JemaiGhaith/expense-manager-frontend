@@ -216,6 +216,28 @@
             Pour les justificatifs des lignes, laissez la zone vide pour conserver le fichier existant.
           </div>
 
+          
+<!-- ── RÉCAPITULATIF ALERTES DOUBLONS IA ── -->
+<div *ngIf="duplicateWarnings.length > 0"
+     class="alert alert-warning mx-4 mt-3 mb-0">
+  <div class="d-flex align-items-center mb-2">
+    <i class="bi bi-robot me-2 fs-5"></i>
+    <strong>L'IA a détecté {{ duplicateWarnings.length }} doublon(s) potentiel(s)</strong>
+  </div>
+  <ul class="mb-1 small">
+    <li *ngFor="let w of duplicateWarnings">
+      <strong>{{ w.filename }}</strong> → similaire à
+      <em>{{ w.matchedFile }}</em>
+      ({{ w.confidence * 100 | number:'1.0-0' }}% de confiance)
+    </li>
+  </ul>
+  <small class="text-muted">
+    Vous pouvez quand même soumettre. Le manager sera informé.
+  </small>
+</div>
+
+
+
           <!-- CORPS DU FORMULAIRE -->
           <div class="card-body p-4 p-md-5">
             <form [formGroup]="expenseNoteForm" (ngSubmit)="onSubmit()">
@@ -558,6 +580,34 @@
                             </button>
                           </div>
                         </div>
+
+                        <!-- ── ALERTE DOUBLON IA ── -->
+<div *ngIf="getDuplicateWarning(i) as warning"
+     class="alert alert-warning mt-2 p-2 d-flex align-items-start">
+  <i class="bi bi-robot me-2 mt-1 text-warning fs-5"></i>
+  <div>
+    <small class="fw-bold d-block">
+      ⚠️ L'IA a détecté un possible doublon
+    </small>
+    <small class="d-block">
+      Similaire à : <strong>{{ warning.matchedFile }}</strong>
+    </small>
+    <small class="d-block">
+      Confiance : <strong>{{ warning.confidence * 100 | number:'1.0-0' }}%</strong>
+      — {{ warning.reason }}
+    </small>
+    <small class="text-muted d-block mt-1">
+      Vous pouvez quand même soumettre si c'est un document différent.
+    </small>
+  </div>
+</div>
+
+<!-- ── INDICATEUR ANALYSE EN COURS ── -->
+<div *ngIf="isCheckingDuplicate && getLineFile(i)"
+     class="mt-2 d-flex align-items-center text-muted">
+  <span class="spinner-border spinner-border-sm me-2"></span>
+  <small>L'IA analyse le justificatif...</small>
+</div>
                       </div>
                     </div>
                   </div>
@@ -691,6 +741,30 @@
                             </button>
                           </div>
                         </div>
+
+                        <!-- ── INDICATEUR ANALYSE EN COURS POUR ACCORD ── -->
+                         <div *ngIf="duplicateAccordWarning" class="alert alert-warning mt-2 p-2 d-flex align-items-start">
+  <i class="bi bi-robot me-2 mt-1 text-warning fs-5"></i>
+  <div>
+    <small class="fw-bold d-block">
+      ⚠️ L'IA a détecté un possible doublon pour l'accord
+    </small>
+    <small class="d-block">
+      Similaire à : <strong>{{ duplicateAccordWarning.matchedFile }}</strong>
+    </small>
+    <small class="d-block">
+      Confiance : <strong>{{ duplicateAccordWarning.confidence * 100 | number:'1.0-0' }}%</strong>
+      — {{ duplicateAccordWarning.reason }}
+    </small>
+    <small class="text-muted d-block mt-1">
+      Vous pouvez quand même soumettre si c'est un document différent.
+    </small>
+  </div>
+</div>
+<div *ngIf="isCheckingAccordDuplicate && accordFile" class="mt-2 d-flex align-items-center text-muted">
+  <span class="spinner-border spinner-border-sm me-2"></span>
+  <small>L'IA analyse l'accord...</small>
+</div>
                       </div>
                     </div>
 

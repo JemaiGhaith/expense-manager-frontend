@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { catchError, Observable, of } from 'rxjs';
 import { ExpenseLine, Project } from '../app/add-note/add-note';
 import { Category, ExpenseNote } from '../app/model/expense-note.model';
 
@@ -326,7 +326,35 @@ getNotesByStatus(status: string): Observable<ExpenseNote[]> {
     this.getHeaders()
   );
 }
-// Dans expense-api.service.ts - AJOUTER ces méthodes
+// =====================
+// AI DUPLICATE CHECK
+// =====================
+checkDuplicateWithAI(file: File): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('employeeId', employeeId);
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/check-duplicate`,
+    formData,
+    { headers: headers }
+  ).pipe(
+    catchError(err => {
+      console.warn('⚠️ AI service indisponible:', err);
+      return of({ isDuplicate: false, reason: 'Service IA indisponible' });
+    })
+  );
+}
 
 // ========== NOUVELLES MÉTHODES POUR ADMIN ==========
 
@@ -352,11 +380,6 @@ adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseN
   return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
 }
 
-// ========== NOUVELLES MÉTHODES POUR MANAGER ==========
-
-/**
- * Validation par le manager (commentaire optionnel)
- */
 // ========== NOUVELLES MÉTHODES POUR MANAGER ==========
 
 /**
