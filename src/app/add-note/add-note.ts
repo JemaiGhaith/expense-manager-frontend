@@ -14,6 +14,7 @@ import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
+import { Chatbot } from '../chatbot/chatbot';
 
 // ====================
 // INTERFACES
@@ -60,7 +61,7 @@ export interface ExpenseNote {
   templateUrl: './add-note.html',
   styleUrls: ['./add-note.scss'],
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe]
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe,Chatbot]
 })
 export class AddNote implements OnInit {
 
@@ -68,6 +69,7 @@ export class AddNote implements OnInit {
   private router = inject(Router);
   private notificationService = inject(NotificationService);
 
+  showChatbot = true; // Set to true to show the chatbot
   expenseNoteForm: FormGroup;
   isSubmitting = false;
   today: string;
@@ -1711,5 +1713,15 @@ private checkDuplicateAccordIA(file: File): void {
     if (!file) return null;
     return this.duplicateWarnings.find(w => w.filename === file.name) || null;
   }
-
+   // ✅ MÉTHODE APPELÉE QUAND UN MESSAGE EST ENVOYÉ
+  onChatMessageSent(message: any): void {
+    console.log('Message envoyé au chatbot:', message);
+    // Vous pouvez ajouter ici une logique supplémentaire si nécessaire
+  }
+  
+  // ✅ MÉTHODE APPELÉE QUAND LE CHATBOT EST FERMÉ
+  onChatbotClosed(): void {
+    console.log('Chatbot fermé');
+    // Vous pouvez sauvegarder l'état ou effectuer des actions
+  }
 }

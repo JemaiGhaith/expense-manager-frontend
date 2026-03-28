@@ -23,7 +23,8 @@
 
     <!-- User Profile & Notifications -->
     <div class="user-profile d-flex align-items-center gap-3">
-      
+        <app-notification-bell></app-notification-bell>
+
       <!-- Notifications Dropdown - REMAINS OUTSIDE -->
       <div class="dropdown position-relative">
         <button class="btn btn-link text-dark p-0 position-relative" type="button" 
@@ -623,3 +624,10 @@
   (confirm)="onPasswordChange($event)"
   (close)="closePasswordModal()">
 </app-password-modal>
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

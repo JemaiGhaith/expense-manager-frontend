@@ -30,7 +30,8 @@ export const provideKeycloakAngular = () =>
     features: [
       withAutoRefreshToken({
         onInactivityTimeout: 'logout',
-        sessionTimeout: 60000
+        sessionTimeout: 28800000 // 8 hours in milliseconds
+
       })
     ],
     providers: [

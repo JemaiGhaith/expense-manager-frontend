@@ -17,6 +17,8 @@ import { CurrencyService, Currency } from '../../services/currency.service'; // 
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { ProfileService } from '../../services/profile.service';
 import { PasswordModalComponent } from '../Dashboard/demo/pages/password-modal/password-modal';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
+import { Chatbot } from '../chatbot/chatbot';
 
 Chart.register(...registerables);
 
@@ -31,6 +33,8 @@ Chart.register(...registerables);
     BaseChartDirective,
     DetailsPopup,
     CurrencyConvertPipe,
+    Chatbot, // ✅ AJOUTÉ DANS LES IMPORTS
+    NotificationBellComponent , // ADD THIS LINE
     PasswordModalComponent // ✅ AJOUTÉ
   ],
   templateUrl: './employee-home.html',
@@ -67,6 +71,7 @@ export class EmployeeHome implements OnInit {
   // Loading states
   loading = true;
   error = false;
+  showChatbot = true;  // Le chatbot sera affiché par défaut
 
   // Details popup properties
   selectedNoteForPopup: ExpenseNote | null = null;
@@ -880,4 +885,15 @@ updateCategoryChart(): void {
   }
 
   statusDistribution: any[] = [];
+    // ✅ MÉTHODE APPELÉE QUAND UN MESSAGE EST ENVOYÉ
+  onChatMessageSent(message: any): void {
+    console.log('Message envoyé au chatbot:', message);
+    // Vous pouvez ajouter ici une logique supplémentaire si nécessaire
+  }
+  
+  // ✅ MÉTHODE APPELÉE QUAND LE CHATBOT EST FERMÉ
+  onChatbotClosed(): void {
+    console.log('Chatbot fermé');
+    // Vous pouvez sauvegarder l'état ou effectuer des actions
+  }
 }

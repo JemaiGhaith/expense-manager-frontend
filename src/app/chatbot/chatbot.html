@@ -1,0 +1,108 @@
+<!-- components/chatbot/chatbot.component.html -->
+<div class="chatbot-container" [class.bottom-right]="position === 'bottom-right'" [class.bottom-left]="position === 'bottom-left'">
+  
+  <!-- Bouton d'ouverture -->
+  <button class="chatbot-toggle" (click)="toggleChatbot()" *ngIf="!isOpen">
+    <i class="fas fa-comment-dots"></i>
+    <span class="notification-badge" *ngIf="messages.length > 1">●</span>
+  </button>
+
+  <!-- Fenêtre du chatbot -->
+  <div class="chatbot-window" *ngIf="isOpen">
+    <!-- En-tête -->
+    <div class="chatbot-header">
+      <div class="header-left">
+        <i class="fas fa-robot"></i>
+        <div>
+          <h5>Assistant Coral.io</h5>
+          <span class="status-dot"></span>
+          <small>En ligne</small>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="btn-close" (click)="toggleChatbot()">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="chatbot-messages" #messagesContainer>
+      <div *ngFor="let msg of messages" class="message" [ngClass]="getMessageClass(msg.type)">
+        <div class="message-content">
+          <div class="message-text">{{ msg.content }}</div>
+          <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
+        </div>
+        <!-- Avatar pour l'assistant -->
+        <div class="message-avatar" *ngIf="msg.type === 'assistant'">
+          <div class="avatar-initials bot-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+        </div>
+        <!-- Avatar pour l'utilisateur avec les initiales -->
+        <div class="message-avatar" *ngIf="msg.type === 'user'">
+          <div class="avatar-initials user-avatar">
+            {{ getInitials() }}
+          </div>
+        </div>
+      </div>
+      
+      <!-- Indicateur de frappe -->
+      <div class="message assistant-message typing-indicator" *ngIf="isLoading">
+        <div class="message-content">
+          <div class="typing">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="message-avatar">
+          <div class="avatar-initials bot-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Suggestions de questions rapides - Professional behavior -->
+    <div class="quick-questions" *ngIf="showQuickQuestions && getCurrentQuickQuestions().length > 0" 
+         [class.has-messages]="hasUserSentMessage()">
+      <div class="suggestions-header" (click)="toggleSuggestions()" *ngIf="hasUserSentMessage()">
+        <p class="suggestion-title">
+          <i class="fas fa-lightbulb"></i>
+          Suggestions
+          <i class="fas" [ngClass]="suggestionsCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'"></i>
+        </p>
+      </div>
+      <div class="suggestion-title" *ngIf="!hasUserSentMessage()">
+        <i class="fas fa-question-circle"></i>
+        Questions rapides :
+      </div>
+      <div class="suggestion-chips" [class.collapsed]="suggestionsCollapsed">
+        <button *ngFor="let q of getCurrentQuickQuestions()" 
+                class="suggestion-chip"
+                (click)="sendQuickQuestion(q)"
+                [disabled]="isLoading">
+          {{ q }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Zone de saisie -->
+    <div class="chatbot-input">
+      <input type="text" 
+             [(ngModel)]="newMessage"
+             (keyup.enter)="sendMessage()"
+             placeholder="Posez votre question..."
+             [disabled]="isLoading">
+      <button class="send-btn" 
+              (click)="sendMessage()"
+              [disabled]="!newMessage.trim() || isLoading">
+        <i class="fas" [ngClass]="isLoading ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+      </button>
+      <button (click)="testCloseSession()" style="position: fixed; bottom: 10px; left: 10px; z-index: 9999; background: red; color: white; padding: 5px 10px; font-size: 12px;">
+        TEST: Force Close Session
+      </button>
+    </div>
+  </div>
+</div>

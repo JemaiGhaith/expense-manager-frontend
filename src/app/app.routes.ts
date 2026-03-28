@@ -19,6 +19,7 @@ import { EmployeeProfileComponent } from './profiles/employee-profile/employee-p
 import { Rules } from './rules/rules';
 import { PasswordChangeGuard } from './guards/password-change.guard';
 import { EmployeeProjectsComponent } from './employee-projects.component/employee-projects.component';
+import { Chatbot } from './chatbot/chatbot';
 
 export const routes: Routes = [
   {
@@ -69,6 +70,10 @@ export const routes: Routes = [
     {
     path: 'rules',
     component: Rules,
+  },
+      {
+    path: 'chatbot',
+    component: Chatbot,
   },
     {
     path: 'category-list',
