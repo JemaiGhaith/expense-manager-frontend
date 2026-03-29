@@ -124,6 +124,179 @@
             </div>
           </div>
         </div>
+<!-- ALERTES DOUBLONS IA -->
+<div *ngIf="isManager" class="duplicate-section mb-4">
+
+  <div *ngIf="loadingDuplicates" class="duplicate-loading">
+    <span class="spinner-border spinner-border-sm"></span>
+    <span>Analyse IA en cours...</span>
+  </div>
+
+  <div *ngIf="!loadingDuplicates && duplicateAlerts.length > 0" class="duplicate-card">
+
+    <!-- Header -->
+    <div class="duplicate-header">
+      <div class="duplicate-header__icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+          <circle cx="4"  cy="8"  r="1.5" fill="currentColor"/>
+          <circle cx="4"  cy="16" r="1.5" fill="currentColor"/>
+          <circle cx="20" cy="8"  r="1.5" fill="currentColor"/>
+          <circle cx="20" cy="16" r="1.5" fill="currentColor"/>
+          <circle cx="12" cy="3"  r="1.5" fill="currentColor"/>
+          <circle cx="12" cy="21" r="1.5" fill="currentColor"/>
+          <line x1="5.4"  y1="8.7"  x2="9.8"  y2="11.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="5.4"  y1="15.3" x2="9.8"  y2="12.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="18.6" y1="8.7"  x2="14.2" y2="11.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="18.6" y1="15.3" x2="14.2" y2="12.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="12"   y1="4.5"  x2="12"   y2="9.5"  stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="12"   y1="14.5" x2="12"   y2="19.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="duplicate-header__text">
+        <span class="duplicate-header__title">
+          Alerte IA — {{ duplicateAlerts.length }} doublon(s) détecté(s)
+        </span>
+        <span class="duplicate-header__subtitle">
+          Vérifiez ces justificatifs avant toute décision
+        </span>
+      </div>
+      <span class="duplicate-header__badge">{{ duplicateAlerts.length }}</span>
+    </div>
+
+    <!-- Liste -->
+    <div class="duplicate-list">
+
+      <!-- ✅ Variable : "alert" partout -->
+      <div *ngFor="let alert of duplicateAlerts; let i = index"
+           class="duplicate-item"
+           [class.duplicate-item--exact]="alert.similarity >= 1">
+
+        <!-- Index + type -->
+        <div class="duplicate-item__index">
+          <span class="index-badge">{{ i + 1 }}</span>
+          <span class="index-type">
+            {{ alert.expenseLineId ? 'Ligne ' + (getLineIndexForDuplicate(alert) + 1) : 'Accord' }}
+          </span>
+        </div>
+
+        <!-- Fichier soumis -->
+        <div class="duplicate-file duplicate-file--submitted">
+          <div class="duplicate-file__label">
+            <i class="feather icon-upload" style="font-size:12px;"></i>
+            Justificatif soumis
+          </div>
+          <div class="duplicate-file__card">
+            <i [class]="getFileIcon(alert.uploadedFile)" class="duplicate-file__icon"></i>
+            <div class="duplicate-file__info">
+              <span class="duplicate-file__name" [title]="alert.uploadedFile">
+                {{ getFileNameFromAbsPath(alert.uploadedFile) }}
+              </span>
+              <span class="duplicate-file__type">{{ getFileType(alert.uploadedFile) }}</span>
+            </div>
+          </div>
+          <button class="duplicate-btn duplicate-btn--primary"
+                  (click)="onPreviewFile(alert.uploadedFile)">
+            <i class="feather icon-eye" style="font-size:12px;"></i>
+            Voir
+          </button>
+        </div>
+
+        <!-- Séparateur -->
+        <div class="duplicate-separator">
+          <div class="duplicate-separator__line"></div>
+          <div class="duplicate-separator__icon">
+            <i class="feather icon-copy" style="font-size:13px;"></i>
+          </div>
+          <div class="duplicate-separator__line"></div>
+        </div>
+
+        <!-- Fichier doublon -->
+        <div class="duplicate-file duplicate-file--match">
+          <div class="duplicate-file__label">
+            <i class="feather icon-archive" style="font-size:12px;"></i>
+            Déjà soumis par
+          </div>
+
+          <!-- Carte émetteur -->
+          <div class="duplicate-emitter-card">
+            <div class="duplicate-emitter-avatar"
+                 [style.background]="getDuplicateEmitterColor(alert.duplicateFile)">
+              {{ getDuplicateEmitterInitials(alert.duplicateFile) }}
+            </div>
+            <div class="duplicate-emitter-info">
+              <span class="duplicate-emitter-name">
+                {{ getDuplicateEmitterName(alert.duplicateFile) }}
+              </span>
+              <span class="duplicate-emitter-id"
+                    [title]="extractEmployeeIdFromPath(alert.duplicateFile) || ''">
+                ID: {{ (extractEmployeeIdFromPath(alert.duplicateFile) || '') | slice:0:8 }}...
+              </span>
+            </div>
+          </div>
+
+          <!-- Fichier doublon card -->
+          <div class="duplicate-file__card duplicate-file__card--danger">
+            <i [class]="getFileIcon(alert.duplicateFile)" class="duplicate-file__icon"></i>
+            <div class="duplicate-file__info">
+              <span class="duplicate-file__name duplicate-file__name--danger"
+                    [title]="alert.duplicateFile">
+                {{ getFileNameFromAbsPath(alert.duplicateFile) }}
+              </span>
+              <span class="duplicate-file__path" [title]="alert.duplicateFile">
+                {{ alert.duplicateFile }}
+              </span>
+            </div>
+          </div>
+
+          <button class="duplicate-btn duplicate-btn--danger"
+                  (click)="openDuplicateFile(alert)">
+            <i class="feather icon-eye" style="font-size:12px;"></i>
+            Voir le doublon
+          </button>
+        </div>
+        <!-- ✅ Fin duplicate-file--match -->
+
+        <!-- Score -->
+        <div class="duplicate-score">
+          <div class="score-ring"
+               [class.score-ring--exact]="alert.similarity >= 1"
+               [class.score-ring--high]="alert.similarity >= 0.95 && alert.similarity < 1">
+            <span class="score-ring__value">
+              {{ alert.similarity >= 1 ? '100' : (alert.similarity * 100 | number:'1.0-0') }}
+            </span>
+            <span class="score-ring__unit">%</span>
+          </div>
+          <div class="score-label"
+               [class.score-label--exact]="alert.similarity >= 1"
+               [class.score-label--high]="alert.similarity >= 0.95 && alert.similarity < 1">
+            {{ alert.similarity >= 1 ? 'Doublon exact' : 'Très similaire' }}
+          </div>
+          <div class="score-date">
+            <i class="feather icon-clock" style="font-size:11px;"></i>
+            {{ alert.detectedAt | date:'dd/MM/yyyy' }}
+          </div>
+        </div>
+        <!-- ✅ Fin duplicate-score -->
+
+      </div>
+      <!-- ✅ Fin *ngFor duplicate-item -->
+
+    </div>
+    <!-- ✅ Fin duplicate-list -->
+
+    <!-- Footer -->
+    <div class="duplicate-footer">
+      <i class="feather icon-info" style="font-size:13px;"></i>
+      Demandez à l'employé de justifier ces documents avant de prendre une décision.
+    </div>
+
+
+  </div>
+</div>
+  
+
+
         <!-- Dans la section en-tête de la note, après le montant total -->
      <!-- Dans details-popup.html -->
 <div *ngIf="note && note.projectId && isManager || isAdmin" class="row mb-3">
@@ -138,6 +311,26 @@
             Le montant de cette note ({{ note.totalAmount | number:'1.2-2' }} TND) 
             dépasse le budget du projet ({{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND)
           </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ ALERTE ANOMALIE IA (deuxième) -->
+<div *ngIf="getAnomalyLines().length > 0" class="row mb-3">
+  <div class="col-12">
+    <div class="alert alert-warning border-0 mb-0">
+      <div class="d-flex align-items-start">
+        <i class="feather icon-alert-triangle me-3 fs-5" style="color: #ffc107;"></i>
+        <div>
+          <h6 class="fw-semibold mb-1">⚠️ Dépenses anormales détectées</h6>
+          <ul class="mb-0 ps-3">
+            <li *ngFor="let line of getAnomalyLines(); let idx = index" class="small">
+              <strong>Ligne {{ idx + 1 }} - {{ getCategoryName(line.categoryId) }} :</strong>
+              {{ line['anomalyExpenseMessage'] }}
+            </li>
+          </ul>
         </div>
       </div>
     </div>
@@ -364,7 +557,21 @@
                             ({{ getPourcentageDepassement(line) }}%)
                           </span>
                         </div>
-
+                        
+                        <div>
+                          <!-- Utilisation de crochets pour accéder aux propriétés indexées -->
+                          <span *ngIf="line['isAnomalyDepense']" 
+                                class="badge bg-danger" 
+                                [attr.title]="line['anomalyExpenseMessage']"
+                                style="cursor: help;">
+                            <i class="feather icon-alert-octagon me-1"></i>
+                            Anomalie
+                          </span>
+                          <span *ngIf="!line['isAnomalyDepense']" class="badge bg-success">
+                            <i class="feather icon-check me-1"></i>
+                            Normal
+                          </span>
+                        </div>
 
                       </div>
                     </td>
@@ -403,83 +610,82 @@
                       <span *ngIf="!line.justificatifPath" class="text-muted small">-</span>
                     </td>
                   </tr>
-
-                  <!-- ✅ DÉTAILS DYNAMIQUES AVEC MONTANTS CONVERTIS -->
+                 
                   <!-- ✅ DÉTAILS DYNAMIQUES - VERSION CORRIGÉE -->
-<tr *ngIf="showCategoryDetails(line)">
-  <td colspan="9" class="p-0 border-0">
-    <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
-      
-      <!-- ✅ BOUCLE DYNAMIQUE SUR LES CHAMPS DE LA CATÉGORIE UNIQUEMENT -->
-      <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
-        <div class="row g-3">
-          <!-- Pour chaque champ défini dans la catégorie, afficher sa valeur -->
-          <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
-            <div class="detail-item">
-              <small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small>
-              <span class="fw-medium">
-                {{ formatFieldValue(field, line) }}
-              </span>
-            </div>
-          </div>
-        </div>
+                  <tr *ngIf="showCategoryDetails(line)">
+                    <td colspan="9" class="p-0 border-0">
+                      <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
+                        
+                        <!-- ✅ BOUCLE DYNAMIQUE SUR LES CHAMPS DE LA CATÉGORIE UNIQUEMENT -->
+                        <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
+                          <div class="row g-3">
+                            <!-- Pour chaque champ défini dans la catégorie, afficher sa valeur -->
+                            <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
+                              <div class="detail-item">
+                                <small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small>
+                                <span class="fw-medium">
+                                  {{ formatFieldValue(field, line) }}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
 
-        <!-- ✅ Calculs automatiques basés sur les champs présents -->
-        <div class="row g-3 mt-2">
-          <!-- Prix par nuit (si le champ nombre_nuits ou nombreNuits existe) -->
-          <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
-               class="col-md-4 col-lg-3">
-            <small class="text-muted d-block">Prix par nuit</small>
-            <span class="fw-medium">
-              {{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-              <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
-              </small>
-            </span>
-          </div>
-          
-          <!-- Prix par personne (si le champ nombre_personnes ou nombrePersonnes existe) -->
-          <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" 
-               class="col-md-4 col-lg-3">
-            <small class="text-muted d-block">Prix par personne</small>
-            <span class="fw-medium">
-              {{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-              <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
-              </small>
-            </span>
-          </div>
-          
-          <!-- Coût au km (si le champ kilometrage existe) -->
-          <div *ngIf="hasField(line.categoryId, 'kilometrage')" 
-               class="col-md-4 col-lg-3">
-            <small class="text-muted d-block">Coût au km</small>
-            <span class="fw-medium">
-              {{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km
-              <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)
-              </small>
-            </span>
-          </div>
-        </div>
-        
-        <!-- Message si aucun champ -->
-        <div *ngIf="fields.length === 0" class="text-center py-2">
-          <small class="text-muted">
-            <i class="feather icon-info me-1"></i>
-            Aucun champ spécifique pour cette catégorie
-          </small>
-        </div>
-      </ng-container>
-      
-      <!-- Fichier justificatif -->
-      <div class="mt-3 small text-muted" *ngIf="line.justificatifPath">
-        <i class="feather icon-paperclip me-1"></i>
-        Fichier: {{ getFileName(line.justificatifPath) }}
-      </div>
-    </div>
-  </td>
-</tr>
+                          <!-- ✅ Calculs automatiques basés sur les champs présents -->
+                          <div class="row g-3 mt-2">
+                            <!-- Prix par nuit (si le champ nombre_nuits ou nombreNuits existe) -->
+                            <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Prix par nuit</small>
+                              <span class="fw-medium">
+                                {{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
+                                </small>
+                              </span>
+                            </div>
+                            
+                            <!-- Prix par personne (si le champ nombre_personnes ou nombrePersonnes existe) -->
+                            <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Prix par personne</small>
+                              <span class="fw-medium">
+                                {{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
+                                </small>
+                              </span>
+                            </div>
+                            
+                            <!-- Coût au km (si le champ kilometrage existe) -->
+                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" 
+                                 class="col-md-4 col-lg-3">
+                              <small class="text-muted d-block">Coût au km</small>
+                              <span class="fw-medium">
+                                {{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km
+                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                                  ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)
+                                </small>
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <!-- Message si aucun champ -->
+                          <div *ngIf="fields.length === 0" class="text-center py-2">
+                            <small class="text-muted">
+                              <i class="feather icon-info me-1"></i>
+                              Aucun champ spécifique pour cette catégorie
+                            </small>
+                          </div>
+                        </ng-container>
+                        
+                        <!-- Fichier justificatif -->
+                        <div class="mt-3 small text-muted" *ngIf="line.justificatifPath">
+                          <i class="feather icon-paperclip me-1"></i>
+                          Fichier: {{ getFileName(line.justificatifPath) }}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
                 </ng-container>
               </tbody>
             </table>

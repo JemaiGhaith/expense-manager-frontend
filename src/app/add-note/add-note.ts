@@ -14,6 +14,7 @@ import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
+import { InvoiceAnalyzerService } from '../../services/invoice-analyzer.service';
 
 // ====================
 // INTERFACES
@@ -117,20 +118,23 @@ export class AddNote implements OnInit {
   duplicateWarnings: {
     filename: string;
     matchedFile: string;
+    matchedPath: string;    // ✅ chemin absolu
     confidence: number;
+    score: number;
     reason: string;
   }[] = [];
 
   duplicateAccordWarning: {
-  filename: string;
-  matchedFile: string;
-  confidence: number;
-  reason: string;
-} | null = null;
-
+    filename: string;
+    matchedFile: string;
+    matchedPath: string;    // ✅ chemin absolu
+    confidence: number;
+    score: number;
+    reason: string;
+  } | null = null;
   isCheckingDuplicate = false;
 
-isCheckingAccordDuplicate = false;
+  isCheckingAccordDuplicate = false;
   private readonly TUNISIA_HOLIDAYS = [
     '01-01', '14-01', '20-03', '09-04', '01-05',
     '25-07', '13-08', '15-10', '17-12'
@@ -144,7 +148,9 @@ isCheckingAccordDuplicate = false;
     public categoryService: CategoryService,
     private userApiService: UserApiService,
     private currencyService: CurrencyService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private invoiceAnalyzer: InvoiceAnalyzerService
+
   ) {
     const today = new Date();
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
@@ -1057,68 +1063,97 @@ isCheckingAccordDuplicate = false;
   }
 */
 
- private validateAndAddFile(file: File, lineIndex: number): void {
-  const maxSize = 10 * 1024 * 1024;
-  const validTypes = [
-    'application/pdf', 'image/jpeg', 'image/jpg', 'image/png',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ];
+  private validateAndAddFile(file: File, lineIndex: number): void {
+    const maxSize = 10 * 1024 * 1024;
+    const validTypes = [
+      'application/pdf', 'image/jpeg', 'image/jpg', 'image/png',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
 
-  if (file.size > maxSize) {
-    this.showError('Fichier trop volumineux. Taille max: 10MB');
-    return;
-  }
-  if (!validTypes.includes(file.type)) {
-    this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
-    return;
-  }
+    if (file.size > maxSize) {
+      this.showError('Fichier trop volumineux. Taille max: 10MB');
+      return;
+    }
+    if (!validTypes.includes(file.type)) {
+      this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
+      return;
+    }
 
-  // ✅ Supprimer le warning de l'ANCIEN fichier à cette ligne
-  const oldFile = this.lineFiles.get(lineIndex);
-  if (oldFile) {
-    this.duplicateWarnings = this.duplicateWarnings.filter(
-      w => w.filename !== oldFile.name
+    // ✅ Supprimer le warning de l'ANCIEN fichier à cette ligne
+    const oldFile = this.lineFiles.get(lineIndex);
+    if (oldFile) {
+      this.duplicateWarnings = this.duplicateWarnings.filter(
+        w => w.filename !== oldFile.name
+      );
+    }
+
+    // Ajouter le nouveau fichier
+    this.lineFiles.set(lineIndex, file);
+    this.updateFacturesAddedCheckbox();
+    this.justificatifsCheckboxes.patchValue(
+      { facturesReadable: false }, { emitEvent: false }
     );
+
+    // Lancer la vérification IA pour le nouveau fichier
+    this.checkDuplicateIA(file, lineIndex);
+    // ✅ NOUVEAU — Lancer l'extraction automatique des champs
+    // this.extractAndFillFields(file, lineIndex);
+
+    this.extractAndAnalyze(file, lineIndex);
   }
 
-  // Ajouter le nouveau fichier
-  this.lineFiles.set(lineIndex, file);
-  this.updateFacturesAddedCheckbox();
-  this.justificatifsCheckboxes.patchValue(
-    { facturesReadable: false }, { emitEvent: false }
-  );
+  extractAndAnalyze(file: File, index: number) {
 
-  // Lancer la vérification IA pour le nouveau fichier
-  this.checkDuplicateIA(file, lineIndex);
-}
+    const formLine = this.expenseLines.at(index);
 
+    const data = {
+      text: "temp", // backend fera OCR
+      amount: formLine.value.amount,
+      date: formLine.value.expenseDate,
+      description: formLine.value.description,
+      currency: "TND"
+    };
+
+    this.invoiceAnalyzer.analyze(data).subscribe(res => {
+      console.log("IA RESULT:", res);
+    });
+  }
 
   private checkDuplicateIA(file: File, lineIndex: number): void {
     this.isCheckingDuplicate = true;
 
-    // Supprimer l'éventuel warning précédent pour cette ligne
-    this.duplicateWarnings = this.duplicateWarnings.filter(
-      w => w.filename !== file.name
-    );
-
-    console.log(`🤖 [IA] Vérification doublon pour: ${file.name}`);
+    const oldFile = this.lineFiles.get(lineIndex);
+    if (oldFile) {
+      this.duplicateWarnings = this.duplicateWarnings.filter(
+        w => w.filename !== oldFile.name
+      );
+    }
 
     this.expenseApi.checkDuplicateWithAI(file).subscribe({
       next: (result: any) => {
         this.isCheckingDuplicate = false;
-        console.log('🤖 [IA] Résultat:', result);
+        console.log('🤖 [IA] Résultat brut JSON:', JSON.stringify(result));
 
-        if (result?.isDuplicate === true || result?.duplicate === true) {
+        const isDuplicate = result?.duplicate === true || result?.isDuplicate === true;
+        const rawScore = result?.score;
+        const score = (typeof rawScore === 'number' && !isNaN(rawScore)) ? rawScore : 0.0;
+
+        const matchedFile = result?.matchedFile || result?.file || 'fichier inconnu';
+        const matchedPath = result?.matchedPath || result?.path || matchedFile; // ✅ chemin absolu
+
+        if (isDuplicate) {
           this.duplicateWarnings.push({
             filename: file.name,
-            matchedFile: result.matchedFile || 'fichier inconnu',
-            confidence: result.confidence || 0,
-            reason: result.reason || 'Doublon détecté'
+            matchedFile: matchedFile,
+            matchedPath: matchedPath,   // ✅ chemin absolu
+            confidence: score,
+            score: score,
+            reason: score >= 1
+              ? 'Fichier identique — déjà soumis précédemment'
+              : `Score de similarité: ${(score * 100).toFixed(1)}%`
           });
-          console.warn(`⚠️ DOUBLON IA détecté: ${file.name}`);
-        } else {
-          console.log(`✅ Pas de doublon pour: ${file.name}`);
+          console.warn(`⚠️ DOUBLON: ${file.name} | score=${score} | path=${matchedPath}`);
         }
       },
       error: (err) => {
@@ -1179,8 +1214,8 @@ isCheckingAccordDuplicate = false;
       this.showError('Type de fichier non supporté. Formats acceptés: PDF, JPEG, PNG, DOC, DOCX');
       return;
     }
-// Supprimer l'ancien warning IA pour l'accord
-  this.duplicateAccordWarning = null;
+    // Supprimer l'ancien warning IA pour l'accord
+    this.duplicateAccordWarning = null;
 
     this.accordFile = file;
     this.accordFileName = file.name;
@@ -1189,35 +1224,46 @@ isCheckingAccordDuplicate = false;
       accordReadable: false
     });
 
-      this.checkDuplicateAccordIA(file);
+    this.checkDuplicateAccordIA(file);
 
   }
-private checkDuplicateAccordIA(file: File): void {
-  this.isCheckingAccordDuplicate = true;
+  private checkDuplicateAccordIA(file: File): void {
+    this.isCheckingAccordDuplicate = true;
+    this.duplicateAccordWarning = null;
 
-  console.log(`🤖 [IA] Vérification doublon pour l'accord: ${file.name}`);
+    this.expenseApi.checkDuplicateWithAI(file).subscribe({
+      next: (result: any) => {
+        this.isCheckingAccordDuplicate = false;
+        console.log('🤖 [IA] Résultat accord brut JSON:', JSON.stringify(result));
 
-  this.expenseApi.checkDuplicateWithAI(file).subscribe({
-    next: (result: any) => {
-      this.isCheckingAccordDuplicate = false;
-      console.log('🤖 [IA] Résultat accord:', result);
+        const isDuplicate = result?.duplicate === true || result?.isDuplicate === true;
+        const rawScore = result?.score;
+        const score = (typeof rawScore === 'number' && !isNaN(rawScore)) ? rawScore : 0.0;
+        const matchedFile = result?.matchedFile || result?.file || 'fichier inconnu';
+        const matchedPath = result?.matchedPath || result?.path || matchedFile; // ✅
 
-      if (result?.isDuplicate === true || result?.duplicate === true) {
-        this.duplicateAccordWarning = {
-          filename: file.name,
-          matchedFile: result.matchedFile || 'fichier inconnu',
-          confidence: result.confidence || 0,
-          reason: result.reason || 'Doublon détecté'
-        };
-        console.warn(`⚠️ DOUBLON IA détecté sur l'accord: ${file.name}`);
+        if (isDuplicate) {
+          this.duplicateAccordWarning = {
+            filename: file.name,
+            matchedFile: matchedFile,
+            matchedPath: matchedPath,   // ✅ chemin absolu
+            confidence: score,
+            score: score,
+            reason: score >= 1
+              ? 'Fichier identique — déjà soumis précédemment'
+              : `Score de similarité: ${(score * 100).toFixed(1)}%`
+          };
+          console.warn(`⚠️ DOUBLON accord: ${file.name} | path=${matchedPath}`);
+        }
+      },
+      error: (err) => {
+        this.isCheckingAccordDuplicate = false;
+        console.warn('⚠️ Service IA indisponible accord:', err.message);
       }
-    },
-    error: (err) => {
-      this.isCheckingAccordDuplicate = false;
-      console.warn('⚠️ Service IA indisponible pour l\'accord:', err.message);
-    }
-  });
-}
+    });
+  }
+
+
   removeAccordFile(): void {
     this.accordFile = null;
     this.accordFileName = '';
@@ -1339,99 +1385,7 @@ private checkDuplicateAccordIA(file: File): void {
   // SOUMISSION
   // ====================
 
-  /* async onSubmit(): Promise<void> {
-     console.log('Début de la soumission...');
-     console.log('Employee ID utilisé:', this.getEmployeeId());
- 
-     this.markAllFormGroupsTouched(this.expenseNoteForm);
- 
-     if (!this.isAllJustificatifsPresent()) {
-       this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
-       return;
-     }
- 
-     if (!this.editingNoteId && !this.accordFile) {
-       this.showError('Veuillez ajouter l\'accord de la société');
-       return;
-     }
- 
-     if (!this.areConfirmationsChecked) {
-       this.showError('Veuillez cocher toutes les cases de confirmation');
-       return;
-     }
- 
-     if (!this.expenseNoteForm.valid) {
-       this.showError('Veuillez corriger les erreurs dans le formulaire');
-       return;
-     }
- 
-     this.isSubmitting = true;
- // ── Vérification warnings doublons IA ───────────────────
- if (this.duplicateWarnings.length > 0) {
-   const warningText = this.duplicateWarnings.map(w =>
-     `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
-   ).join('\n\n');
- 
-   const continuer = confirm(
-     `⚠️ ALERTE IA - DOUBLON DÉTECTÉ\n\n${warningText}\n\nVoulez-vous quand même soumettre la note ?`
-   );
- 
-   if (!continuer) {
-     return; // L'employé annule
-   }
- }
- 
- this.isSubmitting = true;
- 
- 
-     try {
-       const formData = this.prepareFormDataForBackend();
- 
-       let request;
-       if (this.editingNoteId) {
-         request = this.expenseApi.updateExpenseNoteWithFiles(
-           this.editingNoteId,
-           this.currentEmployeeId,
-           formData
-         );
-       } else {
-         request = this.expenseApi.submitExpenseNoteWithFiles(formData);
-       }
- 
-       request.subscribe({
-         next: (response) => {
-           this.isSubmitting = false;
-           this.showSuccess(
-             this.editingNoteId
-               ? '✅ Note modifiée avec succès!'
-               : '✅ Note de frais soumise avec succès!'
-           );
-           this.resetForm();
-           this.loadMyNotesForNotifications();
-           localStorage.removeItem('expenseNoteDraft');
-           this.router.navigate(['/Myexpense-notes']);
-         },
-         error: (err) => {
-           this.isSubmitting = false;
-           console.error('Erreur lors de la soumission:', err);
-           let errorMessage = 'Erreur lors de la soumission de la note';
-           if (err.error?.message) errorMessage = err.error.message;
-           else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
-           else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
-           else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
-           else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
-           this.showError(errorMessage);
-         }
-       });
-     } catch (error) {
-       this.isSubmitting = false;
-       console.error('Erreur lors de la préparation des données:', error);
-       this.showError('Erreur lors de la préparation des données');
-     }
-   }
- */
-
-  async onSubmit(): Promise<void> {
+  /*async onSubmit(): Promise<void> {
     console.log('Début de la soumission...');
     console.log('Employee ID utilisé:', this.getEmployeeId());
 
@@ -1519,8 +1473,196 @@ private checkDuplicateAccordIA(file: File): void {
       console.error('Erreur lors de la préparation des données:', error);
       this.showError('Erreur lors de la préparation des données');
     }
+  }*/
+
+  async onSubmit(): Promise<void> {
+    console.log('Début de la soumission...');
+    console.log('Employee ID utilisé:', this.getEmployeeId());
+
+    this.markAllFormGroupsTouched(this.expenseNoteForm);
+
+    if (!this.isAllJustificatifsPresent()) {
+      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
+      return;
+    }
+
+    if (!this.editingNoteId && !this.accordFile) {
+      this.showError('Veuillez ajouter l\'accord de la société');
+      return;
+    }
+
+    if (!this.areConfirmationsChecked) {
+      this.showError('Veuillez cocher toutes les cases de confirmation');
+      return;
+    }
+
+    if (!this.expenseNoteForm.valid) {
+      this.showError('Veuillez corriger les erreurs dans le formulaire');
+      return;
+    }
+
+    // ✅ Vérification doublons AVANT isSubmitting
+    if (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning) {
+      const lineWarnings = this.duplicateWarnings.map(w =>
+        `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
+      );
+
+      const accordWarning = this.duplicateAccordWarning
+        ? [`• ${this.duplicateAccordWarning.filename} (Accord)\n  → Similaire à: "${this.duplicateAccordWarning.matchedFile}"\n  → Confiance: ${Math.round(this.duplicateAccordWarning.confidence * 100)}%`]
+        : [];
+
+      const allWarnings = [...lineWarnings, ...accordWarning].join('\n\n');
+
+
+    }
+
+    // ✅ isSubmitting = true UNE SEULE FOIS ici
+    this.isSubmitting = true;
+
+    try {
+      const formData = this.prepareFormDataForBackend();
+
+      let request;
+      if (this.editingNoteId) {
+        request = this.expenseApi.updateExpenseNoteWithFiles(
+          this.editingNoteId,
+          this.currentEmployeeId,
+          formData
+        );
+      } else {
+        request = this.expenseApi.submitExpenseNoteWithFiles(formData);
+      }
+
+      request.subscribe({
+        next: (response: any) => {
+          this.isSubmitting = false;
+
+          // ✅ Sauvegarder les doublons en base après soumission réussie
+          const noteId = response?.id || this.editingNoteId;
+          if (noteId && (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning)) {
+            this.saveDuplicatesToBackend(noteId);
+          }
+
+          this.showSuccess(
+            this.editingNoteId
+              ? '✅ Note modifiée avec succès!'
+              : '✅ Note de frais soumise avec succès!'
+          );
+          this.resetForm();
+          this.loadMyNotesForNotifications();
+          localStorage.removeItem('expenseNoteDraft');
+          this.router.navigate(['/Myexpense-notes']);
+        },
+        error: (err) => {
+          this.isSubmitting = false;
+          console.error('Erreur lors de la soumission:', err);
+          let errorMessage = 'Erreur lors de la soumission de la note';
+          if (err.error?.message) errorMessage = err.error.message;
+          else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
+          else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
+          else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
+          else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
+          this.showError(errorMessage);
+        }
+      });
+    } catch (error) {
+      this.isSubmitting = false;
+      console.error('Erreur lors de la préparation des données:', error);
+      this.showError('Erreur lors de la préparation des données');
+    }
   }
 
+
+  // ✅ Sauvegarder les doublons détectés en base après soumission
+  private saveDuplicatesToBackend(noteId: number): void {
+    if (this.duplicateWarnings.length === 0 && !this.duplicateAccordWarning) return;
+
+    // ✅ Fetcher les lignes réelles pour avoir leurs IDs et justificatifPath complets
+    this.expenseApi.getExpenseLines(noteId).subscribe({
+      next: (lines: any[]) => {
+        const duplicatesToSave: {
+          expenseLineId: number | null;
+          uploadedFile: string;
+          duplicateFile: string;
+          similarity: number;
+        }[] = [];
+
+        // ── Doublons des justificatifs de lignes ─────────────
+        this.duplicateWarnings.forEach((warning, index) => {
+          const line = lines[index];
+
+          // ✅ Utiliser le justificatifPath complet stocké en base
+          // Format: "factures/filename.png" — même format que dans expense_lines
+          const uploadedFilePath = line?.justificatifPath || warning.filename;
+
+          duplicatesToSave.push({
+            expenseLineId: line?.id || null,   // ✅ ID réel de la ligne
+            uploadedFile: uploadedFilePath,     // ✅ chemin complet
+            duplicateFile: warning.matchedPath,  // ✅ chemin absolu
+            similarity: warning.score           // ✅ score du service IA
+          });
+
+          console.log(`📝 Ligne ${index}: lineId=${line?.id}, path=${uploadedFilePath}, score=${warning.score}`);
+        });
+
+        // ── Doublon de l'accord ──────────────────────────────
+        if (this.duplicateAccordWarning) {
+          // Pour l'accord, récupérer le path depuis la note
+          this.expenseApi.getExpenseNoteById(noteId).subscribe({
+            next: (note: any) => {
+              // ✅ accordPath stocké en base: "accords/filename.png"
+              const accordPath = note?.accordPath || this.accordFile?.name
+                || this.duplicateAccordWarning!.filename;
+
+              duplicatesToSave.push({
+                expenseLineId: null,            // ✅ null pour l'accord
+                uploadedFile: accordPath,        // ✅ chemin complet
+                duplicateFile: this.duplicateAccordWarning!.matchedPath,  // ✅ chemin absolu
+                similarity: this.duplicateAccordWarning!.score  // ✅ score IA
+              });
+
+              this.callSaveDuplicatesApi(noteId, duplicatesToSave);
+            },
+            error: () => {
+              // Fallback sans le path de l'accord
+              duplicatesToSave.push({
+                expenseLineId: null,
+                uploadedFile: this.accordFile?.name || this.duplicateAccordWarning!.filename,
+                duplicateFile: this.duplicateAccordWarning!.matchedFile,
+                similarity: this.duplicateAccordWarning!.score
+              });
+              this.callSaveDuplicatesApi(noteId, duplicatesToSave);
+            }
+          });
+        } else {
+          this.callSaveDuplicatesApi(noteId, duplicatesToSave);
+        }
+      },
+      error: (err) => {
+        console.warn('⚠️ Impossible de récupérer les lignes pour sauvegarder doublons:', err);
+      }
+    });
+  }
+
+  // ✅ Méthode utilitaire pour appeler l'API de sauvegarde
+  private callSaveDuplicatesApi(noteId: number, duplicates: any[]): void {
+    if (duplicates.length === 0) return;
+    // ✅ Log pour vérifier les valeurs AVANT envoi
+    console.log('📤 Doublons à sauvegarder:');
+    duplicates.forEach((d, i) => {
+      console.log(`  [${i}] lineId=${d.expenseLineId} | similarity=${d.similarity} | type=${typeof d.similarity} | file=${d.uploadedFile}`);
+    });
+
+    this.expenseApi.saveDuplicates(noteId, duplicates).subscribe({
+      next: (res) => {
+        console.log(`✅ ${res.saved} doublon(s) sauvegardé(s) en base pour note #${noteId}`);
+        duplicates.forEach(d => {
+          console.log(`  → lineId=${d.expenseLineId}, file=${d.uploadedFile}, score=${d.similarity}`);
+        });
+      },
+      error: (err) => console.warn('⚠️ Erreur sauvegarde doublons:', err)
+    });
+  }
 
   private prepareFormDataForBackend(): FormData {
     const formData = new FormData();
@@ -1712,4 +1854,195 @@ private checkDuplicateAccordIA(file: File): void {
     return this.duplicateWarnings.find(w => w.filename === file.name) || null;
   }
 
+
+
+
+
+  // ── Auto-fill IA ─────────────────────────────────────────
+  isExtractingFields = false;
+  extractionResults: Map<number, Record<string, string>> = new Map();
+  // ── Auto-fill : extraire et remplir les champs depuis un justificatif ──
+  private extractAndFillFields(file: File, lineIndex: number): void {
+    const line = this.expenseLines.at(lineIndex) as FormGroup;
+    const categoryId = line.get('categoryId')?.value;
+
+    if (!categoryId) {
+      console.log('⏭️ [EXTRACT] Pas de catégorie sélectionnée, skip extraction');
+      return;
+    }
+
+    // Récupérer les noms des champs de cette catégorie + champs standards
+    const categoryFields = this.getCategoryFields(categoryId)
+      .map(f => f.fieldName);
+
+    const standardFields = ['amount', 'expenseDate', 'description'];
+    const allFields = [...new Set([...standardFields, ...categoryFields])];
+
+    console.log(`🤖 [EXTRACT] Extraction pour ligne ${lineIndex}, champs: ${allFields}`);
+    this.isExtractingFields = true;
+
+    this.expenseApi.extractFieldsFromFile(file, allFields).subscribe({
+      next: (result: any) => {
+        this.isExtractingFields = false;
+        console.log('🤖 [EXTRACT] Résultat brut:', JSON.stringify(result));
+
+        const extractedFields: Record<string, string> = result?.fields || {};
+
+        if (Object.keys(extractedFields).length === 0) {
+          console.log('⚠️ [EXTRACT] Aucun champ extrait');
+          return;
+        }
+
+        // Stocker les résultats pour affichage dans le template
+        this.extractionResults.set(lineIndex, extractedFields);
+
+        // Remplir automatiquement les champs non vides
+        this.applyExtractedFields(lineIndex, extractedFields);
+
+        console.log(`✅ [EXTRACT] ${Object.keys(extractedFields).length} champ(s) extrait(s)`);
+        
+      },
+      error: (err) => {
+        this.isExtractingFields = false;
+        console.warn('⚠️ [EXTRACT] Service IA indisponible:', err.message);
+      }
+    });
+    
+  }
+
+
+  
+  private applyExtractedFields(lineIndex: number, fields: Record<string, string>): void {
+    const line = this.expenseLines.at(lineIndex) as FormGroup;
+    if (!line) return;
+
+    let filledCount = 0;
+    const filledFields: Record<string, string> = {};
+
+    Object.entries(fields).forEach(([fieldName, value]) => {
+      if (!value || value.toString().trim() === '') return;
+
+      // 🔥 NORMALISATION
+      let normalized = this.normalizeFieldName(fieldName);
+      let control = line.get(normalized);
+
+      // 🔥 FALLBACK INTELLIGENT SI NOM DIFFÉRENT
+      if (!control) {
+        const keys = Object.keys(line.controls);
+
+        const found = keys.find(k =>
+          k.toLowerCase().includes(normalized.toLowerCase()) ||
+          normalized.toLowerCase().includes(k.toLowerCase())
+        );
+
+        if (found) {
+          control = line.get(found);
+          normalized = found;
+        }
+      }
+
+      if (!control) return;
+
+      const currentValue = control.value;
+      if (currentValue && currentValue.toString().trim() !== '') {
+        return;
+      }
+
+      // ── MONTANT ──
+      if (normalized === 'amount') {
+        const cleaned = value.toString().replace(',', '.').replace(/[^\d.]/g, '');
+        const numValue = parseFloat(cleaned);
+
+        if (!isNaN(numValue) && numValue > 0) {
+          const displayAmount = this.convertFromTNDToCurrent(numValue);
+          control.setValue(displayAmount, { emitEvent: false });
+
+          this.originalAmountsInTND.set(lineIndex, numValue);
+
+          filledFields[normalized] = `${displayAmount}`;
+          filledCount++;
+        }
+        return;
+      }
+
+      // ── DATE ──
+      if (normalized.toLowerCase().includes('date')) {
+        let d = value.toString().trim();
+
+        const match = d.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
+        if (match) {
+          d = `${match[3]}-${match[2]}-${match[1]}`;
+        }
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          control.setValue(d, { emitEvent: false });
+          filledFields[normalized] = d;
+          filledCount++;
+        }
+        return;
+      }
+
+      // ── NOMBRE ──
+      if (normalized.toLowerCase().includes('nuit') ||
+        normalized.toLowerCase().includes('personne') ||
+        normalized.toLowerCase().includes('km')) {
+
+        const numVal = parseInt(value.replace(/[^\d]/g, ''), 10);
+        if (!isNaN(numVal)) {
+          control.setValue(numVal, { emitEvent: false });
+          filledFields[normalized] = String(numVal);
+          filledCount++;
+        }
+        return;
+      }
+
+      // ── TEXTE ──
+      const textValue = value.toString().trim();
+      if (textValue.length >= 2) {
+        control.setValue(textValue, { emitEvent: false });
+        filledFields[normalized] = textValue;
+        filledCount++;
+      }
+    });
+
+    if (filledCount > 0) {
+      this.extractionResults.set(lineIndex, filledFields);
+      line.markAsTouched();
+    }
+  }
+
+  // Getter pour savoir si une ligne a des résultats d'extraction
+  getExtractionResult(lineIndex: number): Record<string, string> | null {
+    return this.extractionResults.get(lineIndex) || null;
+  }
+
+  // Effacer les résultats d'extraction d'une ligne
+  clearExtractionResult(lineIndex: number): void {
+    this.extractionResults.delete(lineIndex);
+  }
+  objectKeys(obj: Record<string, any>): string[] {
+    return obj ? Object.keys(obj) : [];
+  }
+
+  objectEntries(obj: Record<string, any>): [string, any][] {
+    return obj ? Object.entries(obj) : [];
+  }
+
+  private normalizeFieldName(field: string): string {
+    const map: Record<string, string> = {
+      montant: 'amount',
+      total: 'amount',
+      prix: 'amount',
+
+      date_facture: 'expenseDate',
+      date_achat: 'expenseDate',
+      date_paiement: 'expenseDate',
+
+      objet: 'description',
+      motif: 'description',
+      detail: 'description',
+    };
+
+    return map[field.toLowerCase()] || field;
+  }
 }

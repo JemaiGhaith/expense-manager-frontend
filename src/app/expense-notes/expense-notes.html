@@ -430,8 +430,12 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let note of paginatedNotes" (click)="selectNote(note)" style="cursor: pointer;"
-                    [class.table-warning]="hasPlafondDepassement(note)" [class.table-danger]="noteHasBudgetAlert(note)">
+<tr *ngFor="let note of paginatedNotes"
+    (click)="selectNote(note)"
+    style="cursor: pointer;"
+    [class.table-warning]="hasPlafondDepassement(note)"
+    [class.table-danger]="noteHasBudgetAlert(note)"
+    [class.table-ai-duplicate]="hasDuplicateAlert(note) && !hasPlafondDepassement(note) && !noteHasBudgetAlert(note)">
                     <td class="fw-semibold">#{{ note.id }}</td>
                     <td>{{ formatUserId(note.employeeId) }}</td>
                     <td>
@@ -464,7 +468,16 @@
                           {{ getNbLignesDepassement(note) }}
                         </span>
                       </div>
-
+ <!-- ✅ Indicateur d'anomalie de dépense IA -->
+  <div *ngIf="hasAnomalyDepense(note)" class="alert-indicator d-inline-block me-1">
+    <span class="badge" 
+          [ngClass]="getAnomalyBadgeClass(note)"
+          [attr.title]="getAnomalyMessage(note)"
+          style="cursor: help;">
+      <i class="feather icon-alert-octagon me-1"></i>
+      Anomalie {{ getNbAnomalies(note) }}
+    </span>
+  </div>
                       <!-- Indicateur de dépassement de budget projet -->
                       <div *ngIf="noteHasBudgetAlert(note)" class="alert-indicator d-inline-block">
                         <span class="badge bg-danger"
@@ -474,11 +487,20 @@
                           Budget
                         </span>
                       </div>
-
+<!-- ✅ Indicateur doublon IA -->
+<div *ngIf="hasDuplicateAlert(note)" class="alert-indicator d-inline-block me-1">
+  <span class="badge ai-duplicate-badge"
+        [attr.title]="getNbDuplicateAlerts(note) + ' doublon(s) détecté(s) par l\'IA'"
+        style="cursor: help;">
+    <i class="feather icon-copy" style="font-size: 10px; margin-right: 3px;"></i>
+    {{ getNbDuplicateAlerts(note) }}
+  </span>
+</div>
                       <!-- Aucune alerte -->
-                      <span *ngIf="!hasPlafondDepassement(note) && !noteHasBudgetAlert(note)" class="text-muted small">
-                        <i class="feather icon-check-circle text-success"></i>
-                      </span>
+                     <span *ngIf="!hasPlafondDepassement(note) && !noteHasBudgetAlert(note) && !hasDuplicateAlert(note)"
+        class="text-muted small">
+    <i class="feather icon-check-circle text-success"></i>
+  </span>
                     </td>
 
                     <td>
