@@ -2956,3 +2956,48 @@ h5, h6, p {
     font-size: 0.9rem;
   }
 }
+.ai-duplicate-badge {
+  background: #C0392B;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 20px;
+  border: 1px solid rgba(192, 57, 43, 0.4);
+  letter-spacing: 0.01em;
+  transition: all 0.15s ease;
+  cursor: help;
+  white-space: nowrap;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background: #A93226;
+    transform: scale(1.05);
+    box-shadow: 0 2px 6px rgba(192, 57, 43, 0.35);
+  }
+}
+
+// Surbrillance de la ligne concernée
+tr:has(.ai-duplicate-badge) {
+  background-color: rgba(192, 57, 43, 0.04) !important;
+
+  &:hover {
+    background-color: rgba(192, 57, 43, 0.09) !important;
+  }
+}
+.table-ai-duplicate {
+  background-color: rgba(108, 58, 199, 0.08) !important;
+
+  &:hover {
+    background-color: rgba(108, 58, 199, 0.14) !important;
+  }
+
+  td {
+    border-bottom-color: rgba(108, 58, 199, 0.15) !important;
+  }
+}

@@ -23,7 +23,7 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef;
 
   isOpen = false;
-  messages: ChatMessage[] = [];
+  messages: ChatMessage[] = []; // This will be synced from service
   newMessage = '';
   isLoading = false;
   userId = '';
@@ -47,6 +47,7 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
   private shouldScroll = true;
   private routerSubscription: any;
   private sessionSubscription: any;
+  private messagesSubscription: any; // ✅ NEW: subscribe to shared messages
   private welcomeMessageAdded = false;
 
   constructor(
@@ -72,6 +73,18 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
     // Initialize contextual suggestions
     this.contextualQuickQuestions = [...this.generalQuickQuestions];
     
+    // ✅ CRITICAL: Subscribe to shared messages from service
+    this.messagesSubscription = this.chatbotService.messages$.subscribe(messages => {
+      console.log('📨 Received shared messages:', messages.length);
+      this.messages = messages;
+      this.shouldScroll = true;
+      
+      // Check if we need to add welcome message
+      if (messages.length === 0 && !this.welcomeMessageAdded && !this.isLoading && this.currentSession) {
+        this.addWelcomeMessage();
+      }
+    });
+    
     // Subscribe to session changes
     this.sessionSubscription = this.chatbotService.currentSession$.subscribe(session => {
       const wasSessionNull = this.currentSession === null;
@@ -87,9 +100,8 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
           this.showQuickQuestions = true;
           this.suggestionsCollapsed = false;
           this.isLoading = false;
-          this.messages = [];
           
-          // Add welcome message for new session
+          // Add welcome message for new session (if no messages exist)
           setTimeout(() => {
             if (this.messages.length === 0 && !this.welcomeMessageAdded && !this.isLoading) {
               this.addWelcomeMessage();
@@ -100,10 +112,10 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
         // Session is null (user logged out), reset component state
         console.log('🔄 Session cleared, resetting component state');
         this.welcomeMessageAdded = false;
-        this.messages = [];
-        this.isLoading = false;
         this.showQuickQuestions = true;
         this.suggestionsCollapsed = false;
+        this.isLoading = false;
+        // Don't clear messages here - let the service handle it
       }
     });
 
@@ -129,6 +141,9 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
     }
     if (this.sessionSubscription) {
       this.sessionSubscription.unsubscribe();
+    }
+    if (this.messagesSubscription) {
+      this.messagesSubscription.unsubscribe(); // ✅ Clean up subscription
     }
   }
 
@@ -156,6 +171,7 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
   private addWelcomeMessage(): void {
     // Prevent double welcome messages
     if (this.welcomeMessageAdded) return;
+    if (this.messages.length > 0) return; // ✅ Don't add if messages already exist
     
     let welcomeMessage = '👋 Bonjour ! Je suis votre assistant Coral.io. ';
     
@@ -171,7 +187,9 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
     }
     
     this.welcomeMessageAdded = true;
-    this.messages.push({
+    
+    // ✅ Add welcome message via service (so it's shared)
+    this.chatbotService.addMessage({
       type: 'assistant',
       content: welcomeMessage,
       timestamp: new Date()
@@ -295,24 +313,26 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
     this.isLoading = true;
     this.shouldScroll = true;
 
-    // Add user message immediately (simple direct approach)
-    this.messages.push({
+    // ✅ Add user message via service (so it's shared)
+    const userMsg: ChatMessage = {
       type: 'user',
       content: userMessageText,
       timestamp: new Date()
-    });
+    };
     
-    this.messageSent.emit(this.messages[this.messages.length - 1]);
+    this.chatbotService.addMessage(userMsg);
+    this.messageSent.emit(userMsg);
 
     // Call service to get response
     this.chatbotService.sendMessage(userMessageText, this.userId, this.userRole).subscribe({
       next: (response) => {
-        // Add assistant response
-        this.messages.push({
+        // ✅ Add assistant response via service (so it's shared)
+        const assistantMsg: ChatMessage = {
           type: 'assistant',
           content: response.answer,
           timestamp: new Date()
-        });
+        };
+        this.chatbotService.addMessage(assistantMsg);
         this.isLoading = false;
         this.shouldScroll = true;
         
@@ -333,12 +353,13 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
           errorMessage = '🔒 Votre session a expiré. Veuillez vous reconnecter.';
         }
         
-        // Add error message
-        this.messages.push({
+        // ✅ Add error message via service
+        const errorMsg: ChatMessage = {
           type: 'assistant',
           content: errorMessage,
           timestamp: new Date()
-        });
+        };
+        this.chatbotService.addMessage(errorMsg);
         this.isLoading = false;
         this.shouldScroll = true;
       }
@@ -373,7 +394,6 @@ export class Chatbot implements OnInit, AfterViewChecked, OnDestroy {
     this.showQuickQuestions = true;
     this.suggestionsCollapsed = false;
     this.isLoading = false;
-    this.messages = [];
     this.chatbotService.closeSession();
     
     setTimeout(() => {

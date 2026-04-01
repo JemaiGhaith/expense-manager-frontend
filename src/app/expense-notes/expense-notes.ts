@@ -151,6 +151,9 @@ Math = Math;
   projectExpenseTotals: Map<number, number> = new Map(); // Cache des totaux par projet
   loadingBudgets: boolean = false;
 
+  // =================DOUBLONS IA =========================================
+  duplicateAlertsMap: Map<number, number> = new Map(); // noteId → nombre de doublons
+
   /**
    * Charge les budgets des projets et calcule les totaux des notes
    */
@@ -1058,6 +1061,8 @@ getProjectBudgetUsage(projectId: number): number {
     this.expenseNotes = [];
     this.loading = false;
     this.applyFilters();
+    this.loadDuplicateCountsForNotes();
+
     return;
   }
   
@@ -1110,6 +1115,8 @@ getProjectBudgetUsage(projectId: number): number {
 
           this.applyFilters();
           this.loading = false;
+              this.loadDuplicateCountsForNotes();
+
         },
         error: (err) => {
           console.error('Erreur chargement lignes:', err);
@@ -1125,6 +1132,81 @@ getProjectBudgetUsage(projectId: number): number {
     }
   });
 }
+
+// Nouvelle méthode
+private loadDuplicateCountsForNotes(): void {
+  this.allNotes.forEach(note => {
+    if (!note.id) return;
+    this.expenseApi.getDuplicates(note.id).subscribe({
+      next: (duplicates) => {
+        if (duplicates.length > 0) {
+          this.duplicateAlertsMap.set(note.id!, duplicates.length);
+        }
+      },
+      error: () => {}
+    });
+  });
+}
+
+// Getter utilitaire pour le template
+hasDuplicateAlert(note: any): boolean {
+  return (this.duplicateAlertsMap.get(note.id) || 0) > 0;
+}
+
+getNbDuplicateAlerts(note: any): number {
+  return this.duplicateAlertsMap.get(note.id) || 0;
+}
+
+
+//================================== ANOMALY DETECTION ==================================
+// Ajoutez ces méthodes dans la classe ExpenseNotes
+
+/**
+ * Vérifie si une note a des lignes avec anomalie de dépense
+ */
+hasAnomalyDepense(note: any): boolean {
+    if (!note.expenseLines || note.expenseLines.length === 0) return false;
+    
+    return note.expenseLines.some((line: any) => line.isAnomalyDepense === true);
+}
+
+/**
+ * Récupère le nombre de lignes avec anomalie pour une note
+ */
+getNbAnomalies(note: any): number {
+    if (!note.expenseLines || note.expenseLines.length === 0) return 0;
+    
+    return note.expenseLines.filter((line: any) => line.isAnomalyDepense === true).length;
+}
+
+/**
+ * Récupère le message d'anomalie pour l'affichage (tooltip)
+ */
+getAnomalyMessage(note: any): string {
+    if (!note.expenseLines) return '';
+    
+    const anomalies = note.expenseLines
+        .filter((line: any) => line.isAnomalyDepense === true)
+        .map((line: any) => line.anomalyExpenseMessage);
+    
+    if (anomalies.length === 0) return '';
+    if (anomalies.length === 1) return anomalies[0];
+    
+    return anomalies.join('\n\n');
+}
+
+/**
+ * Obtient la classe CSS pour le badge d'anomalie
+ */
+getAnomalyBadgeClass(note: any): string {
+    if (!this.hasAnomalyDepense(note)) return '';
+    
+    const nbAnomalies = this.getNbAnomalies(note);
+    if (nbAnomalies >= 3) return 'bg-danger';
+    if (nbAnomalies >= 2) return 'bg-warning text-dark';
+    return 'bg-info';
+}
+
 
   // ==================== MÉTHODES DE FILTRAGE ====================
 

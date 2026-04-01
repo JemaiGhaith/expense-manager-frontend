@@ -2,11 +2,13 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
-import { ExpenseLine, Project } from '../add-note/add-note';
+import {  ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
+import {  Project } from '../add-note/add-note';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CategoryService, Category, CategoryField, CategoryEventService } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
+import { UserApiService, UserDto } from '../../services/user-api.service';
+import { ExpenseLine } from '../model/expense-line.model';
 
 @Component({
   selector: 'app-details-popup',
@@ -53,12 +55,19 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
 
   // ✅ Subscriptions pour nettoyage
   private subscriptions: Subscription = new Subscription();
+// ── Alertes doublons IA ──────────────────────────────────
+duplicateAlerts: any[] = [];
+loadingDuplicates = false;
+// ── Propriété à ajouter ──────────────────────────────────
+duplicateEmitters: Record<string, UserDto> = {};
 
   constructor(
     public categoryService: CategoryService,
     private categoryEventService: CategoryEventService,
     private expenseApiService: ExpenseApiService,
-    private currencyService: CurrencyService // ✅ AJOUTÉ
+    private currencyService: CurrencyService ,
+      private userApiService: UserApiService   // ✅ AJOUTER
+// ✅ AJOUTÉ
   ) { }
 
   // ====================
@@ -397,6 +406,8 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
         this.debugDynamicFields(lines);
         this.applyFilters();
         this.loading = false;
+              this.loadDuplicateAlerts();
+
       },
       error: (err) => {
         console.error('❌ DetailsPopup - Erreur chargement lignes:', err);
@@ -1061,5 +1072,190 @@ getDecisionLabel(): string {
  */
 getDecisionDate(): Date | string | null {
   return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
+}
+
+
+
+// =============================DOUBLONS IA=================================================
+
+
+// ✅ Nouvelle méthode
+loadDuplicateAlerts(): void {
+  if (!this.note?.id) return;
+
+  this.loadingDuplicates = true;
+  // ✅ Reset à chaque chargement
+  this.duplicateEmitters = {};
+
+  this.expenseApi.getDuplicates(this.note.id).subscribe({
+    next: (duplicates) => {
+      this.duplicateAlerts = duplicates;
+      this.loadingDuplicates = false;
+
+      duplicates.forEach((dup: any) => {
+        if (dup.duplicateFile) {
+          const emitterId = this.extractEmployeeIdFromPath(dup.duplicateFile);
+          if (emitterId && !this.duplicateEmitters[dup.duplicateFile]) {
+            this.userApiService.getUserById(emitterId).subscribe({
+              next: (user) => {
+                // ✅ Spread pour déclencher la détection de changements
+                this.duplicateEmitters = {
+                  ...this.duplicateEmitters,
+                  [dup.duplicateFile]: user
+                };
+              },
+              error: () => {
+                console.warn('⚠️ Impossible de charger l\'émetteur:', emitterId);
+              }
+            });
+          }
+        }
+      });
+    },
+    error: () => {
+      this.duplicateAlerts = [];
+      this.loadingDuplicates = false;
+    }
+  });
+}
+
+
+// ✅ Trouver le lineId de la ligne associée à un doublon
+getLineIndexForDuplicate(alert: any): number {
+  if (!alert.expenseLineId) return -1;
+  return this.allLines.findIndex(l => l.id === alert.expenseLineId);
+}
+
+// ✅ Récupérer le nom du fichier depuis un chemin absolu ou relatif
+getFileNameFromAbsPath(path: string): string {
+  if (!path) return '';
+  // Gérer les chemins Windows et Unix
+  const parts = path.split(/[\/\\]/);
+  return parts[parts.length - 1];
+}
+
+// ✅ Ouvrir le fichier doublon détecté
+async openDuplicateFile(duplicateAlert: any): Promise<void> {
+  const fullPath = duplicateAlert.duplicateFile || '';
+  if (!fullPath) return;
+
+  const filename = this.getFileNameFromAbsPath(fullPath);
+  let fileType = 'factures';
+  if (fullPath.toLowerCase().includes('accords')) fileType = 'accords';
+
+  const relativePath = `${fileType}/${filename}`;
+  const employeeId = this.extractEmployeeIdFromPath(fullPath) || this.note?.employeeId || '';
+
+  if (!employeeId) {
+    window.alert('Impossible de déterminer l\'employé propriétaire du fichier');
+    return;
+  }
+
+  try {
+    await this.expenseApiService.openFile(employeeId, relativePath);
+  } catch (err) {
+    console.error('❌ Erreur ouverture doublon:', err);
+    window.alert('Impossible d\'ouvrir ce fichier. Vérifiez que le fichier existe.');
+  }
+}
+
+// ✅ Extraire l'employeeId depuis le chemin absolu
+ extractEmployeeIdFromPath(fullPath: string): string | null {
+  if (!fullPath) return null;
+  // Format: C:\Users\...\uploads\{employeeId}\{type}\{filename}
+  const parts = fullPath.split(/[\/\\]/);
+  const uploadsIndex = parts.findIndex(p => p === 'uploads');
+  if (uploadsIndex !== -1 && parts[uploadsIndex + 1]) {
+    return parts[uploadsIndex + 1];
+  }
+  return null;
+}
+
+// ✅ Récupérer l'émetteur d'un doublon
+getDuplicateEmitter(duplicateFilePath: string): UserDto | null {
+  return this.duplicateEmitters[duplicateFilePath] || null;
+}
+
+// ✅ Nom complet de l'émetteur
+getDuplicateEmitterName(duplicateFilePath: string): string {
+  const user = this.getDuplicateEmitter(duplicateFilePath);
+  if (!user) return 'Chargement...';
+  const full = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+  return full || user.username || 'Inconnu';
+}
+
+// ✅ Initiales de l'émetteur
+getDuplicateEmitterInitials(duplicateFilePath: string): string {
+  const user = this.getDuplicateEmitter(duplicateFilePath);
+  if (!user) return '?';
+  const f = user.firstName?.[0] || '';
+  const l = user.lastName?.[0] || '';
+  return (f + l).toUpperCase() || user.username?.substring(0, 2).toUpperCase() || '?';
+}
+
+// ✅ Couleur avatar selon l'ID
+getDuplicateEmitterColor(duplicateFilePath: string): string {
+  const id = this.extractEmployeeIdFromPath(duplicateFilePath) || '';
+  const colors = ['#C0392B', '#8E44AD', '#2471A3', '#117A65', '#D35400', '#1A5276'];
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
+  return colors[hash % colors.length];
+}
+
+
+  // ==================== MÉTHODES POUR LES ANOMALIES ====================
+
+  /**
+   * Vérifie si une note a des lignes avec anomalie de dépense
+   */
+  hasAnomalyDepense(note: any): boolean {
+    if (!note || !note.expenseLines || note.expenseLines.length === 0) return false;
+    
+    return note.expenseLines.some((line: any) => line['isAnomalyDepense'] === true);
+  }
+
+  /**
+   * Récupère le nombre de lignes avec anomalie pour une note
+   */
+  getNbAnomalies(note: any): number {
+    if (!note || !note.expenseLines || note.expenseLines.length === 0) return 0;
+    
+    return note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true).length;
+  }
+
+  /**
+   * Récupère le message d'anomalie pour l'affichage (tooltip)
+   */
+  getAnomalyMessage(note: any): string {
+    if (!note || !note.expenseLines) return '';
+    
+    const anomalies = note.expenseLines
+        .filter((line: any) => line['isAnomalyDepense'] === true)
+        .map((line: any) => line['anomalyExpenseMessage']);
+    
+    if (anomalies.length === 0) return '';
+    if (anomalies.length === 1) return anomalies[0];
+    
+    return anomalies.join('\n\n');
+  }
+
+  /**
+   * Vérifie si une ligne a une anomalie
+   */
+  hasLineAnomaly(line: any): boolean {
+    return line['isAnomalyDepense'] === true;
+  }
+
+  /**
+   * Récupère le message d'anomalie d'une ligne
+   */
+  getLineAnomalyMessage(line: any): string {
+    return line['anomalyExpenseMessage'] || '';
+  }
+
+// Dans details-popup.component.ts
+getAnomalyLines(): any[] {
+  if (!this.note?.expenseLines) return [];
+  return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
 }
 }

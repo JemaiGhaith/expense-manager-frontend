@@ -92,15 +92,15 @@ export class ExpenseApiService {
   submitExpenseNote(payload: any): Observable<any> {
     console.log('format envoyé !!!!!!', payload);
     return this.http.post(
-      `${this.BASE_URL}/expenses`, 
-      payload, 
+      `${this.BASE_URL}/expenses`,
+      payload,
       this.getHeadersWithEmployeeId()
     );
   }
 
   submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
     console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
-    
+
     // Pour FormData, on ne met pas Content-Type, mais on garde Authorization et X-Employee-Id
     const token = this.getToken();
     const employeeId = this.getEmployeeId();
@@ -110,10 +110,10 @@ export class ExpenseApiService {
     if (employeeId) {
       headers = headers.set('X-Employee-Id', employeeId);
     }
-    
+
     return this.http.post(
-      `${this.BASE_URL}/expenses/upload`, 
-      formData, 
+      `${this.BASE_URL}/expenses/upload`,
+      formData,
       {
         headers: headers,
         reportProgress: true,
@@ -150,13 +150,13 @@ export class ExpenseApiService {
       this.getHeadersWithEmployeeId()
     );
   }
-// Récupérer une note par ID
-getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
-  return this.http.get<ExpenseNote>(
-    `${this.BASE_URL}/expenses/${noteId}`,
-    this.getHeadersWithEmployeeId()
-  );
-}
+  // Récupérer une note par ID
+  getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
+    return this.http.get<ExpenseNote>(
+      `${this.BASE_URL}/expenses/${noteId}`,
+      this.getHeadersWithEmployeeId()
+    );
+  }
   validateExpenseNote(noteId: number): Observable<ExpenseNote> {
     return this.http.put<ExpenseNote>(
       `${this.BASE_URL}/expenses/validate/${noteId}`,
@@ -189,7 +189,7 @@ getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
     const parts = filePath.split('/');
     const type = parts[0]; // "accords" or "factures"
     const filename = parts.slice(1).join('/');
-    
+
     let headers = new HttpHeaders({
       'Authorization': `Bearer ${token}`
     });
@@ -198,10 +198,10 @@ getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
     if (currentEmpId) {
       headers = headers.set('X-Employee-Id', currentEmpId);
     }
-    
+
     return this.http.get(
       `${this.BASE_URL}/expenses/files/${empIdStr}/${type}/${filename}`,
-      { 
+      {
         responseType: 'blob',
         headers: headers
       }
@@ -212,11 +212,11 @@ getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
     const parts = filePath.split('/');
     const type = parts[0];
     const filename = parts.slice(1).join('/');
-    
+
     const encodedEmployeeId = encodeURIComponent(employeeId);
     const encodedType = encodeURIComponent(type);
     const encodedFilename = encodeURIComponent(filename);
-    
+
     return `${this.BASE_URL}/expenses/files/${encodedEmployeeId}/${encodedType}/${encodedFilename}`;
   }
 
@@ -242,34 +242,34 @@ getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
   openFile(employeeId: string, filename: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const token = this.getToken();
-      
+
       if (!token) {
         reject('Token manquant');
         return;
       }
 
       const url = this.getPreviewUrl(employeeId, filename);
-      
+
       fetch(url, {
-        headers: { 
+        headers: {
           'Authorization': `Bearer ${token}`,
           'X-Employee-Id': this.getEmployeeId() // optionnel
         }
       })
-      .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.blob();
-      })
-      .then(blob => {
-        const blobUrl = window.URL.createObjectURL(blob);
-        window.open(blobUrl, '_blank');
-        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
-        resolve();
-      })
-      .catch(error => {
-        console.error('❌ Erreur ouverture fichier:', error);
-        reject(error);
-      });
+        .then(response => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.blob();
+        })
+        .then(blob => {
+          const blobUrl = window.URL.createObjectURL(blob);
+          window.open(blobUrl, '_blank');
+          setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
+          resolve();
+        })
+        .catch(error => {
+          console.error('❌ Erreur ouverture fichier:', error);
+          reject(error);
+        });
     });
   }
 
@@ -277,41 +277,44 @@ getExpenseNoteById(noteId: number): Observable<ExpenseNote> {
   /**
  * Valide une note de frais avec commentaire optionnel
  */
-/**
- * Valide une note de frais avec commentaire optionnel
- */
-validateExpenseNoteWithComment(noteId: number, comment?: string): Observable<ExpenseNote> {
-  let url = `${this.BASE_URL}/expenses/validate/${noteId}/with-comment`;
-  if (comment && comment.trim()) {
-    url += `?comment=${encodeURIComponent(comment)}`;
-  }
-  return this.http.put<ExpenseNote>(
-    url,
-    {},
-    this.getHeaders()
-  );
-}
-deleteNote(noteId: number, employeeId: string): Observable<any> {
-  const url = `${this.BASE_URL}/expenses/${noteId}?employeeId=${employeeId}`;
-  return this.http.delete(url, this.getHeadersWithEmployeeId());
-}updateExpenseNoteWithFiles(noteId: number, employeeId: string, formData: FormData): Observable<ExpenseNote> {
-  const token = this.getToken();
-  const headers = new HttpHeaders({
-    'Authorization': `Bearer ${token}`
-  }).set('X-Employee-Id', employeeId); // Optionnel
-
-  return this.http.put<ExpenseNote>(
-    `${this.BASE_URL}/expenses/${noteId}/upload?employeeId=${employeeId}`,
-    formData,
-    {
-      headers: headers,
-      reportProgress: true,
-      observe: 'body',
-      responseType: 'json'
+  /**
+   * Valide une note de frais avec commentaire optionnel
+   */
+  validateExpenseNoteWithComment(noteId: number, comment?: string): Observable<ExpenseNote> {
+    let url = `${this.BASE_URL}/expenses/validate/${noteId}/with-comment`;
+    if (comment && comment.trim()) {
+      url += `?comment=${encodeURIComponent(comment)}`;
     }
-  );
-}
- // ✅ NOUVEAU : Récupère les notes par département
+    return this.http.put<ExpenseNote>(
+      url,
+      {},
+      this.getHeaders()
+    );
+  }
+
+  deleteNote(noteId: number, employeeId: string): Observable<any> {
+    const url = `${this.BASE_URL}/expenses/${noteId}?employeeId=${employeeId}`;
+    return this.http.delete(url, this.getHeadersWithEmployeeId());
+  }
+
+  updateExpenseNoteWithFiles(noteId: number, employeeId: string, formData: FormData): Observable<ExpenseNote> {
+    const token = this.getToken();
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    }).set('X-Employee-Id', employeeId); // Optionnel
+
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/${noteId}/upload?employeeId=${employeeId}`,
+      formData,
+      {
+        headers: headers,
+        reportProgress: true,
+        observe: 'body',
+        responseType: 'json'
+      }
+    );
+  }
+  // ✅ NOUVEAU : Récupère les notes par département
   getNotesByDepartment(departmentId: number): Observable<any[]> {
     return this.http.get<any[]>(
       `${this.BASE_URL}/expenses/department/${departmentId}`,
@@ -319,88 +322,155 @@ deleteNote(noteId: number, employeeId: string): Observable<any> {
     );
   }// À AJOUTER dans votre ExpenseApiService
 
-// Récupérer les notes par statut
-getNotesByStatus(status: string): Observable<ExpenseNote[]> {
-  return this.http.get<ExpenseNote[]>(
-    `${this.BASE_URL}/expenses/status/${status}`,
-    this.getHeaders()
-  );
-}
-// =====================
-// AI DUPLICATE CHECK
-// =====================
-checkDuplicateWithAI(file: File): Observable<any> {
-  const token = this.getToken();
-  const employeeId = this.getEmployeeId();
+  // Récupérer les notes par statut
+  getNotesByStatus(status: string): Observable<ExpenseNote[]> {
+    return this.http.get<ExpenseNote[]>(
+      `${this.BASE_URL}/expenses/status/${status}`,
+      this.getHeaders()
+    );
+  }
+  // =====================
+  // AI DUPLICATE CHECK
+  // =====================
+  checkDuplicateWithAI(file: File): Observable<any> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
 
-  let headers = new HttpHeaders({
-    'Authorization': `Bearer ${token}`
-  });
-  if (employeeId) {
-    headers = headers.set('X-Employee-Id', employeeId);
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('employeeId', employeeId);
+
+    return this.http.post<any>(
+      `${this.BASE_URL}/ai/check-duplicate`,
+      formData,
+      { headers: headers }
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ AI service indisponible:', err);
+        return of({ isDuplicate: false, reason: 'Service IA indisponible' });
+      })
+    );
   }
 
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('employeeId', employeeId);
+  // ========== NOUVELLES MÉTHODES POUR ADMIN ==========
 
-  return this.http.post<any>(
-    `${this.BASE_URL}/ai/check-duplicate`,
-    formData,
-    { headers: headers }
-  ).pipe(
-    catchError(err => {
-      console.warn('⚠️ AI service indisponible:', err);
-      return of({ isDuplicate: false, reason: 'Service IA indisponible' });
-    })
-  );
-}
-
-// ========== NOUVELLES MÉTHODES POUR ADMIN ==========
-
-/**
- * Refus définitif par l'admin (commentaire obligatoire)
- */
-adminRejectExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
-  return this.http.put<ExpenseNote>(
-    `${this.BASE_URL}/expenses/admin/reject/${noteId}?comment=${encodeURIComponent(comment)}`,
-    {},
-    this.getHeaders()
-  );
-}
-
-/**
- * Remboursement par l'admin (commentaire optionnel)
- */
-adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseNote> {
-  let url = `${this.BASE_URL}/expenses/admin/reimburse/${noteId}`;
-  if (comment && comment.trim()) {
-    url += `?comment=${encodeURIComponent(comment)}`;
+  /**
+   * Refus définitif par l'admin (commentaire obligatoire)
+   */
+  adminRejectExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/admin/reject/${noteId}?comment=${encodeURIComponent(comment)}`,
+      {},
+      this.getHeaders()
+    );
   }
-  return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
-}
 
-// ========== NOUVELLES MÉTHODES POUR MANAGER ==========
+  /**
+   * Remboursement par l'admin (commentaire optionnel)
+   */
+  adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseNote> {
+    let url = `${this.BASE_URL}/expenses/admin/reimburse/${noteId}`;
+    if (comment && comment.trim()) {
+      url += `?comment=${encodeURIComponent(comment)}`;
+    }
+    return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
+  }
 
-/**
- * Validation par le manager (commentaire optionnel)
- */
-managerValidateExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
-  return this.http.put<ExpenseNote>(
-    `${this.BASE_URL}/expenses/manager/validate/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
-    {},
-    this.getHeaders()
-  );
-}
+  // ========== NOUVELLES MÉTHODES POUR MANAGER ==========
 
-/**
- * Refus par le manager (commentaire obligatoire)
- */
-managerRejectExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
-  return this.http.put<ExpenseNote>(
-    `${this.BASE_URL}/expenses/manager/reject/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
-    {},
-    this.getHeaders()
-  );
-}
+  /**
+   * Validation par le manager (commentaire optionnel)
+   */
+  managerValidateExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/manager/validate/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+      {},
+      this.getHeaders()
+    );
+  }
+
+  /**
+   * Refus par le manager (commentaire obligatoire)
+   */
+  managerRejectExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+    return this.http.put<ExpenseNote>(
+      `${this.BASE_URL}/expenses/manager/reject/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+      {},
+      this.getHeaders()
+    );
+  }
+
+  // =====================
+  // DUPLICATE ALERTS
+  // =====================
+
+  // ✅ Sauvegarder les doublons détectés en base
+  saveDuplicates(noteId: number, duplicates: {
+    expenseLineId?: number | null;
+    uploadedFile: string;
+    duplicateFile: string;
+    similarity: number;
+  }[]): Observable<any> {
+    return this.http.post<any>(
+      `${this.BASE_URL}/expenses/${noteId}/duplicates`,
+      duplicates,
+      this.getHeadersWithEmployeeId()
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ Erreur sauvegarde doublons:', err);
+        return of({ saved: 0 });
+      })
+    );
+  }
+
+  // ✅ Récupérer les doublons d'une note (pour le manager)
+  getDuplicates(noteId: number): Observable<any[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/expenses/${noteId}/duplicates`,
+      this.getHeadersWithEmployeeId()
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ Erreur récupération doublons:', err);
+        return of([]);
+      })
+    );
+  }
+
+
+  // =====================
+  // AI FIELD EXTRACTION
+  // =====================
+  extractFieldsFromFile(file: File, fields: string[]): Observable<any> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('fields', JSON.stringify(fields));
+
+    return this.http.post<any>(
+      `${this.BASE_URL}/ai/extract-fields`,
+      formData,
+      { headers }
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ AI extraction indisponible:', err);
+        return of({ fields: {}, error: 'Service IA indisponible' });
+      })
+    );
+  }
 }

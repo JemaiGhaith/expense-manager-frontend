@@ -679,3 +679,438 @@
     }
   }
 }
+
+// ─────────────────────────────────────────────
+// SECTION DOUBLONS IA
+// ─────────────────────────────────────────────
+
+$duplicate-red:        #C0392B;
+$duplicate-red-light:  #FDEDEC;
+$duplicate-red-mid:    #E74C3C;
+$duplicate-orange:     #D35400;
+$duplicate-orange-light: #FEF5E7;
+$duplicate-border:     #FADBD8;
+$duplicate-text-muted: #7F8C8D;
+
+.duplicate-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #F8F9FA;
+  border-radius: 10px;
+  font-size: 13px;
+  color: $duplicate-text-muted;
+  border: 1px solid #E9ECEF;
+}
+
+.duplicate-card {
+  border: 1.5px solid $duplicate-border;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+// ── Header ──────────────────────────────────
+.duplicate-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: $duplicate-red-light;
+  border-bottom: 1px solid $duplicate-border;
+
+  &__icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba($duplicate-red-mid, 0.15);
+    border: 1.5px solid rgba($duplicate-red-mid, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: $duplicate-red;
+    font-size: 16px;
+  }
+
+  &__text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: $duplicate-red;
+    letter-spacing: -0.01em;
+  }
+
+  &__subtitle {
+    font-size: 12px;
+    color: darken($duplicate-red-light, 30%);
+  }
+
+  &__badge {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    background: $duplicate-red;
+    color: #FFFFFF;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+}
+
+// ── Liste ────────────────────────────────────
+.duplicate-list {
+  padding: 0;
+}
+
+.duplicate-item {
+  display: grid;
+  grid-template-columns: 52px 1fr 40px 1fr 100px;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid #F2F3F4;
+  transition: background 0.15s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: #FAFAFA;
+  }
+
+  &--exact {
+    background: rgba($duplicate-red-light, 0.5);
+
+    &:hover {
+      background: $duplicate-red-light;
+    }
+  }
+}
+
+// ── Index badge ──────────────────────────────
+.duplicate-item__index {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+
+  .index-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: $duplicate-red;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .index-type {
+    font-size: 10px;
+    color: $duplicate-text-muted;
+    text-align: center;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+// ── Fichiers ─────────────────────────────────
+.duplicate-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: $duplicate-text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  &__card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #F8F9FA;
+    border: 1px solid #E9ECEF;
+    border-radius: 8px;
+    min-height: 52px;
+
+    &--danger {
+      background: $duplicate-red-light;
+      border-color: $duplicate-border;
+    }
+  }
+
+  &__icon {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  &__info {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #2C3E50;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &--danger {
+      color: $duplicate-red;
+    }
+  }
+
+  &__type {
+    font-size: 11px;
+    color: $duplicate-text-muted;
+  }
+
+  &__path {
+    font-size: 10px;
+    color: $duplicate-text-muted;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: monospace;
+  }
+}
+
+// ── Boutons ──────────────────────────────────
+.duplicate-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1.5px solid;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+
+  &--primary {
+    color: #2471A3;
+    border-color: #AED6F1;
+    background: #EBF5FB;
+
+    &:hover {
+      background: #AED6F1;
+      color: #1A5276;
+    }
+  }
+
+  &--danger {
+    color: $duplicate-red;
+    border-color: $duplicate-border;
+    background: $duplicate-red-light;
+
+    &:hover {
+      background: $duplicate-border;
+      color: darken($duplicate-red, 10%);
+    }
+  }
+}
+
+// ── Séparateur central ───────────────────────
+.duplicate-separator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+
+  &__line {
+    width: 1.5px;
+    flex: 1;
+    background: $duplicate-border;
+    min-height: 14px;
+  }
+
+  &__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: $duplicate-red-light;
+    border: 1.5px solid $duplicate-border;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: $duplicate-red;
+    flex-shrink: 0;
+  }
+}
+
+// ── Score ────────────────────────────────────
+.duplicate-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-ring {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid;
+  transition: all 0.2s ease;
+
+  &--exact {
+    border-color: $duplicate-red;
+    background: $duplicate-red-light;
+    color: $duplicate-red;
+  }
+
+  &--high {
+    border-color: $duplicate-orange;
+    background: $duplicate-orange-light;
+    color: $duplicate-orange;
+  }
+
+  &__value {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__unit {
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
+    opacity: 0.8;
+  }
+}
+
+.score-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+
+  &--exact { color: $duplicate-red; }
+  &--high  { color: $duplicate-orange; }
+}
+
+.score-date {
+  font-size: 11px;
+  color: $duplicate-text-muted;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+// ── Footer ───────────────────────────────────
+.duplicate-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: $duplicate-red-light;
+  border-top: 1px solid $duplicate-border;
+  font-size: 12px;
+  color: darken($duplicate-red, 5%);
+  font-style: italic;
+}
+
+// ── Responsive ───────────────────────────────
+@media (max-width: 768px) {
+  .duplicate-item {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .duplicate-separator {
+    flex-direction: row;
+
+    &__line {
+      flex: 1;
+      width: auto;
+      height: 1.5px;
+      min-height: auto;
+    }
+  }
+}
+
+// ── Carte émetteur ────────────────────────────────────────
+.duplicate-emitter-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #FEF9F9;
+  border: 1px solid $duplicate-border;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+
+.duplicate-emitter-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+}
+
+.duplicate-emitter-info {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.duplicate-emitter-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: $duplicate-red;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duplicate-emitter-id {
+  font-size: 10px;
+  color: $duplicate-text-muted;
+  font-family: monospace;
+}
