@@ -1,6 +1,6 @@
 import { Component, OnInit, HostListener, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ExpenseApiService } from '../../../../../../services/expense-api.service';
 import { ReimbursementService } from '../../../../../../services/reimbursement.service';
@@ -54,7 +54,10 @@ export class ValidatedNotesListComponent implements OnInit {
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
   departments: DepartmentResponse[] = [];
-
+  // Ajoutez ces propriétés dans la classe
+  private route = inject(ActivatedRoute);
+  private highlightTimeout: any = null;
+  highlightedNoteId: number | null = null;
   private departmentNameCache: Map<number, string> = new Map();
   private departmentLoadingMap: Map<number, boolean> = new Map();
 
@@ -133,6 +136,8 @@ export class ValidatedNotesListComponent implements OnInit {
 
     this.loadValidatedNotes();
     this.loadProjects();
+      this.checkForHighlight(); // ✅ AJOUTER CETTE LIGNE
+
   }
 
   // ==================== NAVBAR METHODS ====================
@@ -590,61 +595,67 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
 
   // ==================== FILTERS ====================
 
-  applyFilters(): void {
-    let filtered = [...this.notes];
+ // ==================== FILTERS ====================
 
-    // 1️⃣ Filtre recherche
-    if (this.searchTerm && this.searchTerm.trim() !== '') {
-      const term = this.searchTerm.toLowerCase().trim();
-      filtered = filtered.filter(n =>
-        (n.id?.toString().includes(term) || false) ||
-        (n.employeeId?.toLowerCase().includes(term) || false)
-      );
-    }
+applyFilters(): void {
+  let filtered = [...this.notes];
 
-    // 2️⃣ Filtre projet
-    if (this.selectedProjectId) {
-      filtered = filtered.filter(n => n.projectId === this.selectedProjectId);
-    }
-
-    // 3️⃣ Filtre par intervalle de dates
-    if (this.dateRange.start || this.dateRange.end) {
-      filtered = filtered.filter(n => {
-        if (!n.createdAt) return false;
-
-        const noteDate = new Date(n.createdAt);
-        noteDate.setHours(0, 0, 0, 0);
-        const noteTime = noteDate.getTime();
-
-        if (this.dateRange.start) {
-          const startDate = new Date(this.dateRange.start);
-          startDate.setHours(0, 0, 0, 0);
-          if (noteTime < startDate.getTime()) return false;
-        }
-
-        if (this.dateRange.end) {
-          const endDate = new Date(this.dateRange.end);
-          endDate.setHours(23, 59, 59, 999);
-          if (noteTime > endDate.getTime()) return false;
-        }
-
-        return true;
-      });
-    }
-
-    // 4️⃣ Tri (du plus récent au plus ancien)
-    filtered.sort((a, b) => {
-      if (!a.createdAt || !b.createdAt) return 0;
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return dateB - dateA;
-    });
-
-    this.filteredNotes = filtered;
-    this.totalPages = Math.ceil(this.filteredNotes.length / this.itemsPerPage);
-    this.currentPage = 1;
-    this.updatePaginatedNotes();
+  // 1️⃣ Filtre recherche
+  if (this.searchTerm && this.searchTerm.trim() !== '') {
+    const term = this.searchTerm.toLowerCase().trim();
+    filtered = filtered.filter(n =>
+      (n.id?.toString().includes(term) || false) ||
+      (n.employeeId?.toLowerCase().includes(term) || false)
+    );
   }
+
+  // 2️⃣ Filtre projet
+  if (this.selectedProjectId) {
+    filtered = filtered.filter(n => n.projectId === this.selectedProjectId);
+  }
+
+  // 3️⃣ Filtre par intervalle de dates (utiliser decidedAt ou createdAt)
+  if (this.dateRange.start || this.dateRange.end) {
+    filtered = filtered.filter(n => {
+      const dateToCheck = n.decidedAt || n.createdAt; // Priorité à decidedAt
+      if (!dateToCheck) return false;
+
+      const noteDate = new Date(dateToCheck);
+      noteDate.setHours(0, 0, 0, 0);
+      const noteTime = noteDate.getTime();
+
+      if (this.dateRange.start) {
+        const startDate = new Date(this.dateRange.start);
+        startDate.setHours(0, 0, 0, 0);
+        if (noteTime < startDate.getTime()) return false;
+      }
+
+      if (this.dateRange.end) {
+        const endDate = new Date(this.dateRange.end);
+        endDate.setHours(23, 59, 59, 999);
+        if (noteTime > endDate.getTime()) return false;
+      }
+
+      return true;
+    });
+  }
+
+  // ✅ NOUVEAU TRI : par date de décision (decidedAt) du plus récent au plus ancien
+  // Les notes validées par le manager en dernier apparaissent en premier
+  filtered.sort((a, b) => {
+    // Utiliser decidedAt (date de validation/décision) ou fallback à createdAt
+    const dateA = a.decidedAt ? new Date(a.decidedAt).getTime() : 
+                  (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+    const dateB = b.decidedAt ? new Date(b.decidedAt).getTime() : 
+                  (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+    return dateB - dateA; // Plus récent (dernier validé) en premier
+  });
+
+  this.filteredNotes = filtered;
+  this.totalPages = Math.ceil(this.filteredNotes.length / this.itemsPerPage);
+  this.currentPage = 1;
+  this.updatePaginatedNotes();
+}
 
   clearFilters(): void {
     this.searchTerm = '';
@@ -954,4 +965,68 @@ downloadJustificatif(filename: string): Promise<void> {
       });
     });
   }
+// ==================== HIGHLIGHT METHODS ====================
+
+private checkForHighlight(): void {
+  this.route.queryParams.subscribe(params => {
+    const noteId = params['highlight'];
+    if (noteId) {
+      this.highlightedNoteId = Number(noteId);
+      
+      setTimeout(() => {
+        if (this.highlightedNoteId !== null) {
+          this.scrollToAndHighlightNote(this.highlightedNoteId);
+        }
+      }, 800);
+    }
+  });
+}
+
+// Méthode pour défiler et surligner la note
+scrollToAndHighlightNote(noteId: number | null): void {
+  if (noteId === null) return;
+  
+  // Trouver la note dans la liste filtrée
+  const noteIndex = this.filteredNotes.findIndex(n => n.id === noteId);
+  if (noteIndex !== -1) {
+    const pageOfNote = Math.floor(noteIndex / this.itemsPerPage) + 1;
+    if (pageOfNote !== this.currentPage) {
+      this.currentPage = pageOfNote;
+      this.updatePaginatedNotes();
+    }
+  }
+  
+  // Attendre que le DOM soit mis à jour
+  setTimeout(() => {
+    const targetRow = document.querySelector(`tr[data-note-id="${noteId}"]`);
+    if (targetRow) {
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      
+      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+      targetRow.classList.add('note-highlight-persistent');
+      
+      this.highlightedNoteId = noteId;
+      
+      const removeHighlightOnClick = (event: Event) => {
+        const clickedRow = (event.target as HTMLElement).closest('tr');
+        if (clickedRow === targetRow) {
+          targetRow.classList.remove('note-highlight-persistent');
+          targetRow.classList.add('note-highlight-visited');
+          targetRow.removeEventListener('click', removeHighlightOnClick);
+          const cells = targetRow.querySelectorAll('td');
+          cells.forEach(cell => {
+            cell.removeEventListener('click', removeHighlightOnClick);
+          });
+        }
+      };
+      
+      targetRow.addEventListener('click', removeHighlightOnClick);
+      
+      const cells = targetRow.querySelectorAll('td');
+      cells.forEach(cell => {
+        cell.addEventListener('click', removeHighlightOnClick);
+      });
+    }
+  }, 150);
+}
 }

@@ -25,71 +25,7 @@
 
     <!-- User Profile & Notifications (Employé) -->
     <div class="user-profile d-flex align-items-center gap-3">
-      
-      <!-- Notifications Dropdown -->
-      <div class="dropdown position-relative">
-        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
-                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="feather icon-bell fs-5"></i>
-          <span *ngIf="notificationCount > 0" 
-                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
-            {{ notificationCount }}
-          </span>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
-            style="width: 320px;" aria-labelledby="notificationDropdown">
-          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
-            <h6 class="mb-0 fw-semibold">Notifications</h6>
-            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
-          </li>
-          <li class="dropdown-notifications">
-            <div style="max-height: 300px; overflow-y: auto;">
-              <div *ngFor="let notification of notifications" 
-                   class="notification-item px-4 py-3 border-bottom"
-                   [class.bg-light]="!notification.read"
-                   (click)="markNotificationAsRead(notification)">
-                <div class="d-flex align-items-start">
-                  <div class="me-3">
-                    <span class="badge" 
-                          [ngClass]="{
-                            'bg-danger': notification.type === 'rejected',
-                            'bg-warning': notification.type === 'pending',
-                            'bg-success': notification.type === 'approved',
-                            'bg-info': notification.type === 'missing_docs'
-                          }">
-                      <i class="feather" 
-                         [ngClass]="{
-                           'icon-x-circle': notification.type === 'rejected',
-                           'icon-clock': notification.type === 'pending',
-                           'icon-check-circle': notification.type === 'approved',
-                           'icon-paperclip': notification.type === 'missing_docs'
-                         }"></i>
-                    </span>
-                  </div>
-                  <div class="flex-grow-1">
-                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
-                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
-                    <small class="text-muted">{{ notification.time }}</small>
-                  </div>
-                  <div *ngIf="!notification.read" class="ms-2">
-                    <span class="badge bg-primary rounded-pill" style="width: 8px; height: 8px; padding: 0;">&nbsp;</span>
-                  </div>
-                </div>
-              </div>
-              <div *ngIf="notifications.length === 0" class="text-center py-4">
-                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
-                <p class="text-muted mb-0">Aucune notification</p>
-              </div>
-            </div>
-          </li>
-          <li class="dropdown-footer bg-light py-2 px-4">
-            <button class="btn btn-sm btn-outline-primary w-100" (click)="markAllNotificationsAsRead()">
-              Tout marquer comme lu
-            </button>
-          </li>
-        </ul>
-      </div>
+        <app-notification-bell></app-notification-bell>
 
       <!-- User Profile Dropdown (Employé avec devise) -->
       <div class="dropdown">
@@ -1674,54 +1610,15 @@
   </div>
 </div>
 
-<!-- ===== CHATBOT ===== -->
-<div class="chatbot-container" *ngIf="showChatbot">
-  <div class="chatbot-window shadow-lg">
-    <div class="chatbot-header p-3 text-white" style="background-color: #de511a;">
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <i class="bi bi-robot me-2"></i>
-          <span class="fw-semibold">Assistant Coral-io</span>
-        </div>
-        <button class="btn btn-sm text-white" (click)="toggleChatbot()">
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-    </div>
-    <div class="chatbot-body p-3" style="height: 400px; overflow-y: auto;">
-      <div class="mb-4">
-        <div *ngFor="let message of chatbotState.messages" 
-             class="chat-message mb-3"
-             [class.text-end]="message.type === 'user'">
-          <div class="message-content p-3 rounded-3" 
-               [class.bg-light]="message.type === 'assistant'"
-               [class.text-white]="message.type === 'user'"
-               [style.background-color]="message.type === 'user' ? '#de511a' : ''">
-            {{ message.content }}
-          </div>
-          <small class="text-muted">{{ message.timestamp | date:'HH:mm' }}</small>
-        </div>
-      </div>
-    </div>
-    <div class="chatbot-footer p-3 border-top">
-      <div class="input-group">
-        <input type="text" class="form-control" placeholder="Posez votre question..."
-               #chatInput (keyup.enter)="addChatMessage(chatInput.value, 'user'); chatInput.value = ''">
-        <button class="btn" style="background-color: #de511a; color: white;" 
-                (click)="addChatMessage(chatInput.value, 'user'); chatInput.value = ''">
-          <i class="bi bi-send"></i>
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
 
-<!-- Bouton chatbot -->
-<button class="btn btn-chatbot position-fixed" 
-        (click)="toggleChatbot()"
-        style="bottom: 20px; right: 20px; background-color: #de511a; color: white; border-radius: 50%; width: 60px; height: 60px;">
-  <i class="bi bi-chat-dots-fill fs-4"></i>
-</button>
+<!-- ===== CHATBOT RÉUTILISABLE ===== -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
   <div class="logout-popup">

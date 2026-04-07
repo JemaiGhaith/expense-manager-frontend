@@ -15,6 +15,8 @@ import { Category, ExpenseNote } from '../model/expense-note.model';
 import { CategoryService } from '../../services/category.service'; // ✅ AJOUT IMPORTANT
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
+import { Chatbot } from '../chatbot/chatbot'; // ✅ AJOUTER L'IMPORT
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 
 @Component({
   selector: 'app-my-expense-notes',
@@ -25,7 +27,10 @@ import { Currency, CurrencyService } from '../../services/currency.service';
     ReactiveFormsModule,
     FormsModule,
     DetailsPopup,
-    CurrencyConvertPipe // Add this
+    CurrencyConvertPipe ,// Add this
+    Chatbot, // ✅ AJOUTER DANS LES IMPORTS
+    NotificationBellComponent , // ADD THIS LINE
+    
   ],
   templateUrl: './my-expense-notes.html',
   styleUrls: ['./my-expense-notes.scss'],
@@ -36,6 +41,7 @@ export class MyExpenseNotes implements OnInit {
   private notificationService = inject(NotificationService);
   private categoryService = inject(CategoryService); // ✅ AJOUT
   private jumpToLastPage = false;
+  showChatbot = true;
 
   employeeId!: string;
   employeeName: string = '';
@@ -655,4 +661,17 @@ applyFilters(): void {
   // Redirige vers le composant d'ajout avec l'ID en paramètre
   this.router.navigate(['/add-note'], { queryParams: { id: noteId } });
 }
+
+  //chatbot
+  // Méthode appelée quand un message est envoyé
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot depuis MyExpenseNotes:', message);
+    // Vous pouvez ajouter des analytics ou logging ici
+  }
+  
+  // Méthode appelée quand le chatbot est fermé
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé depuis MyExpenseNotes');
+    // Vous pouvez sauvegarder l'état ou effectuer des actions
+  }
 }

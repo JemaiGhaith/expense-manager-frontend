@@ -21,7 +21,32 @@
           </button>
         </div>
       </div>
+<!-- STATISTIQUES -->
+      <div class="stats-section">
+        <div class="stat-card">
+          <div class="stat-label">Total archivé</div>
+          <div class="stat-value">{{ totalItems }}</div>
+          <small>décisions</small>
+        </div>
 
+        <div class="stat-card success">
+          <div class="stat-label">Payés</div>
+          <div class="stat-value">{{ totalPaid }}</div>
+          <small>ordres payés</small>
+        </div>
+
+        <div class="stat-card danger">
+          <div class="stat-label">Refusés</div>
+          <div class="stat-value">{{ totalRejected }}</div>
+          <small>ordres/notes refusés</small>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">{{ formatCurrency(totalAmount) }}</div>
+          <small>toutes décisions</small>
+        </div>
+      </div>
       <!-- FILTRES AVANCÉS -->
       <div class="filters-section">
         <div class="row g-3">
@@ -129,32 +154,7 @@
         </div>
       </div>
 
-      <!-- STATISTIQUES -->
-      <div class="stats-section">
-        <div class="stat-card">
-          <div class="stat-label">Total archivé</div>
-          <div class="stat-value">{{ totalItems }}</div>
-          <small>décisions</small>
-        </div>
-
-        <div class="stat-card success">
-          <div class="stat-label">Payés</div>
-          <div class="stat-value">{{ totalPaid }}</div>
-          <small>ordres payés</small>
-        </div>
-
-        <div class="stat-card danger">
-          <div class="stat-label">Refusés</div>
-          <div class="stat-value">{{ totalRejected }}</div>
-          <small>ordres/notes refusés</small>
-        </div>
-
-        <div class="stat-card primary">
-          <div class="stat-label">Montant total</div>
-          <div class="stat-value">{{ formatCurrency(totalAmount) }}</div>
-          <small>toutes décisions</small>
-        </div>
-      </div>
+      
 
       <!-- LOADING -->
       <div *ngIf="loading" class="loading-state">
@@ -193,7 +193,10 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let item of paginatedItems" (click)="viewItemDetails(item)" class="clickable-row">
+            <tr *ngFor="let item of paginatedItems" 
+      [attr.data-item-id]="item.id"
+      (click)="viewItemDetails(item)" 
+      class="clickable-row">
               
               <!-- Type avec badge -->
               <td>

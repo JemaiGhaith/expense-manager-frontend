@@ -15,6 +15,7 @@
 
       <!-- Right: User Menu avec sélecteur de devise -->
       <div class="d-flex align-items-center">
+                <app-notification-bell></app-notification-bell>
 
         <!-- CURRENCY SELECTOR avec icône Bootstrap -->
         <div class="dropdown me-3">
@@ -431,6 +432,7 @@
                 </thead>
                 <tbody>
 <tr *ngFor="let note of paginatedNotes"
+    [attr.data-note-id]="note.id"
     (click)="selectNote(note)"
     style="cursor: pointer;"
     [class.table-warning]="hasPlafondDepassement(note)"
@@ -757,3 +759,13 @@
     </div>
   </div>
 </div>
+<!-- Votre contenu existant -->
+
+<!-- AJOUTEZ LE CHATBOT À LA FIN DU TEMPLATE -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

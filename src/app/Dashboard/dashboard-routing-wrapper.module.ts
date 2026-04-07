@@ -47,7 +47,7 @@ const routes: Routes = [
         loadComponent: () => import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list').then(c => c.ReimbursementListComponent)
       },
       {
-        path: 'note-archive',
+        path: 'archive',
         loadComponent: () => import('./demo/pages/reimbursements/note-archive/note-archive').then(c => c.NoteArchiveComponent)
       },
       {

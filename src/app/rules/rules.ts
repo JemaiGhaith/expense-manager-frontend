@@ -18,6 +18,8 @@ import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/na
 import { CardComponent } from '../Dashboard/theme/shared/components/card/card.component';
 import { SharedModule } from '../Dashboard/theme/shared/shared.module';
 import { DetailsPopup } from '../details-popup/details-popup';
+import { Chatbot } from '../chatbot/chatbot';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 declare var bootstrap: any;
 
 // Interface étendue pour Category avec les propriétés optionnelles
@@ -66,6 +68,8 @@ interface ChatMessage {
     SharedModule,
     NavLeftComponent,
     NavRightComponent,
+    Chatbot, // ✅ AJOUTER LE CHATBOT DANS LES IMPORTS
+    NotificationBellComponent
     ]
 })
 export class Rules implements OnInit {
@@ -76,6 +80,7 @@ export class Rules implements OnInit {
   private currencyService = inject(CurrencyService);
   
   public ui = inject(UiStateService);
+  showChatbot = true;
 
   // Données utilisateur
   employeeName: string = '';
@@ -800,66 +805,16 @@ private loadCurrentUser(): void {
   // ====================
   // GESTION DU CHATBOT
   // ====================
-
-  /**
-   * Retourne l'état d'affichage du chatbot
-   */
-  get showChatbot(): boolean {
-    return this.chatbotState.showChatbot;
+// ✅ Méthodes optionnelles pour écouter les événements du chatbot
+  onChatMessageSent(message: any): void {
+    console.log('Message envoyé:', message);
+    // Vous pouvez ajouter des analytics, logging, etc.
   }
-
-  /**
-   * Bascule l'affichage du chatbot
-   */
-  toggleChatbot(): void {
-    this.chatbotState.showChatbot = !this.chatbotState.showChatbot;
+  
+  onChatbotClosed(): void {
+    console.log('Chatbot fermé');
+    // Sauvegarder l'état si nécessaire
   }
-
-  /**
-   * Ajoute un message au chatbot
-   */
-  addChatMessage(message: string, type: 'user' | 'assistant'): void {
-    if (!message.trim()) return;
-    
-    this.chatbotState.messages.push({
-      type,
-      content: message,
-      timestamp: new Date()
-    });
-
-    if (type === 'user') {
-      setTimeout(() => {
-        this.chatbotState.messages.push({
-          type: 'assistant',
-          content: this.getChatbotResponse(message),
-          timestamp: new Date()
-        });
-      }, 1000);
-    }
-  }
-
-  /**
-   * Génère une réponse simple du chatbot
-   */
-  private getChatbotResponse(message: string): string {
-    const lowerMsg = message.toLowerCase();
-    
-    if (lowerMsg.includes('plafond') || lowerMsg.includes('montant')) {
-      return 'Les plafonds varient selon les catégories. Consultez la section "Plafonds par catégorie" pour plus de détails.';
-    }
-    if (lowerMsg.includes('justificatif') || lowerMsg.includes('facture')) {
-      return 'Les justificatifs doivent être au format PDF, JPG ou PNG, et ne pas dépasser 10 Mo.';
-    }
-    if (lowerMsg.includes('remboursement') || lowerMsg.includes('partiel')) {
-      return 'En cas de dépassement de plafond, seul le montant plafonné est remboursé. La différence reste à votre charge.';
-    }
-    if (lowerMsg.includes('délai') || lowerMsg.includes('temps')) {
-      return 'Le délai de traitement standard est de 5 jours ouvrables après validation complète.';
-    }
-    
-    return 'Je vous invite à consulter les différentes sections de cette page ou à reformuler votre question.';
-  }
-
   // ====================
   // GESTION FAQ
   // ====================

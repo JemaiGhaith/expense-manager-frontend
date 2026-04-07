@@ -29,6 +29,8 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { ProjectAdminService } from '../../services/project-admin.service';
 import { PasswordModalComponent } from '../Dashboard/demo/pages/password-modal/password-modal';
 import { ProfileService } from '../../services/profile.service';
+import { Chatbot } from '../chatbot/chatbot';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 
 // Enregistrer tous les composants de Chart.js
 Chart.register(...registerables);
@@ -50,7 +52,9 @@ Chart.register(...registerables);
     BaseChartDirective,
     DetailsPopup,
     CurrencyConvertPipe,
-    PasswordModalComponent
+    PasswordModalComponent,
+    Chatbot, // ✅ AJOUTER LE CHATBOT DANS LES IMPORTS
+    NotificationBellComponent 
   ],
   templateUrl: './manager-home.html',
   styleUrl: './manager-home.scss',
@@ -62,6 +66,7 @@ export class ManagerHome implements OnInit {
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
   private projectService = inject(ProjectAdminService);
+  showChatbot = true;
 
   expenseNotes: ExpenseNote[] = [];
   selectedNote: ExpenseNote | null = null;
@@ -1100,5 +1105,16 @@ openPasswordChangeModal(): void {
     if (this.windowWidth < 992) {
       this.NavCollapsedMob.emit();
     }
+  }
+  //chatbot
+    // ✅ Méthodes optionnelles pour écouter les événements du chatbot
+  onChatMessageSent(message: any): void {
+    console.log('Message envoyé:', message);
+    // Vous pouvez ajouter des analytics, logging, etc.
+  }
+  
+  onChatbotClosed(): void {
+    console.log('Chatbot fermé');
+    // Sauvegarder l'état si nécessaire
   }
 }

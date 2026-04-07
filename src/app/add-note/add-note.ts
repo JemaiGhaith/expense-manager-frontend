@@ -16,6 +16,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
 import { InvoiceAnalyzerService } from '../../services/invoice-analyzer.service';
 import { Chatbot } from '../chatbot/chatbot';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 
 // ====================
 // INTERFACES
@@ -62,7 +63,8 @@ export interface ExpenseNote {
   templateUrl: './add-note.html',
   styleUrls: ['./add-note.scss'],
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe,Chatbot]
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe,Chatbot,    NotificationBellComponent , // ADD THIS LINE
+  ]
 })
 export class AddNote implements OnInit {
 

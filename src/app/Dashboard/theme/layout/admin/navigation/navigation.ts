@@ -64,10 +64,10 @@ export const NavigationItems: NavigationItem[] = [
 
       },
       {
-        id: 'note-archive',
-        title: 'Archive des notes',
+        id: 'archive',
+        title: 'Archive administrative',
         type: 'item',
-        url: '/dashboard/note-archive',
+        url: '/dashboard/archive',
         icon: 'feather icon-folder',
         classes: 'nav-item',
         breadcrumbs: true,

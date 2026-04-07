@@ -13,10 +13,11 @@ import { AuthService } from '../../../../../../../services/auth.service';
 import { UiStateService } from '../../../../../../../services/ui-state.service';
 import { Currency, CurrencyService } from '../../../../../../../services/currency.service';
 import { Router } from '@angular/router';
+import { AdminNotificationBellComponent } from './admin-notification-bell/admin-notification-bell';
 
 @Component({
   selector: 'app-nav-right',
-  imports: [SharedModule, ChatUserListComponent, ChatMsgComponent],
+  imports: [SharedModule, ChatUserListComponent, ChatMsgComponent,AdminNotificationBellComponent],
   templateUrl: './nav-right.component.html',
   styleUrls: ['./nav-right.component.scss'],
   providers: [NgbDropdownConfig],

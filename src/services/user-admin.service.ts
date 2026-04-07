@@ -58,11 +58,38 @@ export class UserAdminService {
 
   constructor(private http: HttpClient) {}
 
+  // ✅ Helper method to get token (with better error handling)
+  private getAuthHeaders(): { Authorization: string; 'Content-Type'?: string } {
+    const token = localStorage.getItem('kc_token');
+    
+    if (!token) {
+      console.warn('⚠️ No token found in localStorage! User might not be authenticated.');
+    }
+    
+    return {
+      Authorization: `Bearer ${token || ''}`
+    };
+  }
+
+  private getJsonHeaders(): { Authorization: string; 'Content-Type': string } {
+    const token = localStorage.getItem('kc_token');
+    
+    if (!token) {
+      console.warn('⚠️ No token found in localStorage! User might not be authenticated.');
+    }
+    
+    return {
+      Authorization: `Bearer ${token || ''}`,
+      'Content-Type': 'application/json'
+    };
+  }
+
   /**
    * Crée un nouvel utilisateur dans Keycloak
    */
   createUser(userData: UserCreateDTO): Observable<UserCreateResponse> {
-    const token = localStorage.getItem('kc_token');
+    // ✅ Use helper method
+    const headers = this.getJsonHeaders();
     
     // Préparer le payload pour le backend
     const payload: any = {
@@ -85,23 +112,20 @@ export class UserAdminService {
     }
 
     console.log('📤 Payload envoyé au backend (création):', payload);
+    console.log('🔑 Token present:', !!headers.Authorization);
 
-    return this.http.post<UserCreateResponse>(this.BASE_URL, payload, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    return this.http.post<UserCreateResponse>(this.BASE_URL, payload, { headers });
   }
 
   /**
    * Vérifie si un nom d'utilisateur est disponible
    */
   checkUsername(username: string): Observable<{ available: boolean }> {
-    const token = localStorage.getItem('kc_token');
+    // ✅ Use helper method
+    const headers = this.getAuthHeaders();
     return this.http.get<{ available: boolean }>(
       `${this.BASE_URL}/check-username/${username}`,
-      { headers: { Authorization: `Bearer ${token || ''}` } }
+      { headers }
     );
   }
 
@@ -109,26 +133,27 @@ export class UserAdminService {
    * Vérifie si un email est disponible
    */
   checkEmail(email: string): Observable<{ available: boolean }> {
-    const token = localStorage.getItem('kc_token');
+    // ✅ Use helper method
+    const headers = this.getAuthHeaders();
     return this.http.get<{ available: boolean }>(
       `${this.BASE_URL}/check-email/${email}`,
-      { headers: { Authorization: `Bearer ${token || ''}` } }
+      { headers }
     );
   }
 
   // ✅ RÉCUPÉRER UN UTILISATEUR PAR ID
   getUserById(id: string): Observable<UserDto> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get<UserDto>(`${this.BASE_URL}/${id}`, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    });
+    // ✅ Use helper method
+    const headers = this.getAuthHeaders();
+    console.log(`📤 Fetching user ${id} with token:`, !!headers.Authorization);
+    
+    return this.http.get<UserDto>(`${this.BASE_URL}/${id}`, { headers });
   }
 
   // ✅ METTRE À JOUR UN UTILISATEUR
   updateUser(id: string, userData: UserUpdateDTO): Observable<UserUpdateResponse> {
-    const token = localStorage.getItem('kc_token');
+    // ✅ Use helper method
+    const headers = this.getJsonHeaders();
     
     const payload: any = {
       firstName: userData.firstName,
@@ -152,33 +177,22 @@ export class UserAdminService {
     }
 
     console.log('📤 Payload de mise à jour:', payload);
+    console.log('🔑 Token present:', !!headers.Authorization);
 
-    return this.http.put<UserUpdateResponse>(`${this.BASE_URL}/${id}`, payload, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    return this.http.put<UserUpdateResponse>(`${this.BASE_URL}/${id}`, payload, { headers });
   }
 
   // ✅ SUPPRIMER UN UTILISATEUR
   deleteUser(id: string): Observable<any> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.delete(`${this.BASE_URL}/${id}`, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    });
+    // ✅ Use helper method
+    const headers = this.getAuthHeaders();
+    return this.http.delete(`${this.BASE_URL}/${id}`, { headers });
   }
 
   //=====================EMAIL==================================================
   sendCredentialsEmail(credentials: EmailCredentialsDTO): Observable<any> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.post(`${this.BASE_URL}/email/send-credentials`, credentials, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    // ✅ Use helper method
+    const headers = this.getJsonHeaders();
+    return this.http.post(`${this.BASE_URL}/email/send-credentials`, credentials, { headers });
   }
 }

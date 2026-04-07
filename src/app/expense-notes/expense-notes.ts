@@ -3,7 +3,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Category, ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
@@ -27,6 +27,8 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { UserDetailsModalComponent } from '../Dashboard/demo/pages/users/user-details-modal.component';
 import { ProjectDetailsPopupComponent } from '../Dashboard/demo/pages/projects/project-details-popup.component';
 import { DepartmentDetailsPopupComponent } from '../Dashboard/demo/pages/departments/department-details-popup.component';
+import { Chatbot } from '../chatbot/chatbot';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 @Component({
   selector: 'app-expense-notes',
   standalone: true,
@@ -45,7 +47,10 @@ import { DepartmentDetailsPopupComponent } from '../Dashboard/demo/pages/departm
     CurrencyConvertPipe,
     UserDetailsModalComponent,
     ProjectDetailsPopupComponent,    // ✅ ADDED
-    DepartmentDetailsPopupComponent  // ✅ ADDED
+    DepartmentDetailsPopupComponent,  // ✅ ADDED
+    Chatbot, // ✅ AJOUTER LE CHATBOT DANS LES IMPORTS
+    NotificationBellComponent 
+
   ],
   templateUrl: './expense-notes.html',
   styleUrls: ['./expense-notes.scss']
@@ -63,6 +68,10 @@ export class ExpenseNotes implements OnInit {
   private currencyService = inject(CurrencyService);
   private departmentService = inject(DepartmentAdminService);
   private projectService = inject(ProjectAdminService);
+  private route = inject(ActivatedRoute); // N'oubliez pas d'importer ActivatedRoute
+  private highlightTimeout: any = null;
+  showChatbot = true;
+  highlightedNoteId: number | null = null;
 
   expenseNotes: ExpenseNote[] = [];
   allNotes: ExpenseNote[] = [];
@@ -242,23 +251,28 @@ Math = Math;
  * Vérifie si le montant total de la note dépasse le budget du projet
  * ✅ Comparaison directe : montant de la note > budget du projet
  */
-  noteHasBudgetAlert(note: ExpenseNote): boolean {
-    if (!note.projectId) return false;
+  /**
+ * Vérifie si le TOTAL des notes du projet dépasse le budget
+ */
+noteHasBudgetAlert(note: ExpenseNote): boolean {
+  if (!note.projectId) return false;
 
-    const projectId = Number(note.projectId);
-    const budget = this.projectBudgets.get(projectId);
+  const projectId = Number(note.projectId);
+  const budget = this.projectBudgets.get(projectId);
+  // ✅ Utiliser le TOTAL du projet, pas le montant de la note
+  const totalExpenses = this.projectExpenseTotals.get(projectId) || 0;
 
-    if (!budget) return false;
+  if (!budget || budget === 0) return false;
 
-    // ✅ Comparaison directe : montant de la note > budget du projet
-    const depasse = (note.totalAmount || 0) > budget;
+  // ✅ Vérifier si le TOTAL dépasse le budget
+  const depasse = totalExpenses > budget;
 
-    if (depasse) {
-      console.log(`⚠️ ALERTE - Note #${note.id}: ${note.totalAmount} TND > Budget ${budget} TND`);
-    }
-
-    return depasse;
+  if (depasse) {
+    console.log(`⚠️ ALERTE - Projet #${projectId}: Total ${totalExpenses} TND > Budget ${budget} TND`);
   }
+
+  return depasse;
+}
   /**
    * Récupère le budget d'un projet (pour l'affichage)
    */
@@ -429,6 +443,8 @@ validateNoteWithComment(): void {
     await this.loadDepartments();
     await this.loadProjects();
     this.loadNotes();
+      this.checkForHighlight();
+
   }
 
   // ==================== MÉTHODES POUR LES DÉPARTEMENTS ====================
@@ -1652,4 +1668,93 @@ get criticalProjects(): ProjectBudgetUsage[] {
       this.onDetailsPopupClose();
     }
   }
+  //chatbot
+    // ✅ Méthodes optionnelles pour écouter les événements du chatbot
+  onChatMessageSent(message: any): void {
+    console.log('Message envoyé:', message);
+    // Vous pouvez ajouter des analytics, logging, etc.
+  }
+  
+  onChatbotClosed(): void {
+    console.log('Chatbot fermé');
+    // Sauvegarder l'état si nécessaire
+  }
+// Ajoutez cette méthode après scrollToAndHighlightNote (ou avant)
+private checkForHighlight(): void {
+  this.route.queryParams.subscribe(params => {
+    const noteId = params['highlight'];
+    if (noteId) {
+      this.highlightedNoteId = Number(noteId);
+      
+      // Attendre que les notes soient chargées
+      setTimeout(() => {
+        // ✅ Vérifier que highlightedNoteId n'est pas null avant d'appeler
+        if (this.highlightedNoteId !== null) {
+          this.scrollToAndHighlightNote(this.highlightedNoteId);
+        }
+      }, 500);
+    }
+  });
+}
+// Méthode pour défiler et surligner la note (version PERSISTANTE)
+scrollToAndHighlightNote(noteId: number | null): void {
+  if (noteId === null) return;
+  
+  // Trouver la note dans la liste
+  const note = this.allNotes.find(n => n.id === noteId);
+  if (!note) return;
+  
+  // Si la note n'est pas dans la page courante, ajuster la pagination
+  const noteIndex = this.filteredNotes.findIndex(n => n.id === noteId);
+  if (noteIndex !== -1) {
+    const pageOfNote = Math.floor(noteIndex / this.pageSize) + 1;
+    if (pageOfNote !== this.currentPage) {
+      this.currentPage = pageOfNote;
+      this.applyPagination();
+    }
+  }
+  
+  // Attendre que le DOM soit mis à jour
+  setTimeout(() => {
+    const targetRow = document.querySelector(`tr[data-note-id="${noteId}"]`);
+    if (targetRow) {
+      // Défiler jusqu'à la ligne
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      
+      // Supprimer toute classe existante
+      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+      
+      // Ajouter la classe de surlignage PERSISTANT (infinie)
+      targetRow.classList.add('note-highlight-persistent');
+      
+      // Stocker l'ID de la note surlignée
+      this.highlightedNoteId = noteId;
+      
+      // Ajouter un écouteur de clic UNIQUE pour enlever le surlignage
+      const removeHighlightOnClick = (event: Event) => {
+        // Vérifier si on clique sur la ligne elle-même ou sur un élément à l'intérieur
+        const clickedRow = (event.target as HTMLElement).closest('tr');
+        if (clickedRow === targetRow) {
+          targetRow.classList.remove('note-highlight-persistent');
+          targetRow.classList.add('note-highlight-visited');
+          targetRow.removeEventListener('click', removeHighlightOnClick);
+          // Nettoyer aussi l'écouteur de la cellule
+          const cells = targetRow.querySelectorAll('td');
+          cells.forEach(cell => {
+            cell.removeEventListener('click', removeHighlightOnClick);
+          });
+        }
+      };
+      
+      // Ajouter l'écouteur sur la ligne entière
+      targetRow.addEventListener('click', removeHighlightOnClick);
+      
+      // Ajouter aussi sur chaque cellule pour s'assurer que le clic est capturé
+      const cells = targetRow.querySelectorAll('td');
+      cells.forEach(cell => {
+        cell.addEventListener('click', removeHighlightOnClick);
+      });
+    }
+  }, 100);
+}
 }

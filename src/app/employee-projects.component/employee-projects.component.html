@@ -22,64 +22,7 @@
 
     <!-- User Profile & Notifications -->
     <div class="user-profile d-flex align-items-center gap-3">
-      
-      <!-- Notifications Dropdown -->
-      <div class="dropdown position-relative">
-        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
-                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="feather icon-bell fs-5"></i>
-          <span *ngIf="notificationCount > 0" 
-                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
-            {{ notificationCount }}
-          </span>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
-            style="width: 320px;" aria-labelledby="notificationDropdown">
-          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
-            <h6 class="mb-0 fw-semibold">Notifications</h6>
-            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
-          </li>
-          <li class="dropdown-notifications">
-            <div style="max-height: 300px; overflow-y: auto;">
-              <div *ngFor="let notification of notifications" 
-                   class="notification-item px-4 py-3 border-bottom">
-                <div class="d-flex align-items-start">
-                  <div class="me-3">
-                    <span class="badge" 
-                          [ngClass]="{
-                            'bg-danger': notification.type === 'rejected',
-                            'bg-warning': notification.type === 'pending',
-                            'bg-success': notification.type === 'approved',
-                            'bg-info': notification.type === 'missing_docs'
-                          }">
-                      <i class="feather" 
-                         [ngClass]="{
-                           'icon-x-circle': notification.type === 'rejected',
-                           'icon-clock': notification.type === 'pending',
-                           'icon-check-circle': notification.type === 'approved',
-                           'icon-paperclip': notification.type === 'missing_docs'
-                         }"></i>
-                    </span>
-                  </div>
-                  <div class="flex-grow-1">
-                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
-                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
-                    <small class="text-muted">{{ notification.time }}</small>
-                  </div>
-                </div>
-              </div>
-              <div *ngIf="notifications.length === 0" class="text-center py-4">
-                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
-                <p class="text-muted mb-0">Aucune notification</p>
-              </div>
-            </div>
-          </li>
-          <li class="dropdown-footer bg-light py-2 px-4">
-            <a href="#" class="btn btn-sm btn-outline-primary w-100">Voir toutes les notifications</a>
-          </li>
-        </ul>
-      </div>
+              <app-notification-bell></app-notification-bell>
 
       <!-- User Profile Dropdown -->
       <div class="dropdown">
@@ -555,3 +498,10 @@
     </div>
   </div>
 </div>
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

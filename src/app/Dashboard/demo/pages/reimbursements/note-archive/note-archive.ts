@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -67,7 +67,9 @@ interface RejectionDetails {
   ]
 })
 export class NoteArchiveComponent implements OnInit {
-  
+  // Ajoutez les propriétés
+  private highlightTimeout: any = null;
+  highlightedItemId: number | null = null;
   // ==================== POPUPS ====================
   showUserDetailsModal: boolean = false;
   selectedUserForModal: UserDto | null = null;
@@ -181,6 +183,8 @@ export class NoteArchiveComponent implements OnInit {
     this.loadArchiveData();
     this.loadEmployees();
     this.loadProjects();
+    this.checkForHighlight(); // ✅ AJOUTER CETTE LIGNE
+
   }
 
   // ==================== MÉTHODES POUR LES POPUPS ====================
@@ -961,4 +965,69 @@ export class NoteArchiveComponent implements OnInit {
       }
     });
   }
+  // ==================== HIGHLIGHT METHODS ====================
+// ==================== HIGHLIGHT METHODS ====================
+
+private checkForHighlight(): void {
+  this.route.queryParams.subscribe(params => {
+    const noteId = params['highlight'];
+    if (noteId) {
+      this.highlightedItemId = Number(noteId);
+      
+      setTimeout(() => {
+        if (this.highlightedItemId !== null) {
+          this.scrollToAndHighlightItem(this.highlightedItemId);
+        }
+      }, 800);
+    }
+  });
+}
+
+// Méthode pour défiler et surligner l'élément (NOTE ou ORDER)
+scrollToAndHighlightItem(itemId: number | null): void {
+  if (itemId === null) return;
+  
+  // Trouver l'élément dans la liste filtrée
+  const itemIndex = this.filteredItems.findIndex(item => item.id === itemId);
+  if (itemIndex !== -1) {
+    const pageOfItem = Math.floor(itemIndex / this.itemsPerPage) + 1;
+    if (pageOfItem !== this.currentPage) {
+      this.currentPage = pageOfItem;
+      this.updatePaginatedItems();
+    }
+  }
+  
+  // Attendre que le DOM soit mis à jour
+  setTimeout(() => {
+    const targetRow = document.querySelector(`tr[data-item-id="${itemId}"]`);
+    if (targetRow) {
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      
+      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+      targetRow.classList.add('note-highlight-persistent');
+      
+      this.highlightedItemId = itemId;
+      
+      const removeHighlightOnClick = (event: Event) => {
+        const clickedRow = (event.target as HTMLElement).closest('tr');
+        if (clickedRow === targetRow) {
+          targetRow.classList.remove('note-highlight-persistent');
+          targetRow.classList.add('note-highlight-visited');
+          targetRow.removeEventListener('click', removeHighlightOnClick);
+          const cells = targetRow.querySelectorAll('td');
+          cells.forEach(cell => {
+            cell.removeEventListener('click', removeHighlightOnClick);
+          });
+        }
+      };
+      
+      targetRow.addEventListener('click', removeHighlightOnClick);
+      
+      const cells = targetRow.querySelectorAll('td');
+      cells.forEach(cell => {
+        cell.addEventListener('click', removeHighlightOnClick);
+      });
+    }
+  }, 150);
+}
 }
