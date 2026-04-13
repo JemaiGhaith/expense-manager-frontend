@@ -139,4 +139,24 @@ export class CurrencyService {
     const saved = localStorage.getItem(`user_currency_${employeeId}`);
     if (saved) this.setCurrentCurrency(saved);
   }
+
+  /**
+ * Récupère le taux de change entre deux devises
+ * @param fromCurrency Code devise source (ex: 'TND')
+ * @param toCurrency Code devise cible (ex: 'EUR')
+ * @returns Taux de change (ex: 0.30)
+ */
+getExchangeRate(fromCurrency: string, toCurrency: string): number {
+    if (fromCurrency === toCurrency) return 1;
+    
+    const currencies = this.currenciesSubject.value;
+    const from = currencies.find(c => c.code === fromCurrency);
+    const to = currencies.find(c => c.code === toCurrency);
+    
+    if (!from || !to) return 1;
+    
+    // Convertir via USD (base API)
+    const amountInUSD = 1 / from.rate;
+    return amountInUSD * to.rate;
+}
 }

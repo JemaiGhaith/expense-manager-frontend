@@ -11,7 +11,7 @@ import {
   ReimbursementLimit,
   LineReimbursement,
   PaymentMethod
-} from '../../../../../model/reimbursement.model'; // ✅ Utiliser le même modèle
+} from '../../../../../model/reimbursement.model';
 import { ReimbursementLineItemComponent } from '../reimbursement-line-item/reimbursement-line-item';
 import { PaymentConfirmationModalComponent } from '../payment-confirmation-modal/payment-confirmation-modal';
 import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
@@ -35,15 +35,13 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     ReimbursementLineItemComponent,
     PaymentConfirmationModalComponent,
     UserDetailsModalComponent,
-    ProjectDetailsPopupComponent,    // ✅ ADDED
-
+    ProjectDetailsPopupComponent,
     DepartmentDetailsPopupComponent
   ]
 })
 export class ReimbursementFormComponent implements OnInit {
   showDetailsPopup = false;
   selectedNote: ExpenseNote | null = null;
-  // Department details popup - AJOUTÉ
   showDepartmentDetailsPopup = false;
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
@@ -63,20 +61,20 @@ export class ReimbursementFormComponent implements OnInit {
   showPaymentModal = false;
   createdOrderId: number | null = null;
 
-  // ==================== USER DETAILS MODAL ====================
   showUserDetailsModal: boolean = false;
   selectedUserForModal: UserDto | null = null;
   loadingUserDetails: boolean = false;
   employeeNames: Record<string, string> = {};
 
-  // ==================== PROJECT DETAILS POPUP ====================
   showProjectDetailsPopup = false;
   selectedProject: ProjectResponse | null = null;
   fullProjects: ProjectResponse[] = [];
   private departmentService = inject(DepartmentAdminService);
+  
   // ==================== DEVISE ====================
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -85,27 +83,59 @@ export class ReimbursementFormComponent implements OnInit {
     private userService: UserApiService,
     private projectService: ProjectAdminService,
     private currencyService: CurrencyService
-
-
   ) { }
 
   ngOnInit(): void {
     this.route.params.subscribe(params => {
       this.noteId = +params['noteId'];
       if (this.noteId) {
+        this.initializeCurrency();
         this.loadNoteDetails();
       }
     });
   }
 
+  // ==================== MÉTHODES DE DEVISE ====================
+
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+    });
+
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  // ✅ Conversion UNIQUE : du TND vers la devise courante
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  // ✅ Formatage SANS reconversion
+  formatCurrency(amountInTND: number): string {
+    const converted = this.convertAmount(amountInTND);
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      style: 'currency',
+      currency: this.currentCurrency?.code || 'TND',
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(converted);
+  }
+
+  // ==================== CHARGEMENT DES DONNÉES ====================
+
   loadNoteDetails(): void {
     this.loading = true;
 
-    // ✅ Cast explicite vers le type attendu
     this.expenseApiService.getExpenseNoteById(this.noteId).subscribe({
       next: (note: any) => {
         this.note = note as ExpenseNote;
-        // Charger les noms
         this.loadEmployeeName();
         this.loadProjectName();
         this.expenseApiService.getExpenseNoteLines(this.noteId).subscribe({
@@ -169,38 +199,33 @@ export class ReimbursementFormComponent implements OnInit {
     ).length;
   }
 
-  formatCurrency(amount: number): string {
-    return this.reimbursementService.formatCurrency(amount);
-  }
-
   onSubmit(): void {
     const selectedLines = Object.values(this.lineReimbursements).filter(
       line => line.reimbursedAmount && line.reimbursedAmount > 0
     );
 
-    if (selectedLines.length === 0) {
-      this.error = 'Veuillez sélectionner au moins une ligne à rembourser';
-      return;
-    }
-
-    this.submitting = true;
-    this.error = null;
+    const selectedCurrency = this.currentCurrency;
+    const exchangeRate = selectedCurrency?.code === 'TND' ? 1 : 
+      this.currencyService.getExchangeRate('TND', selectedCurrency?.code || 'TND');
 
     const request = {
       expenseNoteId: this.noteId,
-      lines: selectedLines
+      lines: selectedLines.map(line => ({
+        lineId: line.lineId,
+        reimbursedAmount: line.reimbursedAmount,
+        comment: line.comment
+      })),
+      displayCurrency: selectedCurrency?.code || 'TND',
+      exchangeRate: exchangeRate
     };
 
     this.reimbursementService.createPaymentOrder(request).subscribe({
       next: (order) => {
         this.createdOrderId = order.id;
-        this.orderCreated.emit(order.id); // ✅ Émettre l'événement
         this.showPaymentModal = true;
-        this.submitting = false;
       },
       error: (err) => {
-        this.error = err.error?.message || 'Erreur lors de la création de l\'ordre';
-        this.submitting = false;
+        this.error = err.error?.message || 'Erreur lors de la création';
       }
     });
   }
@@ -215,13 +240,14 @@ export class ReimbursementFormComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.showPaymentModal = false;
-      this.router.navigate(['/dashboard/note-archive'], {
-        queryParams: {
-          orderId: this.createdOrderId,  // Optionnel: pour mettre en évidence l'ordre créé
-          confirmed: 'true',              // Optionnel: pour afficher un message de succès
-          timestamp: new Date().getTime() // Pour éviter le cache
-        }
-      });      },
+        this.router.navigate(['/dashboard/archive'], {
+          queryParams: {
+            orderId: this.createdOrderId,
+            confirmed: 'true',
+            timestamp: new Date().getTime()
+          }
+        });
+      },
       error: (err) => {
         this.error = err.error?.message || 'Erreur lors de la confirmation du paiement';
       }
@@ -237,12 +263,8 @@ export class ReimbursementFormComponent implements OnInit {
     this.router.navigate(['/dashboard/validated-notes']);
   }
 
+  // ==================== MODALS ====================
 
-
-  //================================= MODALS =====================================================
-  /**
- * Ouvre le modal des détails de l'utilisateur
- */
   openUserDetails(employeeId: string, event: Event): void {
     event.stopPropagation();
 
@@ -255,7 +277,6 @@ export class ReimbursementFormComponent implements OnInit {
         this.loadingUserDetails = false;
         document.body.style.overflow = 'hidden';
 
-        // Mettre à jour le cache du nom
         const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
         this.employeeNames[employeeId] = fullName || user.username || employeeId;
       },
@@ -263,7 +284,6 @@ export class ReimbursementFormComponent implements OnInit {
         console.error('❌ Erreur chargement détails utilisateur:', err);
         this.loadingUserDetails = false;
 
-        // Fallback avec utilisateur par défaut
         this.selectedUserForModal = {
           id: employeeId,
           username: employeeId,
@@ -280,18 +300,12 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Ferme le modal des détails utilisateur
-   */
   closeUserDetailsModal(): void {
     this.showUserDetailsModal = false;
     this.selectedUserForModal = null;
     document.body.style.overflow = 'auto';
   }
 
-  /**
-   * Affiche les détails du projet
-   */
   viewProjectDetails(projectId: number): void {
     if (!projectId) return;
 
@@ -307,32 +321,21 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Ferme le popup des détails du projet
-   */
   closeProjectDetailsPopup(): void {
     this.showProjectDetailsPopup = false;
     this.selectedProject = null;
     document.body.style.overflow = 'auto';
   }
 
-
-
-  /**
-   * Récupère le nom du projet
-   */
   getProjectName(projectId: number): string {
-    // À implémenter selon votre logique
     return `Projet #${projectId}`;
   }
+
   viewDepartmentDetails(departmentId: number | undefined): void {
     if (!departmentId) return;
 
-    console.log('🔍 Voir détails du département:', departmentId);
-
     this.loadingDepartmentDetails = true;
 
-    // Chercher d'abord dans la liste existante
     const existingDept = this.departments.find(d => d.id === departmentId);
 
     if (existingDept) {
@@ -341,7 +344,6 @@ export class ReimbursementFormComponent implements OnInit {
       this.loadingDepartmentDetails = false;
       document.body.style.overflow = 'hidden';
     } else {
-      // Charger depuis l'API si pas trouvé
       this.departmentService.getDepartmentById(departmentId).subscribe({
         next: (department) => {
           this.selectedDepartment = department;
@@ -349,7 +351,6 @@ export class ReimbursementFormComponent implements OnInit {
           this.loadingDepartmentDetails = false;
           document.body.style.overflow = 'hidden';
 
-          // Ajouter au cache
           if (!this.departments.find(d => d.id === department.id)) {
             this.departments.push(department);
           }
@@ -362,57 +363,12 @@ export class ReimbursementFormComponent implements OnInit {
     }
   }
 
-
-  // ==================== MÉTHODES DE DEVISE ====================
-
-  private initializeCurrency(): void {
-    this.currencies = this.currencyService.getCurrencies();
-    this.currencyService.currentCurrency$.subscribe(currency => {
-      this.currentCurrency = currency;
-    });
-
-    const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.loadUserPreference(employeeId);
-    }
+  closeDepartmentDetailsPopup(): void {
+    this.showDepartmentDetailsPopup = false;
+    this.selectedDepartment = null;
+    document.body.style.overflow = 'auto';
   }
 
-  changeCurrency(currencyCode: string): void {
-    this.currencyService.setCurrentCurrency(currencyCode);
-    const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.saveUserPreference(employeeId, currencyCode);
-    }
-  }
-
-  getConvertedAmount(amount: number): number {
-    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
-      return amount;
-    }
-    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
-  }
-
-  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
-    if (amount === null || amount === undefined) {
-      amount = 0;
-    }
-
-    if (showSymbol) {
-      const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
-      return this.currencyService.formatAmount(amount, currency, 'TND');
-    }
-
-    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
-      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
-      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
-    }).format(amount);
-  }
-
-  // ==================== CHARGEMENT DES NOMS ====================
-
-  /**
-   * Charge le nom de l'employé
-   */
   loadEmployeeName(): void {
     if (!this.note?.employeeId) return;
 
@@ -428,9 +384,6 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Charge le nom du projet
-   */
   loadProjectName(): void {
     if (!this.note?.projectId) return;
 
@@ -442,10 +395,5 @@ export class ReimbursementFormComponent implements OnInit {
         console.error('❌ Erreur chargement projet:', err);
       }
     });
-  }
-  closeDepartmentDetailsPopup(): void {
-    this.showDepartmentDetailsPopup = false;
-    this.selectedDepartment = null;
-    document.body.style.overflow = 'auto';
   }
 }

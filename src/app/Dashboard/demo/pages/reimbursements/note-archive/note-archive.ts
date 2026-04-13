@@ -27,6 +27,7 @@ interface ArchiveItem {
   reference: string;
   employeeId: string;
   employeeName: string;
+  expenseNoteId?: number;  // ✅ ID de la note originale
   projectId?: number;
   projectName?: string;
   amount: number;
@@ -67,9 +68,9 @@ interface RejectionDetails {
   ]
 })
 export class NoteArchiveComponent implements OnInit {
-  // Ajoutez les propriétés
   private highlightTimeout: any = null;
   highlightedItemId: number | null = null;
+  
   // ==================== POPUPS ====================
   showUserDetailsModal: boolean = false;
   selectedUserForModal: UserDto | null = null;
@@ -183,8 +184,7 @@ export class NoteArchiveComponent implements OnInit {
     this.loadArchiveData();
     this.loadEmployees();
     this.loadProjects();
-    this.checkForHighlight(); // ✅ AJOUTER CETTE LIGNE
-
+    this.checkForHighlight();
   }
 
   // ==================== MÉTHODES POUR LES POPUPS ====================
@@ -257,8 +257,6 @@ export class NoteArchiveComponent implements OnInit {
       event.stopPropagation();
     }
     if (!departmentId) return;
-
-    console.log('🔍 Voir détails du département:', departmentId);
 
     this.loadingDepartmentDetails = true;
 
@@ -440,111 +438,132 @@ export class NoteArchiveComponent implements OnInit {
     });
   }
   
-  private loadPaidAndCancelledOrders(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.reimbursementService.getAllOrders().subscribe({
-        next: (orders) => {
-          const filteredOrders = orders.filter(order => 
-            order.status === PaymentOrderStatus.PAYE || 
-            order.status === PaymentOrderStatus.ANNULE
-          );
-          
-          filteredOrders.forEach(order => {
-            const item: ArchiveItem = {
-              id: order.id,
-              type: 'ORDER',
-              reference: `ORD-${order.id}`,
-              employeeId: order.employeeId,
-              employeeName: order.employeeName || order.employeeId,
-              amount: order.totalAmount || 0,
-              status: order.status,
-              statusLabel: this.getOrderStatusLabel(order.status),
-              statusClass: this.getOrderStatusClass(order.status),
-              createdAt: order.createdAt,
-              updatedAt: order.createdAt,
-              paymentDate: order.paymentDate,
-              paymentMethod: order.paymentMethod,
-              decisionBy: 'Admin',
-              decisionDate: order.createdAt,
-              originalItem: order
-            };
-            this.archiveItems.push(item);
-          });
-          resolve();
-        },
-        error: (err) => reject(err)
-      });
-    });
-  }
-  
- private async loadRejectedNotes(): Promise<void> {
-  try {
-    const notes = await firstValueFrom(this.expenseApiService.getNotesByStatus('REFUSEE'));
-    
-    notes.forEach(note => {
-      const noteAny = note as any;
-      
-      let managerId: string | undefined;
-      let managerName: string | undefined;
-      let decisionByDisplay = 'Administrateur';
-      
-      if (noteAny.decidedBy) {
-        console.log('🔍 decidedBy reçu:', noteAny.decidedBy);
-        console.log('🔍 managerId reçu:', noteAny.managerId);
+ private loadPaidAndCancelledOrders(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    this.reimbursementService.getAllOrders().subscribe({
+      next: (orders) => {
+        const filteredOrders = orders.filter(order => 
+          order.status === PaymentOrderStatus.PAYE || 
+          order.status === PaymentOrderStatus.ANNULE
+        );
         
-        // ✅ CAS 1 : Admin (pas de préfixe)
-        if (noteAny.decidedBy === 'Admin') {
-          managerName = 'Admin';
-          decisionByDisplay = 'Admin';
-          managerId = undefined;
-        }
-        // ✅ CAS 2 : Manager avec préfixe "M:" (nouveau format)
-        else if (noteAny.decidedBy.startsWith('M:')) {
-          managerName = noteAny.decidedBy.substring(2); // Enlever le préfixe "M:"
-          managerId = noteAny.managerId;
-          decisionByDisplay = managerName + ' (Manager)';
-        }
-        // ✅ CAS 3 : Ancien format (sans managerId)
-        else if (!noteAny.managerId) {
-          managerName = noteAny.decidedBy;
-          decisionByDisplay = managerName + ' (Manager)';
-        }
-        // ✅ CAS 4 : Format avec managerId séparé mais sans préfixe
-        else if (noteAny.managerId) {
-          managerName = noteAny.decidedBy;
-          managerId = noteAny.managerId;
-          decisionByDisplay = managerName + ' (Manager)';
-        }
-      }
-      
-      const item: ArchiveItem = {
-        id: note.id!,
-        type: 'NOTE',
-        reference: `NOT-${note.id}`,
-        employeeId: note.employeeId,
-        employeeName: note.employeeId,
-        projectId: note.projectId,
-        amount: note.totalAmount || 0,
-        status: ExpenseStatus.REFUSEE,
-        statusLabel: 'Refusée',
-        statusClass: 'bg-danger',
-        createdAt: note.createdAt || new Date(),
-        updatedAt: note.updatedAt || note.createdAt || new Date(),
-        decisionDate: noteAny.decidedAt || note.updatedAt || note.createdAt || new Date(),
-        rejectionReason: noteAny.decisionComment || 'Non spécifié',
-        decisionBy: decisionByDisplay,
-        managerId: managerId,
-        managerName: managerName,
-        originalItem: note
-      };
-      this.archiveItems.push(item);
+        // ✅ Tableau pour stocker les promesses de chargement des notes
+        const loadPromises: Promise<void>[] = [];
+        
+        filteredOrders.forEach(order => {
+          // ✅ Créer l'item de base sans projectId
+          const item: ArchiveItem = {
+            id: order.id,
+            type: 'ORDER',
+            reference: `ORD-${order.id}`,
+            employeeId: order.employeeId,
+            employeeName: order.employeeName || order.employeeId,
+            expenseNoteId: order.expenseNoteId,
+            amount: order.totalAmount || 0,
+            status: order.status,
+            statusLabel: this.getOrderStatusLabel(order.status),
+            statusClass: this.getOrderStatusClass(order.status),
+            createdAt: order.createdAt,
+            updatedAt: order.createdAt,
+            paymentDate: order.paymentDate,
+            paymentMethod: order.paymentMethod,
+            decisionBy: 'Admin',
+            decisionDate: order.createdAt,
+            originalItem: order
+          };
+          
+          // ✅ Ajouter l'item à la liste
+          this.archiveItems.push(item);
+          
+          // ✅ Si on a un expenseNoteId, charger la note pour récupérer le projectId
+          if (order.expenseNoteId) {
+            const promise = firstValueFrom(this.expenseApiService.getExpenseNoteById(order.expenseNoteId))
+              .then(note => {
+                // Mettre à jour l'item avec le projectId
+                const foundItem = this.archiveItems.find(i => i.id === order.id && i.type === 'ORDER');
+                if (foundItem && note.projectId) {
+                  foundItem.projectId = note.projectId;
+                }
+              })
+              .catch(err => {
+                console.error(`❌ Erreur chargement note ${order.expenseNoteId}:`, err);
+              });
+            loadPromises.push(promise);
+          }
+        });
+        
+        // ✅ Attendre que toutes les notes soient chargées
+        Promise.all(loadPromises).then(() => {
+          resolve();
+        }).catch(() => {
+          resolve(); // Résoudre même en cas d'erreur partielle
+        });
+      },
+      error: (err) => reject(err)
     });
-    
-  } catch (error) {
-    console.error('❌ Erreur chargement notes refusées:', error);
-    throw error;
-  }
+  });
 }
+  private async loadRejectedNotes(): Promise<void> {
+    try {
+      const notes = await firstValueFrom(this.expenseApiService.getNotesByStatus('REFUSEE'));
+      
+      notes.forEach(note => {
+        const noteAny = note as any;
+        
+        let managerId: string | undefined;
+        let managerName: string | undefined;
+        let decisionByDisplay = 'Administrateur';
+        
+        if (noteAny.decidedBy) {
+          if (noteAny.decidedBy === 'Admin') {
+            managerName = 'Admin';
+            decisionByDisplay = 'Admin';
+            managerId = undefined;
+          }
+          else if (noteAny.decidedBy.startsWith('M:')) {
+            managerName = noteAny.decidedBy.substring(2);
+            managerId = noteAny.managerId;
+            decisionByDisplay = managerName + ' (Manager)';
+          }
+          else if (!noteAny.managerId) {
+            managerName = noteAny.decidedBy;
+            decisionByDisplay = managerName + ' (Manager)';
+          }
+          else if (noteAny.managerId) {
+            managerName = noteAny.decidedBy;
+            managerId = noteAny.managerId;
+            decisionByDisplay = managerName + ' (Manager)';
+          }
+        }
+        
+        const item: ArchiveItem = {
+          id: note.id!,
+          type: 'NOTE',
+          reference: `NOT-${note.id}`,
+          employeeId: note.employeeId,
+          employeeName: note.employeeId,
+          projectId: note.projectId,
+          amount: note.totalAmount || 0,
+          status: ExpenseStatus.REFUSEE,
+          statusLabel: 'Refusée',
+          statusClass: 'bg-danger',
+          createdAt: note.createdAt || new Date(),
+          updatedAt: note.updatedAt || note.createdAt || new Date(),
+          decisionDate: noteAny.decidedAt || note.updatedAt || note.createdAt || new Date(),
+          rejectionReason: noteAny.decisionComment || 'Non spécifié',
+          decisionBy: decisionByDisplay,
+          managerId: managerId,
+          managerName: managerName,
+          originalItem: note
+        };
+        this.archiveItems.push(item);
+      });
+      
+    } catch (error) {
+      console.error('❌ Erreur chargement notes refusées:', error);
+      throw error;
+    }
+  }
 
   parseDecidedBy(decidedBy: string): { role: string, name: string } {
     if (!decidedBy) return { role: 'Inconnu', name: '' };
@@ -661,8 +680,11 @@ export class NoteArchiveComponent implements OnInit {
                 item.projectName = project.name;
               }
             });
+            
+            this.applyFilters();
           },
-          error: () => {
+          error: (err) => {
+            console.error(`❌ Erreur chargement projet ${projectId}:`, err);
             this.projectNames.set(projectId, `Projet #${projectId}`);
           }
         });
@@ -816,6 +838,61 @@ export class NoteArchiveComponent implements OnInit {
     }
   }
 
+  // ✅ Voir les détails de la note originale depuis un ordre
+  // ✅ Voir les détails de la note originale depuis un ordre (ouvre le même popup que pour les notes)
+// ✅ Voir les détails - fonctionne pour les ORDRES et les NOTES
+viewOriginalNoteDetails(item: ArchiveItem, event: Event): void {
+  event.stopPropagation();
+  
+  // Pour les ORDRES : utiliser expenseNoteId
+  if (item.type === 'ORDER' && item.expenseNoteId) {
+    this.expenseApiService.getExpenseNoteById(item.expenseNoteId).subscribe({
+      next: (note) => {
+        this.selectedNoteForPopup = note;
+        this.showDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement note originale:', err);
+        this.showErrorNotification('Impossible de charger les détails de la note');
+      }
+    });
+  } 
+  // Pour les NOTES : utiliser l'id directement
+  else if (item.type === 'NOTE') {
+    this.expenseApiService.getExpenseNoteById(item.id).subscribe({
+      next: (note) => {
+        this.selectedNoteForPopup = note;
+        this.showDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement note:', err);
+        this.selectedNoteForPopup = item.originalItem as ExpenseNote;
+        this.showDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      }
+    });
+  } else {
+    this.showErrorNotification('Impossible de charger les détails');
+  }
+}
+
+// Ajoutez cette méthode pour les notifications d'erreur
+private showErrorNotification(message: string): void {
+  const notification = document.createElement('div');
+  notification.className = 'toast-notification error';
+  notification.innerHTML = `
+    <i class="feather icon-alert-circle"></i>
+    <span>${message}</span>
+  `;
+  document.body.appendChild(notification);
+  
+  setTimeout(() => {
+    notification.remove();
+  }, 3000);
+}
+
   openNoteDetails(item: ArchiveItem): void {
     this.expenseApiService.getExpenseNoteById(item.id).subscribe({
       next: (note) => {
@@ -886,12 +963,16 @@ export class NoteArchiveComponent implements OnInit {
     }
   }
   
-  formatCurrency(amount: number): string {
-    if (this.currentCurrency) {
-      return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
-    }
+  // Dans note-archive.component.ts
+// In note-archive.component.ts
+formatCurrency(amount: number): string {
+  if (!this.currentCurrency) {
     return new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 3 }).format(amount) + ' TND';
   }
+  // ✅ DON'T convert twice - just use formatAmount which handles conversion
+  return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
+}
+
 
   formatDate(dateString?: string | Date): string {
     if (!dateString) return '-';
@@ -931,16 +1012,7 @@ export class NoteArchiveComponent implements OnInit {
 
   // ==================== MÉTHODES POUR LES POPUPS MANAGER ====================
   
-  /**
-   * Ouvre le modal des détails du manager
-   * Utilise directement managerId qui est stocké séparément
-   */
   public openManagerDetails(item: ArchiveItem, event: Event): void {
-    console.log('🟢 openManagerDetails APPELÉ !!!');
-    console.log('📦 Item ID:', item.id);
-    console.log('📦 managerId:', item.managerId);
-    console.log('📦 Nom affiché:', item.decisionBy);
-    
     event.stopPropagation();
     
     if (!item.managerId) {
@@ -948,12 +1020,10 @@ export class NoteArchiveComponent implements OnInit {
       return;
     }
 
-    console.log('📤 Chargement des détails pour managerId:', item.managerId);
     this.loadingUserDetails = true;
 
     this.userService.getUserById(item.managerId).subscribe({
       next: (user) => {
-        console.log('✅ Utilisateur chargé avec succès:', user);
         this.selectedUserForModal = user;
         this.showUserDetailsModal = true;
         this.loadingUserDetails = false;
@@ -965,69 +1035,66 @@ export class NoteArchiveComponent implements OnInit {
       }
     });
   }
+
   // ==================== HIGHLIGHT METHODS ====================
-// ==================== HIGHLIGHT METHODS ====================
 
-private checkForHighlight(): void {
-  this.route.queryParams.subscribe(params => {
-    const noteId = params['highlight'];
-    if (noteId) {
-      this.highlightedItemId = Number(noteId);
-      
-      setTimeout(() => {
-        if (this.highlightedItemId !== null) {
-          this.scrollToAndHighlightItem(this.highlightedItemId);
-        }
-      }, 800);
-    }
-  });
-}
-
-// Méthode pour défiler et surligner l'élément (NOTE ou ORDER)
-scrollToAndHighlightItem(itemId: number | null): void {
-  if (itemId === null) return;
-  
-  // Trouver l'élément dans la liste filtrée
-  const itemIndex = this.filteredItems.findIndex(item => item.id === itemId);
-  if (itemIndex !== -1) {
-    const pageOfItem = Math.floor(itemIndex / this.itemsPerPage) + 1;
-    if (pageOfItem !== this.currentPage) {
-      this.currentPage = pageOfItem;
-      this.updatePaginatedItems();
-    }
+  private checkForHighlight(): void {
+    this.route.queryParams.subscribe(params => {
+      const noteId = params['highlight'];
+      if (noteId) {
+        this.highlightedItemId = Number(noteId);
+        
+        setTimeout(() => {
+          if (this.highlightedItemId !== null) {
+            this.scrollToAndHighlightItem(this.highlightedItemId);
+          }
+        }, 800);
+      }
+    });
   }
-  
-  // Attendre que le DOM soit mis à jour
-  setTimeout(() => {
-    const targetRow = document.querySelector(`tr[data-item-id="${itemId}"]`);
-    if (targetRow) {
-      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      
-      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
-      targetRow.classList.add('note-highlight-persistent');
-      
-      this.highlightedItemId = itemId;
-      
-      const removeHighlightOnClick = (event: Event) => {
-        const clickedRow = (event.target as HTMLElement).closest('tr');
-        if (clickedRow === targetRow) {
-          targetRow.classList.remove('note-highlight-persistent');
-          targetRow.classList.add('note-highlight-visited');
-          targetRow.removeEventListener('click', removeHighlightOnClick);
-          const cells = targetRow.querySelectorAll('td');
-          cells.forEach(cell => {
-            cell.removeEventListener('click', removeHighlightOnClick);
-          });
-        }
-      };
-      
-      targetRow.addEventListener('click', removeHighlightOnClick);
-      
-      const cells = targetRow.querySelectorAll('td');
-      cells.forEach(cell => {
-        cell.addEventListener('click', removeHighlightOnClick);
-      });
+
+  scrollToAndHighlightItem(itemId: number | null): void {
+    if (itemId === null) return;
+    
+    const itemIndex = this.filteredItems.findIndex(item => item.id === itemId);
+    if (itemIndex !== -1) {
+      const pageOfItem = Math.floor(itemIndex / this.itemsPerPage) + 1;
+      if (pageOfItem !== this.currentPage) {
+        this.currentPage = pageOfItem;
+        this.updatePaginatedItems();
+      }
     }
-  }, 150);
-}
+    
+    setTimeout(() => {
+      const targetRow = document.querySelector(`tr[data-item-id="${itemId}"]`);
+      if (targetRow) {
+        targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        
+        targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+        targetRow.classList.add('note-highlight-persistent');
+        
+        this.highlightedItemId = itemId;
+        
+        const removeHighlightOnClick = (event: Event) => {
+          const clickedRow = (event.target as HTMLElement).closest('tr');
+          if (clickedRow === targetRow) {
+            targetRow.classList.remove('note-highlight-persistent');
+            targetRow.classList.add('note-highlight-visited');
+            targetRow.removeEventListener('click', removeHighlightOnClick);
+            const cells = targetRow.querySelectorAll('td');
+            cells.forEach(cell => {
+              cell.removeEventListener('click', removeHighlightOnClick);
+            });
+          }
+        };
+        
+        targetRow.addEventListener('click', removeHighlightOnClick);
+        
+        const cells = targetRow.querySelectorAll('td');
+        cells.forEach(cell => {
+          cell.addEventListener('click', removeHighlightOnClick);
+        });
+      }
+    }, 150);
+  }
 }

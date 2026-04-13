@@ -21,6 +21,7 @@ import { DepartmentDetailsPopupComponent } from '../../departments/department-de
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
 import { NotificationService } from '../../../../../../services/notification.service';
+import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-validated-notes-list',
@@ -89,7 +90,7 @@ export class ValidatedNotesListComponent implements OnInit {
   selectedProject: ProjectResponse | null = null;
 
   selectedProjectId: number | null = null;
-  projects: { id: number; name: string }[] = [];
+  projects: ProjectResponse[] = [];
   projectStatusLabels = ProjectStatusLabels;
 
   // ==================== PAGINATION ====================
@@ -115,6 +116,7 @@ export class ValidatedNotesListComponent implements OnInit {
   isRejecting: boolean = false;
   downloadingFile: string | null = null;
 
+allBudgetNotes: ExpenseNote[] = [];
 
   constructor(
     private expenseApiService: ExpenseApiService,
@@ -136,6 +138,7 @@ export class ValidatedNotesListComponent implements OnInit {
 
     this.loadValidatedNotes();
     this.loadProjects();
+      this.loadAllBudgetImpactNotes();  // ✅ AJOUTER CETTE LIGNE
       this.checkForHighlight(); // ✅ AJOUTER CETTE LIGNE
 
   }
@@ -227,7 +230,7 @@ confirmReject(): void {
       });
       
       // Redirection vers l'archive
-      this.router.navigate(['/dashboard/note-archive']);
+      this.router.navigate(['/dashboard/archive']);
       
       if (this.selectedNote?.id === note.id) {
         this.closeDetails();
@@ -412,38 +415,38 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
   // ==================== LOAD DATA ====================
 
   loadValidatedNotes(): void {
-    this.loading = true;
-    this.error = null;
+  this.loading = true;
+  this.error = null;
 
-    this.expenseApiService.getNotesByStatus('VALIDEE').subscribe({
-      next: (data) => {
-        this.notes = data;
-        this.loadEmployeeNames(); // ✅ Charger les noms des employés
-
-        this.applyFilters();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement notes validées:', err);
-        this.error = 'Impossible de charger les notes validées.';
-        this.loading = false;
-      }
-    });
-  }
-
-  loadProjects(): void {
-    this.projectService.getAllProjects().subscribe({
-      next: (data: ProjectResponse[]) => {
-        this.projects = data
-          .filter(p => p && p.id !== undefined)
-          .map(p => ({
-            id: p.id!,
-            name: p.name
-          }));
-      },
-      error: (err) => console.error('❌ Erreur chargement projets:', err)
-    });
-  }
+  this.expenseApiService.getNotesByStatus('VALIDEE').subscribe({
+    next: async (data) => {
+      // ✅ Filtrer les notes qui ont un ordre de paiement en attente
+      const notesWithoutPending = await this.filterNotesWithoutPendingOrders(data);
+      
+      this.notes = notesWithoutPending;
+      this.loadEmployeeNames();
+      this.applyFilters();
+      this.loading = false;
+      
+      console.log(`📊 Notes validées sans ordre en attente: ${this.notes.length}`);
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement notes validées:', err);
+      this.error = 'Impossible de charger les notes validées.';
+      this.loading = false;
+    }
+  });
+}
+ loadProjects(): void {
+  this.projectService.getAllProjects().subscribe({
+    next: (data: ProjectResponse[]) => {
+      // ✅ Garder toutes les données du projet
+      this.projects = data.filter(p => p && p.id !== undefined);
+      // Maintenant projects contient budget, code, status, etc.
+    },
+    error: (err) => console.error('❌ Erreur chargement projets:', err)
+  });
+}
   /**
    * Charge les noms des employés
    */
@@ -1028,5 +1031,83 @@ scrollToAndHighlightNote(noteId: number | null): void {
       });
     }
   }, 150);
+}
+// validated-notes-list.component.ts
+loadAllBudgetImpactNotes(): void {
+  forkJoin({
+    enAttente: this.expenseApiService.getNotesByStatus('EN_ATTENTE'),
+    validees: this.expenseApiService.getNotesByStatus('VALIDEE'),
+    remboursee: this.expenseApiService.getNotesByStatus('REMBOURSEE')
+  }).subscribe({
+    next: ({ enAttente, validees, remboursee }) => {
+      // ✅ Inclure EN_ATTENTE + VALIDEE + REMBOURSEE
+      this.allBudgetNotes = [...enAttente, ...validees, ...remboursee];
+      console.log(`📊 Notes impactant budget: ${this.allBudgetNotes.length}`);
+      console.log(`   - En attente: ${enAttente.length}`);
+      console.log(`   - Validées: ${validees.length}`);
+      console.log(`   - Remboursées: ${remboursee.length}`);
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement notes budget:', err);
+      this.allBudgetNotes = [...this.notes];
+    }
+  });
+}
+
+// validated-notes-list.component.ts
+calculateProjectExpenseTotals(): Map<number, number> {
+  const totals = new Map<number, number>();
+  
+  // ✅ Utiliser allBudgetNotes au lieu de filteredNotes
+  // allBudgetNotes contient EN_ATTENTE + VALIDEE + REMBOURSEE
+  this.allBudgetNotes.forEach(note => {
+    if (note.projectId && note.totalAmount) {
+      const current = totals.get(note.projectId) || 0;
+      totals.set(note.projectId, current + note.totalAmount);
+    }
+  });
+  
+  console.log('📊 Totaux budget par projet (Admin):', Array.from(totals.entries()));
+  return totals;
+}
+/**
+ * Récupère les budgets des projets
+ */
+getProjectBudgetsMap(): Map<number, number> {
+  const budgets = new Map<number, number>();
+  
+  this.projects.forEach(project => {
+    if (project.id && project.budget) {
+      budgets.set(project.id, project.budget);
+    }
+  });
+  
+  return budgets;
+}
+// ✅ Vérifier si une note a un ordre de paiement en attente
+async hasPendingPaymentOrder(noteId: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    this.reimbursementService.checkPaymentOrderExists(noteId).subscribe({
+      next: (result) => {
+        // Si un ordre existe et qu'il est en attente (EN_ATTENTE)
+        resolve(result.exists && result.status === 'EN_ATTENTE');
+      },
+      error: () => resolve(false)
+    });
+  });
+}
+
+// ✅ Filtrer les notes qui n'ont PAS d'ordre en attente
+async filterNotesWithoutPendingOrders(notes: ExpenseNote[]): Promise<ExpenseNote[]> {
+  const filteredNotes: ExpenseNote[] = [];
+  
+  for (const note of notes) {
+    const hasPending = await this.hasPendingPaymentOrder(note.id!);
+    if (!hasPending) {
+      filteredNotes.push(note);
+    }
+  }
+  
+  return filteredNotes;
 }
 }

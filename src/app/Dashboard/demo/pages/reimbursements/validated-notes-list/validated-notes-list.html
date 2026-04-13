@@ -333,11 +333,16 @@
   [show]="showDetailsPopup"
   [note]="selectedNote"
   [isAdmin]="true"
+  [projects]="projects"
+  [users]="employeeNames"
+  [expenseApi]="expenseApi"
+  [projectBudgets]="getProjectBudgetsMap()"
+  [projectExpenseTotals]="calculateProjectExpenseTotals()"
   (close)="closeDetails()"
   (validate)="goToReimbursement($event.id)"
   (reject)="rejectNote($event)"
-  (previewFile)="onPreviewFile($event)">  <!-- ✅ AJOUTER CETTE LIGNE -->
-></app-details-popup>
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>
 
 <!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
 <app-department-details-popup

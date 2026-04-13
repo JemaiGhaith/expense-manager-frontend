@@ -166,7 +166,9 @@ Math = Math;
   /**
    * Charge les budgets des projets et calcule les totaux des notes
    */
- loadProjectBudgetsAndTotals(): void {
+ // expense-notes.ts - Modifier loadProjectBudgetsAndTotals()
+
+loadProjectBudgetsAndTotals(): void {
   const projectIds = [...new Set(this.allNotes.map(note => Number(note.projectId)))];
   this.loadingBudgets = true;
   let completedRequests = 0;
@@ -182,20 +184,22 @@ Math = Math;
         if (project.budget) {
           this.projectBudgets.set(projectId, project.budget);
           
-          // Calculer le total des notes pour ce projet
+          // ✅ INCLURE: EN_ATTENTE + VALIDEE + REMBOURSEE
+          // ❌ EXCLURE: REFUSEE
           const projectNotes = this.allNotes.filter(note =>
             Number(note.projectId) === projectId &&
-            (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.EN_ATTENTE)
+            note.status !== ExpenseStatus.REFUSEE  // Exclure seulement les refusées
           );
           
           const total = projectNotes.reduce((sum, note) => sum + (note.totalAmount || 0), 0);
           this.projectExpenseTotals.set(projectId, total);
+          
+          console.log(`📊 Projet ${projectId}: Budget=${project.budget}, Consommé=${total}, Reste=${project.budget - total}`);
         }
         
         completedRequests++;
         if (completedRequests === projectIds.length) {
           this.loadingBudgets = false;
-          // ✅ Recalculer les projets critiques après avoir chargé tous les budgets
           this.getCriticalProjects();
         }
       },

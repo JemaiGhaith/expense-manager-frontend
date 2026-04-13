@@ -299,17 +299,19 @@
 
         <!-- Dans la section en-tête de la note, après le montant total -->
      <!-- Dans details-popup.html -->
-<div *ngIf="note && note.projectId && isManager || isAdmin" class="row mb-3">
+        <!-- Dans la section en-tête de la note, après le montant total -->
+     <!-- Dans details-popup.html -->
+<div *ngIf="note && note.projectId && (isManager || isAdmin)" class="row mb-3">
   <div class="col-12">
-    <div *ngIf="note && note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" 
+    <div *ngIf="note && getProjectTotalRaw(Number(note.projectId)) > getProjectBudgetRaw(Number(note.projectId))" 
          class="alert alert-danger border-0 mb-0">
       <div class="d-flex align-items-center">
         <i class="feather icon-alert-octagon me-3 fs-5"></i>
         <div>
           <h6 class="fw-semibold mb-1">⚠️ Dépassement de budget projet</h6>
           <p class="mb-0 small">
-            Le montant de cette note ({{ note.totalAmount | number:'1.2-2' }} TND) 
-            dépasse le budget du projet ({{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND)
+            Le total des notes de ce projet ({{ getProjectTotalRaw(Number(note.projectId)) | number:'1.2-2' }} TND) 
+            dépasse le budget alloué ({{ getProjectBudgetRaw(Number(note.projectId)) | number:'1.2-2' }} TND)
           </p>
         </div>
       </div>

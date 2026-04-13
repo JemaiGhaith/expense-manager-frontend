@@ -31,9 +31,9 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     NavigationComponent,
     BreadcrumbComponent,
     Footer,
-    UserDetailsModalComponent, // ✅ Ajoutez cette ligne
-    ProjectDetailsPopupComponent,    // ✅ ADDED
-    DepartmentDetailsPopupComponent  // ✅ ADDED
+    UserDetailsModalComponent,
+    ProjectDetailsPopupComponent,
+    DepartmentDetailsPopupComponent
   ]
 })
 export class ReimbursementListComponent implements OnInit {
@@ -55,7 +55,6 @@ export class ReimbursementListComponent implements OnInit {
   filteredOrders: PaymentOrder[] = [];
   paginatedOrders: PaymentOrder[] = [];
   users: Record<string, string> = {};
-  // Dans la classe ReimbursementListComponent, ajoutez :
   employeeNames: Record<string, string> = {};
   // Department details popup - AJOUTÉ
   showDepartmentDetailsPopup = false;
@@ -90,16 +89,17 @@ export class ReimbursementListComponent implements OnInit {
 
   // ==================== CONSTANTS ====================
   paymentOrderStatusLabels = PaymentOrderStatusLabels;
-  // ✅ Ajouter l'enum pour le template
   PaymentOrderStatus = PaymentOrderStatus;
+  
   // ==================== DEVISE ====================
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
+  
   constructor(
     private reimbursementService: ReimbursementService,
     private router: Router,
     private userService: UserApiService,
-    private currencyService: CurrencyService // ✅ AJOUTER CETTE LIGNE
+    private currencyService: CurrencyService
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
@@ -107,10 +107,10 @@ export class ReimbursementListComponent implements OnInit {
   private departmentService = inject(DepartmentAdminService);
 
   ngOnInit(): void {
-    this.initializeCurrency(); // ✅ AJOUTER CETTE LIGNE
-
+    this.initializeCurrency();
     this.loadOrders();
   }
+
   // ==================== NAVBAR METHODS ====================
 
   navMobClick(): void {
@@ -139,7 +139,8 @@ export class ReimbursementListComponent implements OnInit {
       document.querySelector('app-navigation.pcoded-navbar')?.classList.remove('mob-open');
     }
   }
-  // ==================== MÉTHODES DE DEVISE ====================
+
+  // ==================== MÉTHODES DE DEVISE SIMPLIFIÉES ====================
 
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
@@ -161,57 +162,47 @@ export class ReimbursementListComponent implements OnInit {
     }
   }
 
-  getConvertedAmount(amount: number): number {
-    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
-      return amount;
+  // ✅ Conversion UNIQUE : du TND vers la devise courante
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
     }
-    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
   }
 
-  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
-    if (amount === null || amount === undefined) {
-      amount = 0;
-    }
-
-    if (showSymbol) {
-      const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
-      return this.currencyService.formatAmount(amount, currency, 'TND');
-    }
-
+  // ✅ Formatage SANS reconversion
+  formatCurrency(amountInTND: number): string {
+    const converted = this.convertAmount(amountInTND);
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      style: 'currency',
+      currency: this.currentCurrency?.code || 'TND',
       minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
       maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
-    }).format(amount);
+    }).format(converted);
   }
+
   // ==================== LOAD DATA ====================
 
-loadOrders(): void {
-  this.loading = true;
-  this.error = null;
+  loadOrders(): void {
+    this.loading = true;
+    this.error = null;
 
-  // ✅ Charger UNIQUEMENT les ordres EN_ATTENTE
-  this.reimbursementService.getAllOrders().subscribe({
-    next: (data) => {
-      // Filtrer pour garder uniquement EN_ATTENTE
-      this.orders = data.filter(order => order.status === PaymentOrderStatus.EN_ATTENTE);
-      this.loadEmployeeNames();
-      this.calculateStats();
-      this.applyFilters();
-      this.loading = false;
-    },
-    error: (err) => {
-      console.error('❌ Erreur chargement ordres en attente:', err);
-      this.error = 'Impossible de charger les ordres en attente.';
-      this.loading = false;
-    }
-  });
-}
+    this.reimbursementService.getAllOrders().subscribe({
+      next: (data) => {
+        this.orders = data.filter(order => order.status === PaymentOrderStatus.EN_ATTENTE);
+        this.loadEmployeeNames();
+        this.calculateStats();
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement ordres en attente:', err);
+        this.error = 'Impossible de charger les ordres en attente.';
+        this.loading = false;
+      }
+    });
+  }
 
-// ✅ Modifier le header pour être plus explicite
-// Dans le template, changer le titre et le badge
-  /**
-   * Charge les noms des employés
-   */
   loadEmployeeNames(): void {
     const uniqueEmployeeIds = [...new Set(this.orders.map(o => o.employeeId))];
 
@@ -230,93 +221,7 @@ loadOrders(): void {
       }
     });
   }
-  // ==================== MÉTHODES POUR LES DÉPARTEMENTS ====================
 
-  /**
-   * Charge tous les départements et initialise le cache
-   */
-  private async loadDepartments(): Promise<void> {
-    try {
-      this.departments = await this.departmentService.getAllDepartments().toPromise() || [];
-
-      // Initialiser le cache des noms de départements
-      this.departments.forEach(dept => {
-        this.departmentNameCache.set(dept.id, dept.name);
-      });
-
-      console.log('✅ Départements chargés:', this.departments.length);
-    } catch (error) {
-      console.error('❌ Erreur chargement départements:', error);
-      this.departments = [];
-    }
-  }
-
-  /**
-   * Obtient le nom du département à partir de son ID
-   */
-  getDepartmentName(departmentId: number | string | null | undefined): string {
-    if (!departmentId && departmentId !== 0) {
-      return 'Non assigné';
-    }
-
-    const id = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
-
-    if (this.departmentNameCache.has(id)) {
-      return this.departmentNameCache.get(id)!;
-    }
-
-    const department = this.departments.find(d => d.id === id);
-    if (department) {
-      this.departmentNameCache.set(id, department.name);
-      return department.name;
-    }
-
-    if (!this.departmentLoadingMap.get(id)) {
-      this.loadDepartmentById(id);
-    }
-
-    return `Département #${id}`;
-  }
-
-  /**
-   * Charge un département spécifique depuis l'API
-   */
-  private loadDepartmentById(id: number): void {
-    if (this.departmentLoadingMap.get(id)) {
-      return;
-    }
-
-    this.departmentLoadingMap.set(id, true);
-
-    this.departmentService.getDepartmentById(id).subscribe({
-      next: (department) => {
-        if (department) {
-          this.departmentNameCache.set(id, department.name);
-
-          if (!this.departments.find(d => d.id === id)) {
-            this.departments.push(department);
-          }
-        } else {
-          this.departmentNameCache.set(id, `Département #${id}`);
-        }
-        this.departmentLoadingMap.set(id, false);
-      },
-      error: (err) => {
-        console.error(`❌ Erreur chargement département ${id}:`, err);
-        this.departmentNameCache.set(id, `Département #${id}`);
-        this.departmentLoadingMap.set(id, false);
-      }
-    });
-  }
-
-  /**
-   * Ferme le popup des détails du département
-   */
-  closeDepartmentDetailsPopup(): void {
-    this.showDepartmentDetailsPopup = false;
-    this.selectedDepartment = null;
-    document.body.style.overflow = 'auto';
-  }
   // ==================== STATISTIQUES ====================
 
   calculateStats(): void {
@@ -337,7 +242,6 @@ loadOrders(): void {
   applyFilters(): void {
     let filtered = [...this.orders];
 
-    // 1️⃣ Filtre recherche
     if (this.searchTerm && this.searchTerm.trim() !== '') {
       const term = this.searchTerm.toLowerCase().trim();
       filtered = filtered.filter(o =>
@@ -347,10 +251,6 @@ loadOrders(): void {
       );
     }
 
-    // 2️⃣ Filtre statut (déjà appliqué au niveau API)
-    // Mais on garde le filtre local pour la recherche
-
-    // 3️⃣ Filtre par intervalle de dates
     if (this.dateRange.start || this.dateRange.end) {
       filtered = filtered.filter(o => {
         const orderDate = new Date(o.createdAt);
@@ -373,7 +273,6 @@ loadOrders(): void {
       });
     }
 
-    // 4️⃣ Tri (du plus récent au plus ancien)
     filtered.sort((a, b) => {
       const dateA = new Date(a.createdAt).getTime();
       const dateB = new Date(b.createdAt).getTime();
@@ -433,9 +332,7 @@ loadOrders(): void {
 
   // ==================== ACTIONS ====================
 
-  // CORRIGER la méthode viewOrder
   viewOrder(orderId: number): void {
-    // ✅ URL correcte : /dashboard/reimbursements-order/1
     this.router.navigate(['/dashboard/reimbursements-order', orderId]);
   }
 
@@ -460,15 +357,6 @@ loadOrders(): void {
 
   // ==================== UTILS ====================
 
-  formatCurrency(amount: number): string {
-    // Utiliser le service de devise si disponible, sinon fallback
-    if (this.currentCurrency) {
-      return this.formatAmount(amount);
-    }
-    // Fallback à l'ancienne méthode
-    return this.reimbursementService.formatCurrency(amount);
-  }
-
   formatDate(dateString?: string): string {
     return this.reimbursementService.formatDate(dateString);
   }
@@ -476,11 +364,11 @@ loadOrders(): void {
   getStatusBadgeClass(status: PaymentOrderStatus): string {
     switch (status) {
       case PaymentOrderStatus.EN_ATTENTE:
-        return 'bg-warning';  // ✅
+        return 'bg-warning';
       case PaymentOrderStatus.PAYE:
-        return 'bg-success';   // ✅
+        return 'bg-success';
       case PaymentOrderStatus.ANNULE:
-        return 'bg-danger';    // ✅
+        return 'bg-danger';
       default:
         return 'bg-secondary';
     }
@@ -494,17 +382,11 @@ loadOrders(): void {
     return this.reimbursementService.getMethodLabel(method as any);
   }
 
-
   maskEmployeeId(id?: string): string {
     if (!id || id.length <= 5) return id ?? '';
     return id.substring(0, 3) + '••••' + id.substring(id.length - 2);
   }
 
-  // Ajoutez ces méthodes dans la classe ExpenseNotes
-
-  /**
-   * Génère une couleur d'avatar basée sur l'ID de l'employé
-   */
   getAvatarColor(employeeId: string): string {
     const colors = [
       'linear-gradient(135deg, #4361ee, #3a0ca3)',
@@ -520,12 +402,8 @@ loadOrders(): void {
     return colors[index];
   }
 
-
-  /**
-   * Ouvre le modal des détails de l'utilisateur
-   */
   openUserDetails(employeeId: string, event: Event): void {
-    event.stopPropagation(); // Empêcher la redirection vers les détails de l'ordre
+    event.stopPropagation();
 
     this.loadingUserDetails = true;
 
@@ -534,13 +412,12 @@ loadOrders(): void {
         this.selectedUserForModal = user;
         this.showUserDetailsModal = true;
         this.loadingUserDetails = false;
-        document.body.style.overflow = 'hidden'; // Empêcher le scroll
+        document.body.style.overflow = 'hidden';
       },
       error: (err) => {
         console.error('❌ Erreur chargement détails utilisateur:', err);
         this.loadingUserDetails = false;
 
-        // Fallback avec utilisateur par défaut
         const order = this.orders.find(o => o.employeeId === employeeId);
         this.selectedUserForModal = {
           id: employeeId,
@@ -558,26 +435,17 @@ loadOrders(): void {
     });
   }
 
-  /**
-   * Ferme le modal des détails utilisateur
-   */
   closeUserDetailsModal(): void {
     this.showUserDetailsModal = false;
     this.selectedUserForModal = null;
-    document.body.style.overflow = 'auto'; // Restaurer le scroll
+    document.body.style.overflow = 'auto';
   }
 
-  /**
-     * Voir les détails d'un département - OUVRE LE POPUP
-     */
   viewDepartmentDetails(departmentId: number | undefined): void {
     if (!departmentId) return;
 
-    console.log('🔍 Voir détails du département:', departmentId);
-
     this.loadingDepartmentDetails = true;
 
-    // Chercher d'abord dans la liste existante
     const existingDept = this.departments.find(d => d.id === departmentId);
 
     if (existingDept) {
@@ -586,7 +454,6 @@ loadOrders(): void {
       this.loadingDepartmentDetails = false;
       document.body.style.overflow = 'hidden';
     } else {
-      // Charger depuis l'API si pas trouvé
       this.departmentService.getDepartmentById(departmentId).subscribe({
         next: (department) => {
           this.selectedDepartment = department;
@@ -594,7 +461,6 @@ loadOrders(): void {
           this.loadingDepartmentDetails = false;
           document.body.style.overflow = 'hidden';
 
-          // Ajouter au cache
           if (!this.departments.find(d => d.id === department.id)) {
             this.departments.push(department);
           }
@@ -607,9 +473,12 @@ loadOrders(): void {
     }
   }
 
-  /**
-   * Récupère les initiales du nom
-   */
+  closeDepartmentDetailsPopup(): void {
+    this.showDepartmentDetailsPopup = false;
+    this.selectedDepartment = null;
+    document.body.style.overflow = 'auto';
+  }
+
   getInitials(fullName: string): string {
     if (!fullName) return 'U';
 
@@ -618,5 +487,23 @@ loadOrders(): void {
 
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
-  // Note: La méthode openUserDetailsPopup() existe déjà dans votre composant
+
+  private loadDepartments(): void {
+    this.departmentService.getAllDepartments().subscribe({
+      next: (departments) => {
+        this.departments = departments;
+        departments.forEach(dept => {
+          this.departmentNameCache.set(dept.id, dept.name);
+        });
+      },
+      error: (err) => console.error('❌ Erreur chargement départements:', err)
+    });
+  }
+
+  getDepartmentName(departmentId: number | string | null | undefined): string {
+    if (!departmentId && departmentId !== 0) return 'Non assigné';
+    const id = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+    if (this.departmentNameCache.has(id)) return this.departmentNameCache.get(id)!;
+    return `Département #${id}`;
+  }
 }

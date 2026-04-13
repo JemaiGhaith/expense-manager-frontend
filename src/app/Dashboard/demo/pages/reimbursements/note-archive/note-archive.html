@@ -318,12 +318,24 @@
               </td>
               
               <!-- Action -->
-              <td class="text-center">
-                <button class="icon-btn primary" (click)="downloadPdf(item, $event)" *ngIf="item.type === 'ORDER'">
-                  <i class="feather icon-download"></i>
-                </button>
-                <span *ngIf="item.type === 'NOTE'" class="text-muted">-</span>
-              </td>
+              <!-- Dans la colonne Actions, ajoutez le bouton pour voir la note originale -->
+<!-- Action -->
+<td class="text-center">
+  <!-- Bouton PDF pour les ordres uniquement -->
+  <button class="icon-btn primary" (click)="downloadPdf(item, $event)" *ngIf="item.type === 'ORDER'">
+    <i class="feather icon-download"></i>
+  </button>
+  
+  <!-- ✅ Bouton pour voir les détails - pour TOUS (ordres ET notes) -->
+  <button class="icon-btn info" 
+          (click)="viewOriginalNoteDetails(item, $event)" 
+          *ngIf="item.type === 'ORDER' || item.type === 'NOTE'"
+          title="Voir les détails de la note">
+    <i class="feather icon-eye"></i>
+  </button>
+  
+  <!-- Pas de tiret -->
+</td>
               
             </tr>
           </tbody>

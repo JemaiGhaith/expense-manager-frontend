@@ -313,10 +313,15 @@ formatAmount(amount: number | null | undefined, showSymbol: boolean = true): str
         });
         
         this.loading = false;
+          // ✅ SOLUTION: Forcer la génération des notifications APRÈS le chargement
+      setTimeout(() => {
         this.generateNotifications();
-        this.analyzeExpensesByCategory();
         this.cdr.detectChanges();
-      },
+      }, 100);
+      
+      this.analyzeExpensesByCategory();
+      this.cdr.detectChanges();
+    },
       error: (err) => {
         console.error('❌ EmployeeHome - Erreur chargement données:', err);
         this.loadAllDataFallback();

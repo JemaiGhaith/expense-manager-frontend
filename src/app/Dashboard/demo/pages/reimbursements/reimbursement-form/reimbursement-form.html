@@ -64,14 +64,17 @@
   </div>
 
   <div class="lines-container">
-    <app-reimbursement-line-item
-      *ngFor="let line of lines"
-      [line]="line"
-      [limit]="limits[line.id]"
-      [initialAmount]="lineReimbursements[line.id]?.reimbursedAmount ?? null"
-      [initialComment]="lineReimbursements[line.id]?.comment ?? ''"
-      (reimbursementChange)="onLineChange($event.lineId, $event.amount, $event.comment)"
-    ></app-reimbursement-line-item>
+    <div class="lines-container">
+  <app-reimbursement-line-item
+    *ngFor="let line of lines"
+    [line]="line"
+    [limit]="limits[line.id]"
+    [initialAmount]="lineReimbursements[line.id]?.reimbursedAmount ?? null"
+    [initialComment]="lineReimbursements[line.id]?.comment ?? ''"
+    [currentCurrency]="currentCurrency"
+    (reimbursementChange)="onLineChange($event.lineId, $event.amount, $event.comment)"
+  ></app-reimbursement-line-item>
+</div>
   </div>
 </div>
 

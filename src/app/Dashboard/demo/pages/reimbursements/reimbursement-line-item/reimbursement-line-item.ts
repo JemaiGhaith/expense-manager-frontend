@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, FormControl } from '@angular/forms';
 import { ExpenseLine, ReimbursementLimit } from '../../../../../model/reimbursement.model';
+import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 
 type ReimbursementType = 'none' | 'partial' | 'full';
 
@@ -21,6 +22,7 @@ export class ReimbursementLineItemComponent implements OnInit {
   @Input() limit!: ReimbursementLimit;
   @Input() initialAmount: number | null = null;
   @Input() initialComment: string = '';
+  @Input() currentCurrency: Currency | null = null;
 
   @Output() reimbursementChange = new EventEmitter<{
     lineId: number;
@@ -32,7 +34,7 @@ export class ReimbursementLineItemComponent implements OnInit {
   type: ReimbursementType = 'none';
   dynamicFields: { key: string; value: any }[] = [];
 
-  constructor(private fb: FormBuilder) {}
+  constructor(private fb: FormBuilder, private currencyService: CurrencyService) {}
 
   ngOnInit() {
     this.initForm();
@@ -40,10 +42,45 @@ export class ReimbursementLineItemComponent implements OnInit {
     this.initializeType();
   }
 
+  // ✅ Conversion UNIQUE : du TND vers la devise courante
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  // ✅ Formatage SANS reconversion
+  formatCurrency(amountInTND: number): string {
+    const converted = this.convertAmount(amountInTND);
+    // Ne pas reconvertir ! Juste formater
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      style: 'currency',
+      currency: this.currentCurrency?.code || 'TND',
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(converted);
+  }
+
+  // ✅ Pour les montants déjà convertis (comme partialAmount)
+  formatConvertedAmount(amount: number): string {
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      style: 'currency',
+      currency: this.currentCurrency?.code || 'TND',
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(amount);
+  }
+
+  // ✅ Récupérer le plafond converti
+  getConvertedMaxPartialAmount(): number {
+    return this.convertAmount(this.limit?.maxPartialAmount || 0);
+  }
+
   private initForm() {
     this.form = this.fb.group({
       type: ['none'],
-      partialAmount: [{ value: this.limit.maxPartialAmount, disabled: true }],
+      partialAmount: [{ value: this.getConvertedMaxPartialAmount(), disabled: true }],
       comment: ['']
     });
 
@@ -64,9 +101,10 @@ export class ReimbursementLineItemComponent implements OnInit {
       if (this.initialAmount === this.line.amount) {
         this.form.patchValue({ type: 'full' });
       } else if (this.initialAmount > 0) {
+        // initialAmount est en TND, le convertir pour l'affichage
         this.form.patchValue({ 
           type: 'partial',
-          partialAmount: this.initialAmount
+          partialAmount: this.convertAmount(this.initialAmount)
         });
       }
     }
@@ -99,9 +137,17 @@ export class ReimbursementLineItemComponent implements OnInit {
     let amount: number | null = null;
 
     if (type === 'full') {
-      amount = this.line.amount;
+      amount = this.line.amount; // En TND
     } else if (type === 'partial') {
-      amount = this.form.get('partialAmount')?.value;
+      const partialAmountInCurrent = this.form.get('partialAmount')?.value;
+      if (partialAmountInCurrent) {
+        // Convertir de la devise courante vers TND pour l'envoi
+        if (this.currentCurrency && this.currentCurrency.code !== 'TND') {
+          amount = this.currencyService.convertAmount(partialAmountInCurrent, this.currentCurrency.code, 'TND');
+        } else {
+          amount = partialAmountInCurrent;
+        }
+      }
     }
 
     this.reimbursementChange.emit({
@@ -115,17 +161,13 @@ export class ReimbursementLineItemComponent implements OnInit {
     this.form.patchValue({ type });
   }
 
-  formatCurrency(amount: number): string {
-    return new Intl.NumberFormat('fr-FR', { 
-      style: 'currency', 
-      currency: 'EUR' 
-    }).format(amount);
-  }
-
   getLineTotal(): string {
     const type = this.form.get('type')?.value;
     if (type === 'full') return this.formatCurrency(this.line.amount);
-    if (type === 'partial') return this.formatCurrency(this.form.get('partialAmount')?.value || 0);
+    if (type === 'partial') {
+      const partialValue = this.form.get('partialAmount')?.value || 0;
+      return this.formatConvertedAmount(partialValue);
+    }
     return this.formatCurrency(0);
   }
 
@@ -153,10 +195,9 @@ export class ReimbursementLineItemComponent implements OnInit {
   }
 
   getMaxPartialAmount(): number {
-    return this.limit.maxPartialAmount;
+    return this.limit?.maxPartialAmount || 0;
   }
 
-  // ✅ Méthodes pour le template
   getPartialAmountControl(): FormControl {
     return this.form.get('partialAmount') as FormControl;
   }

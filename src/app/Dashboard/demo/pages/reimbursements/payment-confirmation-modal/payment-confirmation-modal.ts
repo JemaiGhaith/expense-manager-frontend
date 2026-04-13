@@ -1,7 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { PaymentMethod, PaymentMethodLabels } from '../../../../../model/reimbursement.model';
+import { Currency, CurrencyService } from '../../../../../../services/currency.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-payment-confirmation-modal',
@@ -14,7 +16,7 @@ import { PaymentMethod, PaymentMethodLabels } from '../../../../../model/reimbur
     ReactiveFormsModule
   ]
 })
-export class PaymentConfirmationModalComponent {
+export class PaymentConfirmationModalComponent implements OnInit, OnDestroy {
   @Input() isOpen = false;
   @Input() orderId: number | null = null;
   @Input() totalAmount = 0;
@@ -28,22 +30,66 @@ export class PaymentConfirmationModalComponent {
   paymentMethodLabels = PaymentMethodLabels;
   loading = false;
 
-  constructor(private fb: FormBuilder) {
+  // ==================== DEVISE ====================
+  currencies: Currency[] = [];
+  currentCurrency: Currency | null = null;
+  private currencySubscription: Subscription | null = null;
+
+  constructor(
+    private fb: FormBuilder,
+    private currencyService: CurrencyService
+  ) {
     this.form = this.fb.group({
       method: [PaymentMethod.VIREMENT, Validators.required],
       reference: ['']
     });
   }
 
-  getMethodLabel(method: PaymentMethod): string {
-    return this.paymentMethodLabels[method] || method;
+  ngOnInit(): void {
+    this.initializeCurrency();
   }
 
-  formatCurrency(amount: number): string {
-    return new Intl.NumberFormat('fr-FR', {
+  ngOnDestroy(): void {
+    if (this.currencySubscription) {
+      this.currencySubscription.unsubscribe();
+    }
+  }
+
+  // ==================== MÉTHODES DE DEVISE ====================
+
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencySubscription = this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+    });
+
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  // ✅ Conversion UNIQUE : du TND vers la devise courante
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  // ✅ Formatage SANS reconversion
+  formatCurrency(amountInTND: number): string {
+    const converted = this.convertAmount(amountInTND);
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
       style: 'currency',
-      currency: 'EUR'
-    }).format(amount);
+      currency: this.currentCurrency?.code || 'TND',
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(converted);
+  }
+
+  getMethodLabel(method: PaymentMethod): string {
+    return this.paymentMethodLabels[method] || method;
   }
 
   onSubmit(): void {
