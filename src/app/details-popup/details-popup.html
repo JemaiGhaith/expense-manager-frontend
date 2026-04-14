@@ -107,23 +107,41 @@
           </div>
         </div>
 
-        <!-- Montant total avec conversion -->
-        <div class="alert alert-light border mb-4">
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <h6 class="fw-semibold mb-1">
-                <i class="feather icon-dollar-sign me-2"></i>Montant total
-              </h6>
-              <p class="text-muted small mb-0">Incluant toutes les lignes de frais</p>
-            </div>
-            <div class="text-end">
-              <h3 class="fw-bold mb-0" style="color: #de511a;">
-                {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-              </h3>
-
-            </div>
-          </div>
-        </div>
+    <!-- Montant total avec conversion -->
+<div class="alert alert-light border mb-4">
+  <div class="d-flex justify-content-between align-items-center">
+    <div>
+      <h6 class="fw-semibold mb-1">
+        <i class="feather icon-dollar-sign me-2"></i>
+        {{ note?.status === 'REMBOURSEE' ? 'Montant remboursé' : 'Montant total' }}
+      </h6>
+      <p class="text-muted small mb-0">
+        {{ note?.status === 'REMBOURSEE' ? 'Montant réellement payé' : 'Incluant toutes les lignes de frais' }}
+      </p>
+    </div>
+    <div class="text-end">
+      <h3 class="fw-bold mb-0" style="color: #de511a;">
+        <!-- Pour les notes remboursées, afficher le montant réellement remboursé -->
+        <ng-container *ngIf="note?.status === 'REMBOURSEE'">
+          {{ getReimbursedAmountForNote(note?.id ?? 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+          <small class="text-muted text-decoration-line-through fs-6" 
+                 *ngIf="getReimbursedAmountForNote(note?.id ?? 0) !== (note?.totalAmount ?? 0)">
+            ({{ getConvertedTotalAmount() | number:'1.2-2' }})
+          </small>
+        </ng-container>
+        <ng-container *ngIf="note?.status !== 'REMBOURSEE'">
+          {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+        </ng-container>
+      </h3>
+      <!-- Indicateur de remboursement partiel -->
+      <span *ngIf="note?.status === 'REMBOURSEE' && getReimbursedAmountForNote(note?.id ?? 0) < (note?.totalAmount ?? 0)" 
+            class="badge bg-warning text-dark mt-1">
+        <i class="feather icon-alert-triangle me-1"></i>
+        Remboursement partiel
+      </span>
+    </div>
+  </div>
+</div>
 <!-- ALERTES DOUBLONS IA -->
 <div *ngIf="isManager" class="duplicate-section mb-4">
 
@@ -294,31 +312,28 @@
 
   </div>
 </div>
-  
-
-
-        <!-- Dans la section en-tête de la note, après le montant total -->
-     <!-- Dans details-popup.html -->
-        <!-- Dans la section en-tête de la note, après le montant total -->
-     <!-- Dans details-popup.html -->
+<!-- ALERTE BUDGET PROJET - Basée sur la consommation réelle (VALIDEE + REMBOURSEE) -->
 <div *ngIf="note && note.projectId && (isManager || isAdmin)" class="row mb-3">
   <div class="col-12">
-    <div *ngIf="note && getProjectTotalRaw(Number(note.projectId)) > getProjectBudgetRaw(Number(note.projectId))" 
+    <div *ngIf="getTotalConsumedAmountForProject(Number(note.projectId)) > getProjectBudgetRaw(Number(note.projectId))" 
          class="alert alert-danger border-0 mb-0">
       <div class="d-flex align-items-center">
         <i class="feather icon-alert-octagon me-3 fs-5"></i>
         <div>
           <h6 class="fw-semibold mb-1">⚠️ Dépassement de budget projet</h6>
           <p class="mb-0 small">
-            Le total des notes de ce projet ({{ getProjectTotalRaw(Number(note.projectId)) | number:'1.2-2' }} TND) 
+            Le total consommé de ce projet ({{ getTotalConsumedAmountForProject(Number(note.projectId)) | number:'1.2-2' }} TND) 
             dépasse le budget alloué ({{ getProjectBudgetRaw(Number(note.projectId)) | number:'1.2-2' }} TND)
           </p>
+          <small class="text-muted" *ngIf="note?.status === 'REMBOURSEE'">
+            <i class="feather icon-info me-1"></i>
+            Note remboursée - Montant réellement payé: {{ getReimbursedAmountForNote(note?.id ?? 0) | number:'1.2-2' }} TND
+          </small>
         </div>
       </div>
     </div>
   </div>
 </div>
-
 <!-- ✅ ALERTE ANOMALIE IA (deuxième) -->
 <div *ngIf="getAnomalyLines().length > 0" class="row mb-3">
   <div class="col-12">

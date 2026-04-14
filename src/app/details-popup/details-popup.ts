@@ -25,6 +25,9 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   @Input() expenseApi!: ExpenseApiService;
   @Input() isManager: boolean = false;
   @Input() isAdmin: boolean = false;
+  @Input() projectValidatedTotals: Map<number, number> = new Map();
+  // Ajoutez cette propriété avec les autres @Input
+  @Input() reimbursedAmountsByNote: Map<number, number> = new Map();
   // ✅ Catégories chargées dynamiquement
   categories: Category[] = [];
 
@@ -1257,5 +1260,26 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
 getAnomalyLines(): any[] {
   if (!this.note?.expenseLines) return [];
   return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
+}
+/**
+ * Récupère le total des notes VALIDEES pour un projet
+ */
+getProjectValidatedTotalRaw(projectId: number): number {
+  return this.projectValidatedTotals.get(projectId) || 0;
+}
+/**
+ * Calcule le montant TOTAL consommé du budget pour un projet
+ * = VALIDEE (totalAmount) + REMBOURSEE (reimbursedAmount réel)
+ */
+getTotalConsumedAmountForProject(projectId: number): number {
+  // Cette méthode devrait recevoir les données du parent
+  // Pour l'instant, on utilise projectExpenseTotals qui contient déjà le bon calcul
+  return this.projectExpenseTotals.get(projectId) || 0;
+}
+/**
+ * Récupère le montant réellement remboursé pour une note
+ */
+getReimbursedAmountForNote(expenseNoteId: number): number {
+  return this.reimbursedAmountsByNote.get(expenseNoteId) || 0;
 }
 }
