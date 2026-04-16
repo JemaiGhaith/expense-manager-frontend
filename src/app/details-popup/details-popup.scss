@@ -1034,6 +1034,7 @@ $duplicate-text-muted: #7F8C8D;
   gap: 3px;
 }
 
+
 // ── Footer ───────────────────────────────────
 .duplicate-footer {
   display: flex;
@@ -1113,4 +1114,420 @@ $duplicate-text-muted: #7F8C8D;
   font-size: 10px;
   color: $duplicate-text-muted;
   font-family: monospace;
+}
+.score-circle {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: #f8f9fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  border: 3px solid #da4949;
+
+  &.anomaly {
+    border-color: #dc3545;
+  }
+
+  .score-value {
+    font-size: 1.8rem;
+    font-weight: bold;
+  }
+}
+// Score circulaire amélioré
+.score-ring-container {
+  display: inline-block;
+}
+
+.score-ring {
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: conic-gradient(#28a745 0deg 360deg, #e9ecef 360deg);
+  transition: all 0.3s ease;
+
+  .score-ring-inner {
+    width: 100px;
+    height: 100px;
+    background: white;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+
+    .score-value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+
+    .score-unit {
+      font-size: 0.8rem;
+      color: #7f8c8d;
+    }
+  }
+}
+
+// Gradients pour l'en-tête
+.bg-gradient-danger {
+  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+}
+
+.bg-gradient-success {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+}
+
+// Issues list
+.issue-item {
+  background: #f8f9fa;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    transform: translateX(5px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+}
+
+// Extracted card
+.extracted-card {
+  transition: all 0.2s ease;
+  border: 1px solid #e9ecef;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    border-color: #dee2e6;
+  }
+}
+
+// LLM card
+.llm-card {
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+}
+
+// Animation d'entrée
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ai-analysis-card {
+  animation: fadeSlideUp 0.4s ease;
+}
+/* ============================================
+   POPUP DE CHARGEMENT MINIMALISTE
+   Blur uniquement, sans couleur de fond
+   ============================================ */
+
+.loading-overlay-minimal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100000;
+  animation: fadeInMinimal 0.25s ease-out;
+}
+
+@keyframes fadeInMinimal {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(4px);
+  }
+}
+
+.loading-card-minimal {
+  background: white;
+  border-radius: 24px;
+  padding: 2rem 2.5rem 2rem;
+  text-align: center;
+  min-width: 360px;
+  max-width: 90vw;
+  box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e9ecef;
+  animation: slideUpMinimal 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+}
+
+@keyframes slideUpMinimal {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Icône animée */
+.loading-icon-minimal {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 1.25rem;
+  background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pulseMinimal 1.5s ease-in-out infinite;
+}
+
+.loading-icon-minimal i {
+  font-size: 1.75rem;
+  color: white;
+}
+
+@keyframes pulseMinimal {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Titre */
+.loading-title-minimal {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #2d3748;
+}
+
+/* Message */
+.loading-message-minimal {
+  font-size: 0.85rem;
+  color: #718096;
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+
+.loading-submessage-minimal {
+  font-size: 0.7rem;
+  color: #a0aec0;
+  display: inline-block;
+  margin-top: 0.25rem;
+}
+
+/* Barre de progression */
+.loading-progress-minimal {
+  width: 100%;
+  height: 3px;
+  background: #edf2f7;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+.loading-progress-bar-minimal {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #de511a 0%, #f17815 50%, #de511a 100%);
+  border-radius: 10px;
+  animation: loadingProgressMinimal 1.2s ease-in-out infinite;
+  background-size: 200% 100%;
+}
+
+@keyframes loadingProgressMinimal {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 200% 0%;
+  }
+}
+
+/* Bouton Annuler */
+.loading-cancel-btn-minimal {
+  background: transparent;
+  border: 1px solid #e2e8f0;
+  border-radius: 30px;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #718096;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.loading-cancel-btn-minimal:hover {
+  background: #f7fafc;
+  border-color: #de511a;
+  color: #de511a;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .loading-card-minimal {
+    min-width: 280px;
+    padding: 1.5rem 1.8rem;
+  }
+
+  .loading-icon-minimal {
+    width: 50px;
+    height: 50px;
+  }
+
+  .loading-icon-minimal i {
+    font-size: 1.5rem;
+  }
+
+  .loading-title-minimal {
+    font-size: 1.1rem;
+  }
+}
+
+/* ============================================
+   RÉSULTATS IA - VERSION COMPACTE PROFESSIONNELLE
+   ============================================ */
+
+.ai-result-compact {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  overflow: hidden;
+  transition: all 0.2s ease;
+  
+  &:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  }
+}
+
+.ai-result-header {
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e9ecef;
+  
+  i {
+    font-size: 1rem;
+    color: #6c757d;
+  }
+  
+  &.has-anomaly {
+    background: #fff5f5;
+    border-bottom-color: #fadbd8;
+    
+    i {
+      color: #dc3545;
+    }
+  }
+}
+
+.ai-result-body {
+  background: white;
+}
+
+/* Issues compactes */
+.issue-compact {
+  background: #f8f9fa;
+  border-left: 3px solid #dee2e6;
+  
+  &.severity-critique {
+    border-left-color: #dc3545;
+    background: #fff5f5;
+  }
+  
+  &.severity-majeure {
+    border-left-color: #ffc107;
+    background: #fff9e6;
+  }
+  
+  &.severity-mineure {
+    border-left-color: #17a2b8;
+    background: #f0f9ff;
+  }
+  
+  i {
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  
+  .severity-critique i { color: #dc3545; }
+  .severity-majeure i { color: #ffc107; }
+  .severity-mineure i { color: #a1d5dd; }
+}
+
+/* Extracted compact */
+.extracted-compact {
+  background: #f8fafc;
+  border: 1px solid #e9ecef;
+  transition: all 0.15s ease;
+  
+  &:hover {
+    background: #f1f5f9;
+    border-color: #dee2e6;
+  }
+  
+  div:first-child {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  
+  div:last-child {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #2d3748;
+  }
+}
+
+/* LLM compact */
+.llm-compact {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-left: 3px solid #de511a;
+  
+  i {
+    font-size: 0.85rem;
+  }
+  
+  span {
+    line-height: 1.4;
+  }
+}
+
+/* Badges personnalisés */
+.ai-result-header .badge {
+  font-size: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  font-weight: 500;
 }

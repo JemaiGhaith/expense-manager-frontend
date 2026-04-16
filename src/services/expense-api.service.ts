@@ -473,4 +473,20 @@ export class ExpenseApiService {
       })
     );
   }
+
+
+  // Dans ExpenseApiService
+analyzeAccord(file: File): Observable<any> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return this.http.post('http://localhost:8888/api/ai/analyze-accord', formData);
+}
+analyzeCrossCheck(payload: any): Observable<any> {
+  return this.http.post(
+    'http://localhost:8888/analyze-cross-check',
+    payload,
+    this.getHeadersWithEmployeeId()
+  );
+}
+
 }

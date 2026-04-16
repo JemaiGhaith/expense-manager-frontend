@@ -1034,8 +1034,15 @@ getProjectBudgetUsage(projectId: number): number {
   }
 
   loadProjects(): Promise<void> {
+    const departmentId = this.authService.getManagerDepartmentId();
     return new Promise((resolve) => {
-      this.projectService.getAllProjects().subscribe({
+      if (!departmentId) {
+      console.warn('Manager sans département - liste des projets vide');
+      this.projects = [];
+      resolve();
+      return;
+    }
+      this.projectService.getProjectsByDepartment(departmentId).subscribe({
         next: (data: ProjectResponse[]) => {
           this.projects = data;
           console.log('Projects loaded:', data.length);

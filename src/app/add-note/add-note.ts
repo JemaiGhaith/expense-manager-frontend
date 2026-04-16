@@ -14,7 +14,6 @@ import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
-import { InvoiceAnalyzerService } from '../../services/invoice-analyzer.service';
 import { Chatbot } from '../chatbot/chatbot';
 
 // ====================
@@ -151,7 +150,6 @@ export class AddNote implements OnInit {
     private userApiService: UserApiService,
     private currencyService: CurrencyService,
     private route: ActivatedRoute,
-    private invoiceAnalyzer: InvoiceAnalyzerService
 
   ) {
     const today = new Date();
@@ -1102,25 +1100,9 @@ export class AddNote implements OnInit {
     // ✅ NOUVEAU — Lancer l'extraction automatique des champs
     // this.extractAndFillFields(file, lineIndex);
 
-    this.extractAndAnalyze(file, lineIndex);
   }
 
-  extractAndAnalyze(file: File, index: number) {
-
-    const formLine = this.expenseLines.at(index);
-
-    const data = {
-      text: "temp", // backend fera OCR
-      amount: formLine.value.amount,
-      date: formLine.value.expenseDate,
-      description: formLine.value.description,
-      currency: "TND"
-    };
-
-    this.invoiceAnalyzer.analyze(data).subscribe(res => {
-      console.log("IA RESULT:", res);
-    });
-  }
+  
 
   private checkDuplicateIA(file: File, lineIndex: number): void {
     this.isCheckingDuplicate = true;
@@ -2057,4 +2039,8 @@ export class AddNote implements OnInit {
 
     return map[field.toLowerCase()] || field;
   }
+
+
+
+  
 }

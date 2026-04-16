@@ -2,18 +2,19 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import {  ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
-import {  Project } from '../add-note/add-note';
+import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
+import { Project } from '../add-note/add-note';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CategoryService, Category, CategoryField, CategoryEventService } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
 import { UserApiService, UserDto } from '../../services/user-api.service';
 import { ExpenseLine } from '../model/expense-line.model';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-details-popup',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,],
   templateUrl: './details-popup.html',
   styleUrls: ['./details-popup.scss']
 })
@@ -55,19 +56,26 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
 
   // ✅ Subscriptions pour nettoyage
   private subscriptions: Subscription = new Subscription();
-// ── Alertes doublons IA ──────────────────────────────────
-duplicateAlerts: any[] = [];
-loadingDuplicates = false;
-// ── Propriété à ajouter ──────────────────────────────────
-duplicateEmitters: Record<string, UserDto> = {};
+  // ── Alertes doublons IA ──────────────────────────────────
+  duplicateAlerts: any[] = [];
+  loadingDuplicates = false;
+  // ── Propriété à ajouter ──────────────────────────────────
+  duplicateEmitters: Record<string, UserDto> = {};
+
+
+  // ✅ Nouveaux champs pour l'analyse IA
+  isAnalyzingAccord = false;
+  aiAnalysisResult: any = null;
+  showLoadingPopup = false;
 
   constructor(
+    private http: HttpClient,
     public categoryService: CategoryService,
     private categoryEventService: CategoryEventService,
     private expenseApiService: ExpenseApiService,
-    private currencyService: CurrencyService ,
-      private userApiService: UserApiService   // ✅ AJOUTER
-// ✅ AJOUTÉ
+    private currencyService: CurrencyService,
+    private userApiService: UserApiService   // ✅ AJOUTER
+    // ✅ AJOUTÉ
   ) { }
 
   // ====================
@@ -173,10 +181,21 @@ duplicateEmitters: Record<string, UserDto> = {};
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    // ✅ Quand la popup s'ouvre
-    if (changes['show'] && this.show) {
-      this.loadCategories(true);
-    }
+     // ✅ QUAND LA NOTE CHANGE → RÉINITIALISER L'ANALYSE IA
+  if (changes['note'] && this.note) {
+    console.log('🔄 Changement de note - Réinitialisation analyse IA');
+    this.aiAnalysisResult = null;
+    this.isAnalyzingAccord = false;
+    this.showLoadingPopup = false;
+  }
+  
+  // ✅ QUAND LA POPUP SE FERME → RÉINITIALISER
+  if (changes['show'] && !this.show) {
+    console.log('🚪 Popup fermée - Nettoyage complet');
+    this.aiAnalysisResult = null;
+    this.isAnalyzingAccord = false;
+    this.showLoadingPopup = false;
+  }
 
     // ✅ Quand la note change
     if (changes['note'] && this.note && this.show) {
@@ -187,8 +206,31 @@ duplicateEmitters: Record<string, UserDto> = {};
     if (changes['projects'] && this.projects) {
       console.log(`📋 DetailsPopup - ${this.projects.length} projets disponibles`);
     }
+
+    if (changes['note'] && this.note) {
+      console.log('📝 Note reçue :', this.note);
+      console.log('📝 noteDescription =', this.note.noteDescription);
+    }
+    if (changes['show'] && this.show && this.note) {
+      this.refreshFullNoteIfNeeded();
+      this.loadNoteDetails();
+    }
+    if (changes['note'] && this.note && this.show) {
+      this.loadNoteDetails();
+    }
   }
 
+  private refreshFullNoteIfNeeded(): void {
+    if (!this.note?.id) return;
+    if (this.note.noteDescription) return;
+
+    this.expenseApiService.getExpenseNoteById(this.note.id).subscribe({
+      next: (fullNote) => {
+        this.note = { ...this.note, ...fullNote };
+      },
+      error: () => console.warn('Impossible de charger la description')
+    });
+  }
   ngOnDestroy(): void {
     // ✅ Nettoyage des subscriptions
     this.subscriptions.unsubscribe();
@@ -395,7 +437,9 @@ duplicateEmitters: Record<string, UserDto> = {};
       console.warn('⚠️ DetailsPopup - Aucune note à charger');
       return;
     }
-
+     this.aiAnalysisResult = null;
+  this.isAnalyzingAccord = false;
+  this.showLoadingPopup = false;
     this.loading = true;
     this.resetFilters();
 
@@ -406,7 +450,7 @@ duplicateEmitters: Record<string, UserDto> = {};
         this.debugDynamicFields(lines);
         this.applyFilters();
         this.loading = false;
-              this.loadDuplicateAlerts();
+        this.loadDuplicateAlerts();
 
       },
       error: (err) => {
@@ -537,56 +581,56 @@ duplicateEmitters: Record<string, UserDto> = {};
    * ✅ Formater la valeur d'un champ pour l'affichage
    */
 
-formatFieldValue(field: CategoryField, line: ExpenseLine): string {
-  const value = this.getFieldValue(line, field.fieldName);
-  
-  if (value === null || value === undefined || value === '') {
-    return '—';
-  }
-  
-  switch (field.fieldType) {
-    case 'NUMBER':
-      // Convertir en nombre si c'est une chaîne
-      let numValue: number;
-      
-      if (typeof value === 'string') {
-        // Remplacer la virgule par un point pour la conversion
-        numValue = parseFloat(value.replace(',', '.'));
-      } else {
-        numValue = value;
-      }
-      
-      // Vérifier si c'est un nombre valide
-      if (isNaN(numValue)) return value.toString();
-      
-      // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
-      // Si c'est un entier, on l'affiche sans décimales
-      if (Number.isInteger(numValue)) {
-        return numValue.toString();
-      } else {
-        // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
-        return numValue.toLocaleString('fr-TN', {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 2
-        });
-      }
-      
-    case 'DATE':
-      try {
-        return new Date(value).toLocaleDateString('fr-TN', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric'
-        });
-      } catch {
+  formatFieldValue(field: CategoryField, line: ExpenseLine): string {
+    const value = this.getFieldValue(line, field.fieldName);
+
+    if (value === null || value === undefined || value === '') {
+      return '—';
+    }
+
+    switch (field.fieldType) {
+      case 'NUMBER':
+        // Convertir en nombre si c'est une chaîne
+        let numValue: number;
+
+        if (typeof value === 'string') {
+          // Remplacer la virgule par un point pour la conversion
+          numValue = parseFloat(value.replace(',', '.'));
+        } else {
+          numValue = value;
+        }
+
+        // Vérifier si c'est un nombre valide
+        if (isNaN(numValue)) return value.toString();
+
+        // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
+        // Si c'est un entier, on l'affiche sans décimales
+        if (Number.isInteger(numValue)) {
+          return numValue.toString();
+        } else {
+          // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
+          return numValue.toLocaleString('fr-TN', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 2
+          });
+        }
+
+      case 'DATE':
+        try {
+          return new Date(value).toLocaleDateString('fr-TN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+          });
+        } catch {
+          return value.toString();
+        }
+
+      default:
+        // Pour les textes, selects, etc. on retourne la valeur brute
         return value.toString();
-      }
-      
-    default:
-      // Pour les textes, selects, etc. on retourne la valeur brute
-      return value.toString();
+    }
   }
-}
 
   /**
    * ✅ Calculer le prix par nuit
@@ -724,82 +768,82 @@ formatFieldValue(field: CategoryField, line: ExpenseLine): string {
   /**
  * Prévisualiser un fichier (justificatif)
  */
-onPreviewFile(filename: string): void {
-  if (!filename || !this.note) {
-    console.error('❌ Aucun fichier ou note disponible');
-    alert('Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.note.employeeId;
-  this.downloadingFile = filename;
-
-  // Vérifier si le fichier est prévisualisable (PDF, images)
-  if (this.isPreviewable(filename)) {
-    // Utiliser openFile qui retourne une Promise
-    this.expenseApiService.openFile(employeeId, filename)
-      .then(() => {
-        console.log('✅ Fichier ouvert avec succès');
-        this.downloadingFile = null;
-      })
-      .catch(error => {
-        console.error('❌ Erreur ouverture fichier:', error);
-        alert('Erreur lors de l\'ouverture du fichier');
-        this.downloadingFile = null;
-      });
-  } else {
-    // Sinon, télécharger
-    this.onDownloadFile(filename);
-  }
-}
-
-/**
- * Télécharger un fichier
- */
-onDownloadFile(filename: string): void {
-  if (!filename || !this.note) {
-    alert('❌ Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.note.employeeId;
-  this.downloadingFile = filename;
-
-  this.expenseApiService.downloadFile(employeeId, filename).subscribe({
-    next: (blob) => {
-      // Créer une URL pour le blob
-      const url = window.URL.createObjectURL(blob);
-      
-      // Créer un lien de téléchargement
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = this.getFileName(filename); // Nom du fichier
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      
-      // Nettoyer l'URL
-      window.URL.revokeObjectURL(url);
-      
-      this.downloadingFile = null;
-      console.log('✅ Fichier téléchargé avec succès');
-    },
-    error: (err) => {
-      this.downloadingFile = null;
-      console.error('❌ Erreur téléchargement:', err);
-      alert('❌ Erreur lors du téléchargement du fichier');
+  onPreviewFile(filename: string): void {
+    if (!filename || !this.note) {
+      console.error('❌ Aucun fichier ou note disponible');
+      alert('Aucun fichier disponible');
+      return;
     }
-  });
-}
 
-/**
- * Vérifie si un fichier est prévisualisable dans le navigateur
- */
-isPreviewable(filename: string): boolean {
-  const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
-  const lowerFilename = filename.toLowerCase();
-  return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
-}
+    const employeeId = this.note.employeeId;
+    this.downloadingFile = filename;
+
+    // Vérifier si le fichier est prévisualisable (PDF, images)
+    if (this.isPreviewable(filename)) {
+      // Utiliser openFile qui retourne une Promise
+      this.expenseApiService.openFile(employeeId, filename)
+        .then(() => {
+          console.log('✅ Fichier ouvert avec succès');
+          this.downloadingFile = null;
+        })
+        .catch(error => {
+          console.error('❌ Erreur ouverture fichier:', error);
+          alert('Erreur lors de l\'ouverture du fichier');
+          this.downloadingFile = null;
+        });
+    } else {
+      // Sinon, télécharger
+      this.onDownloadFile(filename);
+    }
+  }
+
+  /**
+   * Télécharger un fichier
+   */
+  onDownloadFile(filename: string): void {
+    if (!filename || !this.note) {
+      alert('❌ Aucun fichier disponible');
+      return;
+    }
+
+    const employeeId = this.note.employeeId;
+    this.downloadingFile = filename;
+
+    this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        // Créer une URL pour le blob
+        const url = window.URL.createObjectURL(blob);
+
+        // Créer un lien de téléchargement
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = this.getFileName(filename); // Nom du fichier
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        // Nettoyer l'URL
+        window.URL.revokeObjectURL(url);
+
+        this.downloadingFile = null;
+        console.log('✅ Fichier téléchargé avec succès');
+      },
+      error: (err) => {
+        this.downloadingFile = null;
+        console.error('❌ Erreur téléchargement:', err);
+        alert('❌ Erreur lors du téléchargement du fichier');
+      }
+    });
+  }
+
+  /**
+   * Vérifie si un fichier est prévisualisable dans le navigateur
+   */
+  isPreviewable(filename: string): boolean {
+    const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
+    const lowerFilename = filename.toLowerCase();
+    return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
+  }
 
 
 
@@ -1002,205 +1046,270 @@ isPreviewable(filename: string): boolean {
     }
   }
   // Modifier la méthode onClose() existante
-onClose(): void {
-  console.log('🟢 onClose appelé');
-  this.close.emit(); // Émet l'événement vers le parent
-  this.resetFilters();
-  this.allLines = [];
-  this.filteredLines = [];
-  this.downloadingFile = null;
-}
-// Dans details-popup.component.ts
+  onClose(): void {
+    console.log('🟢 onClose appelé');
+    this.aiAnalysisResult = null;
 
-/**
- * Détermine si la décision a été prise par un manager
- */
-isManagerDecision(): boolean {
-  return this.note?.decidedBy?.startsWith('M:') || false;
-}
-
-/**
- * Récupère le nom du décideur
- */
-getDeciderName(): string {
-  if (!this.note?.decidedBy) return 'Inconnu';
-  
-  if (this.note.decidedBy.startsWith('M:')) {
-    return this.note.decidedBy.substring(2); // Enlève "M:"
-  } else if (this.note.decidedBy === 'Admin') {
-    return 'Administrateur';
+    this.close.emit(); // Émet l'événement vers le parent
+    this.resetFilters();
+    this.allLines = [];
+    this.filteredLines = [];
+    this.downloadingFile = null;
   }
-  
-  return this.note.decidedBy;
-}
+  // Dans details-popup.component.ts
 
-/**
- * Récupère le rôle du décideur
- */
-getDeciderRole(): string {
-  if (!this.note?.decidedBy) return '';
-  
-  if (this.note.decidedBy.startsWith('M:')) {
-    return 'Manager';
-  } else if (this.note.decidedBy === 'Admin') {
-    return 'Administrateur';
+  /**
+   * Détermine si la décision a été prise par un manager
+   */
+  isManagerDecision(): boolean {
+    return this.note?.decidedBy?.startsWith('M:') || false;
   }
-  
-  return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
-}
 
-/**
- * Récupère le libellé du commentaire selon le statut
- */
-getDecisionLabel(): string {
-  if (!this.note) return 'Commentaire';
-  
-  switch (this.note.status) {
-    case ExpenseStatus.REFUSEE:
-      return 'Motif de refus';
-    case ExpenseStatus.VALIDEE:
-      return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
-    case ExpenseStatus.REMBOURSEE:
-      return 'Commentaire de remboursement';
-    default:
-      return 'Commentaire';
-  }
-}
+  /**
+   * Récupère le nom du décideur
+   */
+  getDeciderName(): string {
+    if (!this.note?.decidedBy) return 'Inconnu';
 
-/**
- * Récupère la date de la décision
- */
-getDecisionDate(): Date | string | null {
-  return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
-}
-
-
-
-// =============================DOUBLONS IA=================================================
-
-
-// ✅ Nouvelle méthode
-loadDuplicateAlerts(): void {
-  if (!this.note?.id) return;
-
-  this.loadingDuplicates = true;
-  // ✅ Reset à chaque chargement
-  this.duplicateEmitters = {};
-
-  this.expenseApi.getDuplicates(this.note.id).subscribe({
-    next: (duplicates) => {
-      this.duplicateAlerts = duplicates;
-      this.loadingDuplicates = false;
-
-      duplicates.forEach((dup: any) => {
-        if (dup.duplicateFile) {
-          const emitterId = this.extractEmployeeIdFromPath(dup.duplicateFile);
-          if (emitterId && !this.duplicateEmitters[dup.duplicateFile]) {
-            this.userApiService.getUserById(emitterId).subscribe({
-              next: (user) => {
-                // ✅ Spread pour déclencher la détection de changements
-                this.duplicateEmitters = {
-                  ...this.duplicateEmitters,
-                  [dup.duplicateFile]: user
-                };
-              },
-              error: () => {
-                console.warn('⚠️ Impossible de charger l\'émetteur:', emitterId);
-              }
-            });
-          }
-        }
-      });
-    },
-    error: () => {
-      this.duplicateAlerts = [];
-      this.loadingDuplicates = false;
+    if (this.note.decidedBy.startsWith('M:')) {
+      return this.note.decidedBy.substring(2); // Enlève "M:"
+    } else if (this.note.decidedBy === 'Admin') {
+      return 'Administrateur';
     }
-  });
-}
 
-
-// ✅ Trouver le lineId de la ligne associée à un doublon
-getLineIndexForDuplicate(alert: any): number {
-  if (!alert.expenseLineId) return -1;
-  return this.allLines.findIndex(l => l.id === alert.expenseLineId);
-}
-
-// ✅ Récupérer le nom du fichier depuis un chemin absolu ou relatif
-getFileNameFromAbsPath(path: string): string {
-  if (!path) return '';
-  // Gérer les chemins Windows et Unix
-  const parts = path.split(/[\/\\]/);
-  return parts[parts.length - 1];
-}
-
-// ✅ Ouvrir le fichier doublon détecté
-async openDuplicateFile(duplicateAlert: any): Promise<void> {
-  const fullPath = duplicateAlert.duplicateFile || '';
-  if (!fullPath) return;
-
-  const filename = this.getFileNameFromAbsPath(fullPath);
-  let fileType = 'factures';
-  if (fullPath.toLowerCase().includes('accords')) fileType = 'accords';
-
-  const relativePath = `${fileType}/${filename}`;
-  const employeeId = this.extractEmployeeIdFromPath(fullPath) || this.note?.employeeId || '';
-
-  if (!employeeId) {
-    window.alert('Impossible de déterminer l\'employé propriétaire du fichier');
-    return;
+    return this.note.decidedBy;
   }
 
-  try {
-    await this.expenseApiService.openFile(employeeId, relativePath);
-  } catch (err) {
-    console.error('❌ Erreur ouverture doublon:', err);
-    window.alert('Impossible d\'ouvrir ce fichier. Vérifiez que le fichier existe.');
+  /**
+   * Récupère le rôle du décideur
+   */
+  getDeciderRole(): string {
+    if (!this.note?.decidedBy) return '';
+
+    if (this.note.decidedBy.startsWith('M:')) {
+      return 'Manager';
+    } else if (this.note.decidedBy === 'Admin') {
+      return 'Administrateur';
+    }
+
+    return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
   }
-}
 
-// ✅ Extraire l'employeeId depuis le chemin absolu
- extractEmployeeIdFromPath(fullPath: string): string | null {
-  if (!fullPath) return null;
-  // Format: C:\Users\...\uploads\{employeeId}\{type}\{filename}
-  const parts = fullPath.split(/[\/\\]/);
-  const uploadsIndex = parts.findIndex(p => p === 'uploads');
-  if (uploadsIndex !== -1 && parts[uploadsIndex + 1]) {
-    return parts[uploadsIndex + 1];
+  /**
+   * Récupère le libellé du commentaire selon le statut
+   */
+  getDecisionLabel(): string {
+    if (!this.note) return 'Commentaire';
+
+    switch (this.note.status) {
+      case ExpenseStatus.REFUSEE:
+        return 'Motif de refus';
+      case ExpenseStatus.VALIDEE:
+        return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
+      case ExpenseStatus.REMBOURSEE:
+        return 'Commentaire de remboursement';
+      default:
+        return 'Commentaire';
+    }
   }
-  return null;
-}
 
-// ✅ Récupérer l'émetteur d'un doublon
-getDuplicateEmitter(duplicateFilePath: string): UserDto | null {
-  return this.duplicateEmitters[duplicateFilePath] || null;
-}
+  /**
+   * Récupère la date de la décision
+   */
+  getDecisionDate(): Date | string | null {
+    return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
+  }
 
-// ✅ Nom complet de l'émetteur
-getDuplicateEmitterName(duplicateFilePath: string): string {
-  const user = this.getDuplicateEmitter(duplicateFilePath);
-  if (!user) return 'Chargement...';
-  const full = `${user.firstName || ''} ${user.lastName || ''}`.trim();
-  return full || user.username || 'Inconnu';
-}
 
-// ✅ Initiales de l'émetteur
-getDuplicateEmitterInitials(duplicateFilePath: string): string {
-  const user = this.getDuplicateEmitter(duplicateFilePath);
-  if (!user) return '?';
-  const f = user.firstName?.[0] || '';
-  const l = user.lastName?.[0] || '';
-  return (f + l).toUpperCase() || user.username?.substring(0, 2).toUpperCase() || '?';
-}
 
-// ✅ Couleur avatar selon l'ID
-getDuplicateEmitterColor(duplicateFilePath: string): string {
-  const id = this.extractEmployeeIdFromPath(duplicateFilePath) || '';
-  const colors = ['#C0392B', '#8E44AD', '#2471A3', '#117A65', '#D35400', '#1A5276'];
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
-  return colors[hash % colors.length];
-}
+  // =============================DOUBLONS IA=================================================
+
+
+  // ✅ Nouvelle méthode
+  loadDuplicateAlerts(): void {
+    if (!this.note?.id) return;
+
+    this.loadingDuplicates = true;
+    // ✅ Reset à chaque chargement
+    this.duplicateEmitters = {};
+
+    this.expenseApi.getDuplicates(this.note.id).subscribe({
+      next: (duplicates) => {
+        this.duplicateAlerts = duplicates;
+        this.loadingDuplicates = false;
+
+        duplicates.forEach((dup: any) => {
+          if (dup.duplicateFile) {
+            const emitterId = this.extractEmployeeIdFromPath(dup.duplicateFile);
+            if (emitterId && !this.duplicateEmitters[dup.duplicateFile]) {
+              this.userApiService.getUserById(emitterId).subscribe({
+                next: (user) => {
+                  // ✅ Spread pour déclencher la détection de changements
+                  this.duplicateEmitters = {
+                    ...this.duplicateEmitters,
+                    [dup.duplicateFile]: user
+                  };
+                },
+                error: () => {
+                  console.warn('⚠️ Impossible de charger l\'émetteur:', emitterId);
+                }
+              });
+            }
+          }
+        });
+      },
+      error: () => {
+        this.duplicateAlerts = [];
+        this.loadingDuplicates = false;
+      }
+    });
+  }
+
+  analyzeAccordWithAI(): void {
+    if (!this.note?.accordPath) {
+      alert('Aucun accord associé à cette note');
+      return;
+    }
+    this.showLoadingPopup = true;
+    this.isAnalyzingAccord = true;
+    this.aiAnalysisResult = null;
+
+    const employeeId = this.note.employeeId;
+    const filename = this.note.accordPath;
+
+    // 1. Télécharger le fichier accord depuis le backend
+    this.expenseApi.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        const formData = new FormData();
+        formData.append('file', blob, this.getFileName(filename));
+
+        // 2. Appeler l'endpoint du microservice IA
+        this.http.post('http://localhost:8888/api/ai/analyze-accord', formData)
+          .subscribe({
+            next: (result) => {
+              this.showLoadingPopup = false;  // ← Cacher le popup
+              this.aiAnalysisResult = result;
+              this.isAnalyzingAccord = false;
+            },
+            error: (err) => {
+              this.showLoadingPopup = false;   // ← Cacher le popup en cas d'erreur
+
+              console.error('Erreur analyse IA', err);
+              this.isAnalyzingAccord = false;
+              alert('L’analyse a échoué. Vérifiez que le service IA est accessible.');
+            }
+          });
+      },
+      error: (err) => {
+        console.error('Erreur téléchargement accord', err);
+        this.isAnalyzingAccord = false;
+        alert('Impossible de récupérer le fichier accord');
+      }
+    });
+  }
+
+  // ✅ Effacer les résultats affichés
+  clearAiAnalysis(): void {
+    this.aiAnalysisResult = null;
+  }
+
+  // ✅ Utilitaires pour le template
+  objectKeys(obj: any): string[] {
+    return obj ? Object.keys(obj) : [];
+  }
+
+
+
+  getSeverityClass(severite: string): string {
+    switch (severite) {
+      case 'critique': return 'bg-danger';
+      case 'majeure': return 'bg-warning text-dark';
+      default: return 'bg-info';
+    }
+  }
+
+
+  // ✅ Trouver le lineId de la ligne associée à un doublon
+  getLineIndexForDuplicate(alert: any): number {
+    if (!alert.expenseLineId) return -1;
+    return this.allLines.findIndex(l => l.id === alert.expenseLineId);
+  }
+
+  // ✅ Récupérer le nom du fichier depuis un chemin absolu ou relatif
+  getFileNameFromAbsPath(path: string): string {
+    if (!path) return '';
+    // Gérer les chemins Windows et Unix
+    const parts = path.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
+
+  // ✅ Ouvrir le fichier doublon détecté
+  async openDuplicateFile(duplicateAlert: any): Promise<void> {
+    const fullPath = duplicateAlert.duplicateFile || '';
+    if (!fullPath) return;
+
+    const filename = this.getFileNameFromAbsPath(fullPath);
+    let fileType = 'factures';
+    if (fullPath.toLowerCase().includes('accords')) fileType = 'accords';
+
+    const relativePath = `${fileType}/${filename}`;
+    const employeeId = this.extractEmployeeIdFromPath(fullPath) || this.note?.employeeId || '';
+
+    if (!employeeId) {
+      window.alert('Impossible de déterminer l\'employé propriétaire du fichier');
+      return;
+    }
+
+    try {
+      await this.expenseApiService.openFile(employeeId, relativePath);
+    } catch (err) {
+      console.error('❌ Erreur ouverture doublon:', err);
+      window.alert('Impossible d\'ouvrir ce fichier. Vérifiez que le fichier existe.');
+    }
+  }
+
+  // ✅ Extraire l'employeeId depuis le chemin absolu
+  extractEmployeeIdFromPath(fullPath: string): string | null {
+    if (!fullPath) return null;
+    // Format: C:\Users\...\uploads\{employeeId}\{type}\{filename}
+    const parts = fullPath.split(/[\/\\]/);
+    const uploadsIndex = parts.findIndex(p => p === 'uploads');
+    if (uploadsIndex !== -1 && parts[uploadsIndex + 1]) {
+      return parts[uploadsIndex + 1];
+    }
+    return null;
+  }
+
+  // ✅ Récupérer l'émetteur d'un doublon
+  getDuplicateEmitter(duplicateFilePath: string): UserDto | null {
+    return this.duplicateEmitters[duplicateFilePath] || null;
+  }
+
+  // ✅ Nom complet de l'émetteur
+  getDuplicateEmitterName(duplicateFilePath: string): string {
+    const user = this.getDuplicateEmitter(duplicateFilePath);
+    if (!user) return 'Chargement...';
+    const full = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+    return full || user.username || 'Inconnu';
+  }
+
+  // ✅ Initiales de l'émetteur
+  getDuplicateEmitterInitials(duplicateFilePath: string): string {
+    const user = this.getDuplicateEmitter(duplicateFilePath);
+    if (!user) return '?';
+    const f = user.firstName?.[0] || '';
+    const l = user.lastName?.[0] || '';
+    return (f + l).toUpperCase() || user.username?.substring(0, 2).toUpperCase() || '?';
+  }
+
+  // ✅ Couleur avatar selon l'ID
+  getDuplicateEmitterColor(duplicateFilePath: string): string {
+    const id = this.extractEmployeeIdFromPath(duplicateFilePath) || '';
+    const colors = ['#C0392B', '#8E44AD', '#2471A3', '#117A65', '#D35400', '#1A5276'];
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
+    return colors[hash % colors.length];
+  }
 
 
   // ==================== MÉTHODES POUR LES ANOMALIES ====================
@@ -1210,7 +1319,7 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   hasAnomalyDepense(note: any): boolean {
     if (!note || !note.expenseLines || note.expenseLines.length === 0) return false;
-    
+
     return note.expenseLines.some((line: any) => line['isAnomalyDepense'] === true);
   }
 
@@ -1219,7 +1328,7 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   getNbAnomalies(note: any): number {
     if (!note || !note.expenseLines || note.expenseLines.length === 0) return 0;
-    
+
     return note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true).length;
   }
 
@@ -1228,14 +1337,14 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   getAnomalyMessage(note: any): string {
     if (!note || !note.expenseLines) return '';
-    
+
     const anomalies = note.expenseLines
-        .filter((line: any) => line['isAnomalyDepense'] === true)
-        .map((line: any) => line['anomalyExpenseMessage']);
-    
+      .filter((line: any) => line['isAnomalyDepense'] === true)
+      .map((line: any) => line['anomalyExpenseMessage']);
+
     if (anomalies.length === 0) return '';
     if (anomalies.length === 1) return anomalies[0];
-    
+
     return anomalies.join('\n\n');
   }
 
@@ -1253,9 +1362,78 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
     return line['anomalyExpenseMessage'] || '';
   }
 
-// Dans details-popup.component.ts
-getAnomalyLines(): any[] {
-  if (!this.note?.expenseLines) return [];
-  return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
-}
+  // Dans details-popup.component.ts
+  getAnomalyLines(): any[] {
+    if (!this.note?.expenseLines) return [];
+    return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
+  }
+
+  getScoreGradient(score: number): string {
+    const percent = score * 100;
+    const color = percent >= 70 ? '#28a745' : percent >= 40 ? '#ffc107' : '#dc3545';
+    return `conic-gradient(${color} 0deg ${percent * 3.6}deg, #e9ecef ${percent * 3.6}deg)`;
+  }
+
+  // ✅ Méthode pour récupérer toutes les clés extraites (sans filtre)
+  getExtractedKeys(): string[] {
+    if (!this.aiAnalysisResult?.extracted) return [];
+    // Retourner TOUTES les clés, sans filtrer
+    return Object.keys(this.aiAnalysisResult.extracted);
+  }
+
+  // ✅ Formater la valeur extraite correctement
+  formatExtractedValue(value: any): string {
+    if (value === null || value === undefined) return '—';
+    if (Array.isArray(value)) {
+      if (value.length === 0) return '—';
+      return value.join(', ');
+    }
+    if (typeof value === 'object') {
+      try {
+        return JSON.stringify(value);
+      } catch {
+        return '—';
+      }
+    }
+    // Pour les booléens
+    if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+    return value.toString();
+  }
+
+  // ✅ Formater le label des champs (plus lisible)
+  formatFieldLabel(key: string): string {
+    const labels: Record<string, string> = {
+      'document_type': 'Type de document',
+      'employe_nom': 'Employé nom',
+      'matricule': 'Matricule',
+      'departement': 'Département',
+      'poste': 'Poste',
+      'mission_intitule': 'Mission intitulé',
+      'mission_objectif': 'Mission objectif',
+      'mission_lieu': 'Mission lieu',
+      'mission_date_debut': 'Mission date début',
+      'mission_date_fin': 'Mission date fin',
+      'validation_date': 'Validation date',
+      'responsable_nom': 'Responsable nom',
+      'responsable_fonction': 'Responsable fonction',
+      'entreprise_nom': 'Entreprise nom',
+      'entreprise_adresse': 'Entreprise adresse',
+      'entreprise_tel': 'Entreprise tel',
+      'entreprise_email': 'Entreprise email',
+      'countries_detected': 'Pays détectés',
+      'phone_codes_detected': 'Indicatifs téléphoniques',
+      'placeholders_detected': 'Placeholders détectés',
+      'signature_presente': 'Signature présente',
+      'cachet_present': 'Cachet présent',
+      'raw_text_excerpt': 'Extrait texte brut'
+    };
+    return labels[key] || key.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1').trim();
+  }
+  // Ajouter cette méthode dans la classe DetailsPopup
+  cancelAnalysis(): void {
+    this.showLoadingPopup = false;
+    this.isAnalyzingAccord = false;
+    // Optionnel : annuler la requête HTTP en cours
+    // Tu peux ajouter un AbortController si nécessaire
+  }
 }
