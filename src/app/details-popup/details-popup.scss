@@ -1141,18 +1141,18 @@ $duplicate-text-muted: #7F8C8D;
 }
 
 .score-ring {
-  width: 130px;
-  height: 130px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: conic-gradient(#28a745 0deg 360deg, #e9ecef 360deg);
+background: conic-gradient(#f0dfda 0deg 360deg, #e9ecef 360deg);
   transition: all 0.3s ease;
 
   .score-ring-inner {
-    width: 100px;
-    height: 100px;
+    width: 45px;
+    height: 45px;
     background: white;
     border-radius: 50%;
     display: flex;
@@ -1162,13 +1162,13 @@ $duplicate-text-muted: #7F8C8D;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 
     .score-value {
-      font-size: 2rem;
+      font-size: 0.9rem;
       font-weight: bold;
       color: #2c3e50;
     }
 
     .score-unit {
-      font-size: 0.8rem;
+      font-size: 0.6rem;
       color: #7f8c8d;
     }
   }

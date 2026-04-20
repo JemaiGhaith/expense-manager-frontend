@@ -9,13 +9,19 @@ import { ExpenseApiService } from '../../services/expense-api.service';
 import { NotificationService, Notification } from '../../services/notification.service';
 import { CategoryService, Category, CategoryField } from '../../services/category.service';
 import { Component, inject, OnInit } from '@angular/core';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
 import { Chatbot } from '../chatbot/chatbot';
-
+import { HttpHeaders } from '@angular/common/http';
+interface IAAnalysisResult {
+  global_assessment: string;
+  recommendations: string[];
+  risk_level: string;
+  confidence: boolean;
+}
 // ====================
 // INTERFACES
 // ====================
@@ -61,7 +67,7 @@ export interface ExpenseNote {
   templateUrl: './add-note.html',
   styleUrls: ['./add-note.scss'],
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe,Chatbot]
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, CurrencyConvertPipe, Chatbot]
 })
 export class AddNote implements OnInit {
 
@@ -1102,7 +1108,7 @@ export class AddNote implements OnInit {
 
   }
 
-  
+
 
   private checkDuplicateIA(file: File, lineIndex: number): void {
     this.isCheckingDuplicate = true;
@@ -1837,12 +1843,12 @@ export class AddNote implements OnInit {
     if (!file) return null;
     return this.duplicateWarnings.find(w => w.filename === file.name) || null;
   }
-   // ✅ MÉTHODE APPELÉE QUAND UN MESSAGE EST ENVOYÉ
+  // ✅ MÉTHODE APPELÉE QUAND UN MESSAGE EST ENVOYÉ
   onChatMessageSent(message: any): void {
     console.log('Message envoyé au chatbot:', message);
     // Vous pouvez ajouter ici une logique supplémentaire si nécessaire
   }
-  
+
   // ✅ MÉTHODE APPELÉE QUAND LE CHATBOT EST FERMÉ
   onChatbotClosed(): void {
     console.log('Chatbot fermé');
@@ -1894,18 +1900,18 @@ export class AddNote implements OnInit {
         this.applyExtractedFields(lineIndex, extractedFields);
 
         console.log(`✅ [EXTRACT] ${Object.keys(extractedFields).length} champ(s) extrait(s)`);
-        
+
       },
       error: (err) => {
         this.isExtractingFields = false;
         console.warn('⚠️ [EXTRACT] Service IA indisponible:', err.message);
       }
     });
-    
+
   }
 
 
-  
+
   private applyExtractedFields(lineIndex: number, fields: Record<string, string>): void {
     const line = this.expenseLines.at(lineIndex) as FormGroup;
     if (!line) return;
@@ -2042,5 +2048,362 @@ export class AddNote implements OnInit {
 
 
 
-  
+  // Ajoutez cette méthode
+  // ── Vérification cohérence accord / formulaire ──
+  isCheckingAccordConsistency: boolean = false;
+  accordAnomalies: any[] = [];
+  private showWarning(message: string): void { alert(`⚠️ ${message}`); }
+  private async fetchExistingAccordFile(): Promise<File | null> {
+    if (!this.editingNoteId || !this.existingAccordPath) return null;
+
+    try {
+      // Récupérer le blob du fichier depuis l'API
+      const blob = await this.expenseApi.downloadFile(
+        this.currentEmployeeId,
+        this.existingAccordPath
+      ).toPromise();
+
+      if (!blob) return null;
+
+      // Extraire le nom du fichier depuis le chemin
+      const fileName = this.getFileNameFromPath(this.existingAccordPath);
+
+      // Créer un objet File à partir du blob
+      return new File([blob], fileName, { type: blob.type });
+    } catch (error) {
+      console.error('Erreur lors de la récupération de l\'accord existant:', error);
+      return null;
+    }
+  }
+  async checkAccordConsistency() {
+    if (!this.accordFile && !this.existingAccordPath) return;
+
+    const accordFile = this.accordFile || await this.fetchExistingAccordFile();
+    if (!accordFile) return;
+
+    // Récupérer les données du formulaire utiles
+    const formData = {
+      employeeId: this.currentEmployeeId,
+      employeeName: this.employeeName,
+      projectId: this.expenseNoteForm.get('projectId')?.value,
+      projectName: this.projects.find(p => p.id === this.expenseNoteForm.get('projectId')?.value)?.name,
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value,
+      expenseDates: this.expenseLines.controls.map(line => line.get('expenseDate')?.value)
+    };
+
+    this.isCheckingAccordConsistency = true;
+    this.expenseApi.compareAccordWithForm(accordFile, formData).subscribe({
+      next: (result) => {
+        this.accordAnomalies = result.anomalies;
+        this.isCheckingAccordConsistency = false;
+        // Afficher les anomalies dans un modal ou une zone d'alerte
+        if (result.anomalies.length > 0) {
+          this.showAccordAnomalies(result.anomalies);
+        }
+      },
+      error: (err) => {
+        this.isCheckingAccordConsistency = false;
+        console.error('Erreur comparaison accord/formulaire', err);
+      }
+    });
+  }
+
+  showAccordAnomalies(anomalies: any[]) {
+    const critical = anomalies.filter(a => a.priority === 'CRITICAL');
+    const high = anomalies.filter(a => a.priority === 'HIGH');
+    const medium = anomalies.filter(a => a.priority === 'MEDIUM');
+
+    let message = '';
+    if (critical.length) {
+      message += `🔴 Anomalies CRITIQUES (${critical.length}):\n`;
+      critical.forEach(a => message += `  - ${a.title || a.description}\n`);
+    }
+    if (high.length) {
+      message += `\n🟠 Anomalies HAUTES (${high.length}):\n`;
+      high.forEach(a => message += `  - ${a.title || a.description}\n`);
+    }
+    if (medium.length) {
+      message += `\n🟡 Anomalies MOYENNES (${medium.length}):\n`;
+      medium.forEach(a => message += `  - ${a.title || a.description}\n`);
+    }
+
+    if (critical.length) {
+      this.showError(message);
+    } else if (high.length) {
+      this.showWarning(message);
+    } else if (medium.length) {
+      this.showInfo(message);
+    }
+  }
+
+  checkLineAnomalies(line: FormGroup, categoryId: number, index: number): string[] {
+    const anomalies: string[] = [];
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category) return anomalies;
+
+    const fields = this.getCategoryFields(categoryId);
+    const amount = line.get('amount')?.value;
+
+    // Exemple pour transport : vérifier kilométrage vs montant
+    if (category.name === 'Transport' && fields.some(f => f.fieldName === 'kilometrage')) {
+      const km = line.get('kilometrage')?.value;
+      if (km && amount) {
+        const pricePerKm = amount / km;
+        if (pricePerKm > 1.5) {
+          anomalies.push(`Prix au kilomètre anormalement élevé : ${pricePerKm.toFixed(2)} TND/km (max attendu 1.5)`);
+        }
+      }
+    }
+
+    // Exemple pour hébergement : nombre de nuits vs montant
+    if (category.name === 'Hébergement' && fields.some(f => f.fieldName === 'nombreNuits')) {
+      const nights = line.get('nombreNuits')?.value;
+      if (nights && amount) {
+        const pricePerNight = amount / nights;
+        if (pricePerNight > 200) {
+          anomalies.push(`Prix par nuit trop élevé : ${pricePerNight.toFixed(2)} TND (max 200)`);
+        }
+      }
+    }
+
+    // Exemple pour restauration : nombre de personnes vs montant
+    if (category.name === 'Restauration' && fields.some(f => f.fieldName === 'nombrePersonnes')) {
+      const persons = line.get('nombrePersonnes')?.value;
+      if (persons && amount) {
+        const pricePerPerson = amount / persons;
+        if (pricePerPerson > 50) {
+          anomalies.push(`Coût par personne excessif : ${pricePerPerson.toFixed(2)} TND (max 50)`);
+        }
+      }
+    }
+
+    return anomalies;
+  }
+
+
+
+
+  private getExpenseLinesDetails(): any[] {
+    return this.expenseLines.controls.map((line, index) => {
+      const lineGroup = line as FormGroup;
+      const categoryId = lineGroup.get('categoryId')?.value;
+      // 🔥 CORRECTION : Convertir categoryId en nombre pour la comparaison
+      const category = this.categories.find(c => c.id === Number(categoryId));
+      const dynamicFields: any = {};
+
+      // Récupérer tous les champs dynamiques
+      if (categoryId) {
+        const fields = this.getCategoryFields(Number(categoryId));
+        fields.forEach(field => {
+          const value = lineGroup.get(field.fieldName)?.value;
+          if (value !== null && value !== undefined) {
+            dynamicFields[field.fieldName] = value;
+          }
+        });
+      }
+
+      return {
+        index: index,
+        categoryId: categoryId,
+        categoryName: category?.name || '',  // ✅ Maintenant le nom sera trouvé
+        amount: lineGroup.get('amount')?.value,
+        expenseDate: lineGroup.get('expenseDate')?.value,
+        description: lineGroup.get('description')?.value,
+        ...dynamicFields
+      };
+    });
+  }
+
+
+
+  // ====================
+  // MÉTHODES DE TEST - Ajouter ces méthodes dans la classe AddNote
+  // ====================
+
+
+
+  // Ajoutez cette propriété
+  iaAnalysis: IAAnalysisResult | null = null;
+  // Analyses
+  accordVsFormAnomalies: any[] = [];
+  formAnomalies: any[] = [];
+  formAnalysis: any = null;
+
+  // Test manuel de la comparaison Accord/Formulaire
+  async testAccordComparison() {
+    console.log('🧪 [TEST] Début du test de comparaison Accord/Formulaire');
+
+    if (this.categories.length === 0) {
+      await this.loadCategories();
+    }
+
+    if (!this.accordFile && !this.existingAccordPath) {
+      this.showError('Veuillez d\'abord uploader un accord');
+      return;
+    }
+
+    const accordFile = this.accordFile || await this.fetchExistingAccordFile();
+    if (!accordFile) {
+      this.showError('Impossible de récupérer le fichier accord');
+      return;
+    }
+
+    this.isCheckingAccordConsistency = true;
+
+    const formData = {
+      employeeId: this.currentEmployeeId,
+      employeeName: this.employeeName,
+      employeeMatricule: localStorage.getItem('employeeMatricule') || 'Non renseigné',
+      projectId: this.expenseNoteForm.get('projectId')?.value,
+      projectName: this.getSelectedProjectName(),
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
+      expenseDates: this.getAllExpenseDates(),
+      expenseLines: this.getExpenseLinesDetails()
+    };
+
+    console.log('📤 formData:', formData);
+
+    try {
+      const result = await this.expenseApi.compareAccordWithForm(accordFile, formData).toPromise();
+
+      this.isCheckingAccordConsistency = false;
+
+      console.log('✅ RESULT:', result);
+      console.log('🔥 anomalies_regles:', result.anomalies_regles);
+      console.log('🔥 anomalies_ia:', result.anomalies_ia);
+
+      // ✅ MAPPING CORRECT BACKEND → FRONTEND
+      this.accordVsFormAnomalies = (result.anomalies_regles || []).map((a: any) => ({
+        priority: a.priority || 'MEDIUM',
+        title: a.description,
+        description: a.description,
+        details: a.details || '',
+      }));
+
+      this.formAnomalies = (result.anomalies_ia || []).map((a: any) => ({
+        priority: a.priority || 'MEDIUM',
+        title: a.probleme || a.description,
+        description: a.pourquoi,
+        field: a.champ,
+        actual_value: a.valeur_trouvee,
+        expected_max: a.valeur_attendue
+      }));
+
+      this.formAnalysis = {
+        score: result.score || 0,
+        summary: result.conclusion || '',
+        recommendations: []
+      };
+
+      const totalAnomalies =
+        (result.anomalies_regles?.length || 0) +
+        (result.anomalies_ia?.length || 0);
+
+      console.log('🚨 TOTAL ANOMALIES:', totalAnomalies);
+
+      if (totalAnomalies > 0) {
+        this.showError(`🚨 ${totalAnomalies} anomalie(s) détectée(s) !`);
+
+        if (this.accordVsFormAnomalies.length > 0) {
+          this.showAccordVsFormAnomalies(this.accordVsFormAnomalies);
+        }
+
+        if (this.formAnomalies.length > 0) {
+          setTimeout(() => {
+            this.showFormAnomalies(this.formAnomalies);
+          }, 500);
+        }
+
+      } else {
+        this.showSuccess('✅ Aucune anomalie détectée !');
+      }
+
+    } catch (err) {
+      this.isCheckingAccordConsistency = false;
+      console.error('❌ ERROR:', err);
+      this.showError('Erreur lors du test');
+    }
+  }
+  // Ajoutez ces méthodes d'affichage
+
+  showAccordVsFormAnomalies(anomalies: any[]) {
+    const critical = anomalies.filter(a => a.priority === 'CRITICAL');
+    const high = anomalies.filter(a => a.priority === 'HIGH');
+
+    let message = '🔍 ANOMALIES ACCORD vs FORMULAIRE:\n';
+
+    if (critical.length) {
+      message += `\n🔴 CRITIQUES (${critical.length}):\n`;
+      critical.forEach(a => {
+        message += `  - ${a.description}\n`;
+      });
+    }
+
+    if (high.length) {
+      message += `\n🟠 HAUTES (${high.length}):\n`;
+      high.forEach(a => {
+        message += `  - ${a.description}\n`;
+      });
+    }
+
+    this.showError(message);
+  }
+
+  showFormAnomalies(anomalies: any[]) {
+    let message = '🤖 ANOMALIES IA (Formulaire):\n';
+
+    anomalies.forEach(a => {
+      message += `\n  - [${a.priority}] ${a.title}`;
+
+      if (a.actual_value) {
+        message += `\n    Valeur: ${a.actual_value}`;
+      }
+
+      if (a.expected_max) {
+        message += `\n    Attendu: ${a.expected_max}`;
+      }
+    });
+
+    this.showWarning(message);
+  }
+
+  // Helper: Récupérer le nom du projet sélectionné
+  private getSelectedProjectName(): string {
+    const projectId = this.expenseNoteForm.get('projectId')?.value;
+    const project = this.projects.find(p => p.id === Number(projectId));
+    return project?.name || project?.code || 'Non sélectionné';
+  }
+
+  // Helper: Récupérer toutes les dates des dépenses
+  private getAllExpenseDates(): string[] {
+    const dates: string[] = [];
+    this.expenseLines.controls.forEach(line => {
+      const date = (line as FormGroup).get('expenseDate')?.value;
+      if (date) {
+        dates.push(date);
+      }
+    });
+    return dates;
+  }
+
+  private displayTestSummary(result: any) {
+    console.group('📊 [TEST] RÉSUMÉ DE L\'ANALYSE');
+    console.log('🏷️ Type de document:', result.extracted_accord?.document_type || 'Non détecté');
+    console.log('👤 Employé dans accord:', result.extracted_accord?.employe_nom || 'Non trouvé');
+    console.log('🎯 Mission dans accord:', result.extracted_accord?.mission_intitule || 'Non trouvé');
+    console.log('📅 Dates mission:', result.extracted_accord?.mission_date_debut, '->', result.extracted_accord?.mission_date_fin);
+    console.log('✅ Signature présente:', result.extracted_accord?.signature_presente);
+    console.log('📊 Score global:', result.score);
+    console.log('🚨 Anomalie globale:', result.anomaly);
+    console.log('🔍 Anomalies par règles:', result.rule_based_anomalies?.length || 0);
+    console.log('🤖 Anomalies IA:', result.ia_anomalies?.length || 0);
+
+    if (result.ia_analysis) {
+      console.log('🤖 NIVEAU DE RISQUE IA:', result.ia_analysis.risk_level);
+      console.log('🤖 ÉVALUATION IA:', result.ia_analysis.global_assessment);
+      console.log('💡 RECOMMANDATIONS IA:', result.ia_analysis.recommendations);
+    }
+
+    console.groupEnd();
+  }
 }
