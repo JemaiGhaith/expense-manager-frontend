@@ -28,6 +28,8 @@ export interface ExpenseNote {
   rejectedBy?: string;
   rejectedAt?: Date | string;
   rejectionReason?: string;
+
+  aiAnalysisResult :string;
 }
 
 export interface ExpenseLine {

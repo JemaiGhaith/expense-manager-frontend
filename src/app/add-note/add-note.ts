@@ -16,6 +16,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
 import { Chatbot } from '../chatbot/chatbot';
 import { HttpHeaders } from '@angular/common/http';
+import { DepartmentAdminService } from '../../services/department-admin.service';
 interface IAAnalysisResult {
   global_assessment: string;
   recommendations: string[];
@@ -60,6 +61,8 @@ export interface ExpenseNote {
   updatedAt?: string;
   noteDescription?: string;
   accordPath?: string;
+  aiAnalysisResult?:string
+
 }
 
 @Component({
@@ -74,7 +77,7 @@ export class AddNote implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private notificationService = inject(NotificationService);
-
+  private departmentService = inject(DepartmentAdminService)
   showChatbot = true; // Set to true to show the chatbot
   expenseNoteForm: FormGroup;
   isSubmitting = false;
@@ -120,6 +123,10 @@ export class AddNote implements OnInit {
   draftLineFiles: { index: number, fileName: string, fileType: string }[] = [];
   draftAccordFile: { fileName: string, fileType: string } | null = null;
 
+
+  // Ajoutez avec les autres propriétés
+showSubmitLoading: boolean = false;
+submitLoadingMessage: string = 'Analyse IA en cours...';
 
   // ── Alertes doublons IA ──────────────────────────────────
   duplicateWarnings: {
@@ -1371,101 +1378,8 @@ export class AddNote implements OnInit {
     return noteValid && allFilesPresent && allLinesValid && accordOk && confirmationsChecked;
   }
 
-  // ====================
-  // SOUMISSION
-  // ====================
 
   /*async onSubmit(): Promise<void> {
-    console.log('Début de la soumission...');
-    console.log('Employee ID utilisé:', this.getEmployeeId());
-
-    this.markAllFormGroupsTouched(this.expenseNoteForm);
-
-    if (!this.isAllJustificatifsPresent()) {
-      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
-      return;
-    }
-
-    if (!this.editingNoteId && !this.accordFile) {
-      this.showError('Veuillez ajouter l\'accord de la société');
-      return;
-    }
-
-    if (!this.areConfirmationsChecked) {
-      this.showError('Veuillez cocher toutes les cases de confirmation');
-      return;
-    }
-
-    if (!this.expenseNoteForm.valid) {
-      this.showError('Veuillez corriger les erreurs dans le formulaire');
-      return;
-    }
-
-    // ✅ Vérification doublons AVANT isSubmitting
-    if (this.duplicateWarnings.length > 0) {
-      const warningText = this.duplicateWarnings.map(w =>
-        `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
-      ).join('\n\n');
-
-      const continuer = confirm(
-        `⚠️ ALERTE IA - DOUBLON DÉTECTÉ\n\n${warningText}\n\nVoulez-vous quand même soumettre la note ?`
-      );
-
-      if (!continuer) {
-        return;
-      }
-    }
-
-    // ✅ isSubmitting = true UNE SEULE FOIS ici
-    this.isSubmitting = true;
-
-    try {
-      const formData = this.prepareFormDataForBackend();
-
-      let request;
-      if (this.editingNoteId) {
-        request = this.expenseApi.updateExpenseNoteWithFiles(
-          this.editingNoteId,
-          this.currentEmployeeId,
-          formData
-        );
-      } else {
-        request = this.expenseApi.submitExpenseNoteWithFiles(formData);
-      }
-
-      request.subscribe({
-        next: (response) => {
-          this.isSubmitting = false;
-          this.showSuccess(
-            this.editingNoteId
-              ? '✅ Note modifiée avec succès!'
-              : '✅ Note de frais soumise avec succès!'
-          );
-          this.resetForm();
-          this.loadMyNotesForNotifications();
-          localStorage.removeItem('expenseNoteDraft');
-          this.router.navigate(['/Myexpense-notes']);
-        },
-        error: (err) => {
-          this.isSubmitting = false;
-          console.error('Erreur lors de la soumission:', err);
-          let errorMessage = 'Erreur lors de la soumission de la note';
-          if (err.error?.message) errorMessage = err.error.message;
-          else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
-          else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
-          else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
-          else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
-          this.showError(errorMessage);
-        }
-      });
-    } catch (error) {
-      this.isSubmitting = false;
-      console.error('Erreur lors de la préparation des données:', error);
-      this.showError('Erreur lors de la préparation des données');
-    }
-  }*/
-
-  async onSubmit(): Promise<void> {
     console.log('Début de la soumission...');
     console.log('Employee ID utilisé:', this.getEmployeeId());
 
@@ -1562,6 +1476,138 @@ export class AddNote implements OnInit {
     }
   }
 
+*/
+  async onSubmit(): Promise<void> {
+    this.showSubmitLoading = true;
+  this.submitLoadingMessage = 'Préparation des données...';
+    console.log('Début de la soumission...');
+    console.log('Employee ID utilisé:', this.getEmployeeId());
+
+    this.markAllFormGroupsTouched(this.expenseNoteForm);
+
+    if (!this.isAllJustificatifsPresent()) {
+      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
+      return;
+    }
+
+    if (!this.editingNoteId && !this.accordFile) {
+      this.showError('Veuillez ajouter l\'accord de la société');
+      return;
+    }
+
+    if (!this.areConfirmationsChecked) {
+      this.showError('Veuillez cocher toutes les cases de confirmation');
+      return;
+    }
+
+    if (!this.expenseNoteForm.valid) {
+      this.showError('Veuillez corriger les erreurs dans le formulaire');
+      return;
+    }
+      this.submitLoadingMessage = 'Vérification des doublons...';
+
+    // ✅ Vérification doublons
+    if (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning) {
+      const lineWarnings = this.duplicateWarnings.map(w =>
+        `• ${w.filename}\n  → Similaire à: "${w.matchedFile}"\n  → Confiance: ${Math.round(w.confidence * 100)}%\n  → ${w.reason}`
+      );
+
+      const accordWarning = this.duplicateAccordWarning
+        ? [`• ${this.duplicateAccordWarning.filename} (Accord)\n  → Similaire à: "${this.duplicateAccordWarning.matchedFile}"\n  → Confiance: ${Math.round(this.duplicateAccordWarning.confidence * 100)}%`]
+        : [];
+
+      const allWarnings = [...lineWarnings, ...accordWarning].join('\n\n');
+    }
+
+    // ✅ ================== LANCER L'ANALYSE IA AVANT SOUMISSION ==================
+    this.isSubmitting = true;
+
+    try {
+      // Exécuter l'analyse IA avant la soumission
+      console.log('🤖 Lancement de l\'analyse IA avant soumission...');
+      let analysisResult = null;
+
+      if (this.accordFile || this.existingAccordPath) {
+        const accordFile = this.accordFile || await this.fetchExistingAccordFile();
+        if (accordFile) {
+          const projectDepartment = await this.getSelectedProjectDepartment();
+          const formData = {
+            employeeId: this.currentEmployeeId,
+            employeeName: this.employeeName,
+            employeeMatricule: localStorage.getItem('employeeMatricule') || 'Non renseigné',
+            projectId: this.expenseNoteForm.get('projectId')?.value,
+            projectName: this.getSelectedProjectName(),
+            projectDepartment: projectDepartment,
+            noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
+            expenseDates: this.getAllExpenseDates(),
+            expenseLines: this.getExpenseLinesDetails()
+          };
+
+          // Appel à l'API d'analyse
+          analysisResult = await this.expenseApi.compareAccordWithFormFull(accordFile, formData).toPromise();
+          this.iaAnalysis = analysisResult; // ✅ IMPORTANT
+          console.log('✅ Analyse IA terminée:', analysisResult);
+        }
+      }
+
+          this.submitLoadingMessage = 'Envoi des données...';
+
+      // Préparer les données pour le backend (avec l'analyse incluse)
+      const formData = this.prepareFormDataForBackend();
+
+      
+      let request;
+      if (this.editingNoteId) {
+        request = this.expenseApi.updateExpenseNoteWithFiles(
+          this.editingNoteId,
+          this.currentEmployeeId,
+          formData
+        );
+      } else {
+        request = this.expenseApi.submitExpenseNoteWithFiles(formData);
+      }
+
+      request.subscribe({
+        next: (response: any) => {
+          this.showSubmitLoading = false;
+          this.isSubmitting = false;
+
+          // Sauvegarder les doublons
+          const noteId = response?.id || this.editingNoteId;
+          if (noteId && (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning)) {
+            this.saveDuplicatesToBackend(noteId);
+          }
+
+          this.showSuccess(
+            this.editingNoteId
+              ? '✅ Note modifiée avec succès!'
+              : '✅ Note de frais soumise avec succès!'
+          );
+          this.resetForm();
+          this.loadMyNotesForNotifications();
+          localStorage.removeItem('expenseNoteDraft');
+          this.router.navigate(['/Myexpense-notes']);
+        },
+        error: (err) => {
+          this.showSubmitLoading = false;
+          this.isSubmitting = false;
+          console.error('Erreur lors de la soumission:', err);
+          let errorMessage = 'Erreur lors de la soumission de la note';
+          if (err.error?.message) errorMessage = err.error.message;
+          else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
+          else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
+          else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
+          else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
+          this.showError(errorMessage);
+        }
+      });
+    } catch (error) {
+      this.showSubmitLoading = false;
+      this.isSubmitting = false;
+      console.error('Erreur lors de l\'analyse ou de la soumission:', error);
+      this.showError('Erreur lors de l\'analyse IA ou de la soumission');
+    }
+  }
 
   // ✅ Sauvegarder les doublons détectés en base après soumission
   private saveDuplicatesToBackend(noteId: number): void {
@@ -1662,7 +1708,8 @@ export class AddNote implements OnInit {
       projectId: +this.expenseNoteForm.get('projectId')?.value,
       status: ExpenseStatus.EN_ATTENTE,
       totalAmount: this.calculateTotalAmountInTND(),
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || ''
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
+aiAnalysisResult: this.iaAnalysis ? JSON.stringify(this.iaAnalysis) : undefined
     };
 
     const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
@@ -2108,33 +2155,7 @@ export class AddNote implements OnInit {
     });
   }
 
-  showAccordAnomalies(anomalies: any[]) {
-    const critical = anomalies.filter(a => a.priority === 'CRITICAL');
-    const high = anomalies.filter(a => a.priority === 'HIGH');
-    const medium = anomalies.filter(a => a.priority === 'MEDIUM');
 
-    let message = '';
-    if (critical.length) {
-      message += `🔴 Anomalies CRITIQUES (${critical.length}):\n`;
-      critical.forEach(a => message += `  - ${a.title || a.description}\n`);
-    }
-    if (high.length) {
-      message += `\n🟠 Anomalies HAUTES (${high.length}):\n`;
-      high.forEach(a => message += `  - ${a.title || a.description}\n`);
-    }
-    if (medium.length) {
-      message += `\n🟡 Anomalies MOYENNES (${medium.length}):\n`;
-      medium.forEach(a => message += `  - ${a.title || a.description}\n`);
-    }
-
-    if (critical.length) {
-      this.showError(message);
-    } else if (high.length) {
-      this.showWarning(message);
-    } else if (medium.length) {
-      this.showInfo(message);
-    }
-  }
 
   checkLineAnomalies(line: FormGroup, categoryId: number, index: number): string[] {
     const anomalies: string[] = [];
@@ -2220,7 +2241,29 @@ export class AddNote implements OnInit {
   // MÉTHODES DE TEST - Ajouter ces méthodes dans la classe AddNote
   // ====================
 
+  // Récupérer le département du projet sélectionné
+  private async getSelectedProjectDepartment(): Promise<string> {
+    const projectId = this.expenseNoteForm.get('projectId')?.value;
+    if (!projectId) return '';
 
+    try {
+      // Appeler l'API pour récupérer les détails du projet
+      const project = await this.expenseApi.getProjectById(projectId).toPromise();
+
+      // Le projet a un departmentId, il faut récupérer le nom du département
+      if (project && (project as any).departmentId) {
+        const departmentId = (project as any).departmentId;
+        // Récupérer le département par son ID
+        const department = await this.departmentService.getDepartmentById(departmentId).toPromise();
+        return department?.name || '';
+      }
+
+      return '';
+    } catch (error) {
+      console.error('Erreur récupération département du projet:', error);
+      return '';
+    }
+  }
 
   // Ajoutez cette propriété
   iaAnalysis: IAAnalysisResult | null = null;
@@ -2228,10 +2271,13 @@ export class AddNote implements OnInit {
   accordVsFormAnomalies: any[] = [];
   formAnomalies: any[] = [];
   formAnalysis: any = null;
-
+  // Ajouter ces propriétés avec les autres
+  accordScore: number = 100;
+  accordExtracted: any = null;
   // Test manuel de la comparaison Accord/Formulaire
+  // Dans add-note.component.ts
   async testAccordComparison() {
-    console.log('🧪 [TEST] Début du test de comparaison Accord/Formulaire');
+    console.log('🧪 [TEST] Début du test de comparaison Accord/Formulaire (mode fusion)');
 
     if (this.categories.length === 0) {
       await this.loadCategories();
@@ -2249,13 +2295,15 @@ export class AddNote implements OnInit {
     }
 
     this.isCheckingAccordConsistency = true;
-
+    const projectDepartment = await this.getSelectedProjectDepartment();
     const formData = {
       employeeId: this.currentEmployeeId,
       employeeName: this.employeeName,
       employeeMatricule: localStorage.getItem('employeeMatricule') || 'Non renseigné',
       projectId: this.expenseNoteForm.get('projectId')?.value,
       projectName: this.getSelectedProjectName(),
+      projectDepartment: projectDepartment,  // ✅ AJOUTÉ
+
       noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
       expenseDates: this.getAllExpenseDates(),
       expenseLines: this.getExpenseLinesDetails()
@@ -2264,65 +2312,122 @@ export class AddNote implements OnInit {
     console.log('📤 formData:', formData);
 
     try {
-      const result = await this.expenseApi.compareAccordWithForm(accordFile, formData).toPromise();
+      const result = await this.expenseApi.compareAccordWithFormFull(accordFile, formData).toPromise();
 
       this.isCheckingAccordConsistency = false;
 
-      console.log('✅ RESULT:', result);
-      console.log('🔥 anomalies_regles:', result.anomalies_regles);
-      console.log('🔥 anomalies_ia:', result.anomalies_ia);
+      console.log('✅ RÉSULTAT COMPLET:', result);
 
-      // ✅ MAPPING CORRECT BACKEND → FRONTEND
-      this.accordVsFormAnomalies = (result.anomalies_regles || []).map((a: any) => ({
-        priority: a.priority || 'MEDIUM',
-        title: a.description,
-        description: a.description,
-        details: a.details || '',
-      }));
+      // ============================================================
+      // 📊 SECTION 1 : ANALYSE DE L'ACCORD (NOUVEAU)
+      // ============================================================
+      if (result.accord_analysis) {
+        console.log('📄 ACCORD ANALYSIS:', result.accord_analysis);
 
-      this.formAnomalies = (result.anomalies_ia || []).map((a: any) => ({
-        priority: a.priority || 'MEDIUM',
-        title: a.probleme || a.description,
-        description: a.pourquoi,
-        field: a.champ,
-        actual_value: a.valeur_trouvee,
-        expected_max: a.valeur_attendue
-      }));
+        // Stocker les anomalies de l'accord
+        this.accordAnomalies = result.accord_analysis.issues || [];
+        this.accordScore = result.accord_analysis.score;
+        this.accordExtracted = result.accord_analysis.extracted;
 
-      this.formAnalysis = {
-        score: result.score || 0,
-        summary: result.conclusion || '',
-        recommendations: []
-      };
+        // Afficher un résumé dans la console
+        console.log(`📊 Analyse accord: Score ${this.accordScore} - ${this.accordAnomalies.length} anomalie(s)`);
 
-      const totalAnomalies =
-        (result.anomalies_regles?.length || 0) +
-        (result.anomalies_ia?.length || 0);
+        // Optionnel : afficher une alerte si l'accord a des anomalies
+        if (this.accordAnomalies.length > 0) {
+          console.warn(`⚠️ L'accord contient ${this.accordAnomalies.length} anomalies`);
+        }
+      }
 
-      console.log('🚨 TOTAL ANOMALIES:', totalAnomalies);
+      // ============================================================
+      // 📊 SECTION 2 : COMPARAISON (inchangée)
+      // ============================================================
+      if (result.comparison) {
+        console.log('🔍 COMPARAISON:', result.comparison);
+
+        // Mapping des anomalies de comparaison
+        this.accordVsFormAnomalies = (result.comparison.anomalies_regles || []).map((a: any) => ({
+          priority: a.priority || 'MEDIUM',
+          title: a.description,
+          description: a.description,
+          details: a.details || '',
+        }));
+
+        this.formAnomalies = (result.comparison.anomalies_ia || []).map((a: any) => ({
+          priority: a.priority || 'MEDIUM',
+          title: a.probleme || a.description,
+          description: a.pourquoi,
+          field: a.champ,
+          actual_value: a.valeur_trouvee,
+          expected_max: a.valeur_attendue
+        }));
+
+        this.formAnalysis = {
+          score: result.comparison.score || 0,
+          summary: result.comparison.conclusion || '',
+          recommendations: []
+        };
+      }
+
+      const totalAnomalies = (result.comparison?.total_anomalies || 0) + (this.accordAnomalies?.length || 0);
 
       if (totalAnomalies > 0) {
         this.showError(`🚨 ${totalAnomalies} anomalie(s) détectée(s) !`);
 
-        if (this.accordVsFormAnomalies.length > 0) {
+        if (this.accordAnomalies?.length > 0) {
+          this.showAccordAnomalies(this.accordAnomalies);
+        }
+
+        if (this.accordVsFormAnomalies?.length > 0) {
           this.showAccordVsFormAnomalies(this.accordVsFormAnomalies);
         }
 
-        if (this.formAnomalies.length > 0) {
+        if (this.formAnomalies?.length > 0) {
           setTimeout(() => {
             this.showFormAnomalies(this.formAnomalies);
           }, 500);
         }
-
       } else {
         this.showSuccess('✅ Aucune anomalie détectée !');
       }
 
     } catch (err) {
       this.isCheckingAccordConsistency = false;
-      console.error('❌ ERROR:', err);
-      this.showError('Erreur lors du test');
+      console.error('❌ ERREUR:', err);
+      this.showError('Erreur lors de l\'analyse');
     }
+  }
+
+  // ✅ Nouvelle méthode pour afficher les anomalies de l'accord
+  showAccordAnomalies(anomalies: any[]) {
+    const critical = anomalies.filter(a => a.severite === 'critique');
+    const major = anomalies.filter(a => a.severite === 'majeure');
+    const minor = anomalies.filter(a => a.severite === 'mineure');
+
+    let message = '📄 ANOMALIES DANS L\'ACCORD:\n';
+
+    if (critical.length) {
+      message += `\n🔴 CRITIQUES (${critical.length}):\n`;
+      critical.forEach(a => {
+        message += `  - ${a.description}\n`;
+        if (a.champ_concerne) message += `    Champ: ${a.champ_concerne}\n`;
+      });
+    }
+
+    if (major.length) {
+      message += `\n🟠 MAJEURES (${major.length}):\n`;
+      major.forEach(a => {
+        message += `  - ${a.description}\n`;
+      });
+    }
+
+    if (minor.length) {
+      message += `\n🟡 MINEURES (${minor.length}):\n`;
+      minor.forEach(a => {
+        message += `  - ${a.description}\n`;
+      });
+    }
+
+    this.showWarning(message);
   }
   // Ajoutez ces méthodes d'affichage
 
@@ -2405,5 +2510,23 @@ export class AddNote implements OnInit {
     }
 
     console.groupEnd();
+  }
+
+
+  get totalAnomalies(): number {
+    return this.accordVsFormAnomalies.length + this.formAnomalies.length;
+  }
+
+  getPriorityClass(priority: string): string {
+    switch (priority) {
+      case 'CRITICAL':
+        return 'anomaly-critical';
+      case 'HIGH':
+        return 'anomaly-high';
+      case 'MEDIUM':
+        return 'anomaly-medium';
+      default:
+        return 'anomaly-low';
+    }
   }
 }

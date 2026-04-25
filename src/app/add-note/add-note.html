@@ -764,33 +764,90 @@
   </div>
 </div>
 <!-- ===== RÉSULTATS DE L'ANALYSE ===== -->
-<div class="row mt-4" *ngIf="accordVsFormAnomalies.length > 0 || formAnomalies.length > 0">
+<div class="row mt-4" *ngIf="accordAnomalies.length > 0 || accordVsFormAnomalies.length > 0 || formAnomalies.length > 0">
   <div class="col-12">
-    <div class="card shadow-sm">
-      <div class="card-header bg-gradient-primary text-white">
+    <div class="card shadow-sm border-0 rounded-3 overflow-hidden">
+      <div class="card-header bg-gradient-primary text-white py-3">
         <div class="d-flex align-items-center justify-content-between">
           <div>
             <i class="bi bi-shield-check me-2"></i>
             <strong>Résultats de l'analyse IA</strong>
           </div>
-          <div class="badge bg-light text-dark">
-            {{ accordVsFormAnomalies.length + formAnomalies.length }} anomalie(s)
+          <div class="badge bg-light text-dark px-3 py-2 rounded-pill">
+            {{ accordAnomalies.length + accordVsFormAnomalies.length + formAnomalies.length }} anomalie(s)
           </div>
         </div>
       </div>
       <div class="card-body p-0">
         
-        <!-- ANOMALIES ACCORD vs FORMULAIRE -->
-        <div *ngIf="accordVsFormAnomalies.length > 0" class="border-bottom">
-          <div class="bg-light p-3">
-            <h6 class="mb-0 text-primary">
+        <!-- ============================================================ -->
+        <!-- SECTION 1 : ANOMALIES DE L'ACCORD -->
+        <!-- ============================================================ -->
+        <div *ngIf="accordAnomalies.length > 0" class="border-bottom">
+          <div class="bg-light p-3 border-bottom">
+            <h6 class="mb-0 text-danger">
               <i class="bi bi-file-earmark-text me-2"></i>
+              📄 Anomalies dans l'accord ({{ accordAnomalies.length }})
+            </h6>
+            <small class="text-muted">Problèmes détectés directement dans le document d'accord</small>
+          </div>
+          <div class="p-3">
+            <div *ngFor="let anomaly of accordAnomalies; let i = index" 
+                 class="alert mb-2 p-3 rounded-3"
+                 [ngClass]="{
+                   'alert-danger': anomaly.severite === 'critique',
+                   'alert-warning': anomaly.severite === 'majeure',
+                   'alert-info': anomaly.severite === 'mineure'
+                 }">
+              <div class="d-flex align-items-start">
+                <div class="me-3">
+                  <i *ngIf="anomaly.severite === 'critique'" class="bi bi-x-octagon-fill fs-4"></i>
+                  <i *ngIf="anomaly.severite === 'majeure'" class="bi bi-exclamation-triangle-fill fs-4"></i>
+                  <i *ngIf="anomaly.severite === 'mineure'" class="bi bi-info-circle-fill fs-4"></i>
+                </div>
+                <div class="flex-grow-1">
+                  <div class="fw-bold">{{ anomaly.description }}</div>
+                  <div class="small mt-1 text-muted" *ngIf="anomaly.categorie">
+                    <i class="bi bi-tag me-1"></i> Catégorie: {{ anomaly.categorie }}
+                  </div>
+                  <div class="small mt-1" *ngIf="anomaly.champ_concerne">
+                    <i class="bi bi-file-text me-1"></i> Champ: {{ anomaly.champ_concerne }}
+                  </div>
+                  <div class="small mt-1" *ngIf="anomaly.valeur_detectee">
+                    <i class="bi bi-eye me-1"></i> Valeur détectée: <code>{{ anomaly.valeur_detectee }}</code>
+                  </div>
+                  <div class="small mt-1" *ngIf="anomaly.rule_id">
+                    <i class="bi bi-hash me-1"></i> Règle: {{ anomaly.rule_id }}
+                  </div>
+                </div>
+                <div>
+                  <span class="badge" [ngClass]="{
+                    'bg-danger': anomaly.severite === 'critique',
+                    'bg-warning text-dark': anomaly.severite === 'majeure',
+                    'bg-info': anomaly.severite === 'mineure'
+                  }">
+                    {{ anomaly.severite | uppercase }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- ============================================================ -->
+        <!-- SECTION 2 : COMPARAISON ACCORD vs FORMULAIRE -->
+        <!-- ============================================================ -->
+        <div *ngIf="accordVsFormAnomalies.length > 0" class="border-bottom">
+          <div class="bg-light p-3 border-bottom">
+            <h6 class="mb-0 text-primary">
+              <i class="bi bi-arrow-left-right me-2"></i>
               🔍 Comparaison Accord / Formulaire ({{ accordVsFormAnomalies.length }})
             </h6>
+            <small class="text-muted">Incohérences entre l'accord de mission et le formulaire de note de frais</small>
           </div>
           <div class="p-3">
             <div *ngFor="let anomaly of accordVsFormAnomalies; let i = index" 
-                 class="alert mb-2 p-3"
+                 class="alert mb-2 p-3 rounded-3"
                  [ngClass]="{
                    'alert-danger': anomaly.priority === 'CRITICAL',
                    'alert-warning': anomaly.priority === 'HIGH',
@@ -809,8 +866,11 @@
                   <div class="small mt-1" *ngIf="anomaly.details">
                     <i class="bi bi-file-text me-1"></i> {{ anomaly.details }}
                   </div>
-                  <div class="small mt-1" *ngIf="anomaly.similarity">
-                    <i class="bi bi-graph-up me-1"></i> Similarité: {{ (anomaly.similarity * 100).toFixed(0) }}%
+                  <div class="small mt-1" *ngIf="anomaly.valeur_trouvee">
+                    <i class="bi bi-eye me-1"></i> Valeur trouvée: <code>{{ anomaly.valeur_trouvee }}</code>
+                  </div>
+                  <div class="small mt-1" *ngIf="anomaly.valeur_attendue">
+                    <i class="bi bi-check-circle me-1"></i> Valeur attendue: <code>{{ anomaly.valeur_attendue }}</code>
                   </div>
                 </div>
                 <div>
@@ -828,17 +888,20 @@
           </div>
         </div>
 
-        <!-- ANOMALIES DÉTECTÉES PAR L'IA (FORMULAIRE) -->
+        <!-- ============================================================ -->
+        <!-- SECTION 3 : ANALYSE IA DU FORMULAIRE -->
+        <!-- ============================================================ -->
         <div *ngIf="formAnomalies.length > 0">
           <div class="bg-light p-3 border-bottom">
             <h6 class="mb-0 text-success">
               <i class="bi bi-robot me-2"></i>
               🤖 Analyse IA du formulaire ({{ formAnomalies.length }})
             </h6>
+            <small class="text-muted">Anomalies détectées par l'intelligence artificielle</small>
           </div>
           <div class="p-3">
             <div *ngFor="let anomaly of formAnomalies; let i = index" 
-                 class="alert mb-2 p-3"
+                 class="alert mb-2 p-3 rounded-3"
                  [ngClass]="{
                    'alert-danger': anomaly.priority === 'CRITICAL',
                    'alert-warning': anomaly.priority === 'HIGH',
@@ -847,16 +910,19 @@
                  }">
               <div class="d-flex align-items-start">
                 <div class="me-3">
-                  <i class="bi bi-calculator-fill fs-4"></i>
+                  <i class="bi bi-cpu fs-4"></i>
                 </div>
                 <div class="flex-grow-1">
                   <div class="fw-bold">{{ anomaly.title || anomaly.description }}</div>
                   <div class="small mt-1" *ngIf="anomaly.field">
-                    <i class="bi bi-tag me-1"></i> Champ: {{ anomaly.field }}
+                    <i class="bi bi-tag me-1"></i> Champ: <code>{{ anomaly.field }}</code>
                   </div>
                   <div class="small mt-1" *ngIf="anomaly.actual_value">
-                    <i class="bi bi-cash me-1"></i> Valeur: {{ anomaly.actual_value }}
+                    <i class="bi bi-cash me-1"></i> Valeur: <code>{{ anomaly.actual_value }}</code>
                     <span *ngIf="anomaly.expected_max" class="text-muted"> (max attendu: {{ anomaly.expected_max }})</span>
+                  </div>
+                  <div class="small mt-1 text-muted" *ngIf="anomaly.description">
+                    <i class="bi bi-chat me-1"></i> {{ anomaly.description }}
                   </div>
                 </div>
                 <div>
@@ -874,9 +940,11 @@
           </div>
         </div>
 
+        <!-- ============================================================ -->
         <!-- RÉSUMÉ ET RECOMMANDATIONS -->
+        <!-- ============================================================ -->
         <div *ngIf="formAnalysis" class="border-top p-3 bg-light">
-          <div class="row">
+          <div class="row align-items-center">
             <div class="col-md-8">
               <h6 class="mb-2">
                 <i class="bi bi-clipboard-data me-2"></i>
@@ -889,7 +957,7 @@
                 <div>
                   <h6 class="mb-2">
                     <i class="bi bi-star-fill me-2 text-warning"></i>
-                    Score
+                    Score de confiance
                   </h6>
                   <div class="display-6 fw-bold" [ngClass]="{
                     'text-success': formAnalysis.score >= 80,
@@ -913,7 +981,7 @@
             </div>
           </div>
           
-          <!-- RECOMMANDATIONS -->
+          <!-- RECOMMANDATIONS (optionnel) -->
           <div *ngIf="formAnalysis.recommendations && formAnalysis.recommendations.length > 0" class="mt-3">
             <hr>
             <h6 class="mb-2">
@@ -1065,6 +1133,35 @@
       </div>
     </div>
   </div>
+
+  <!-- ===== POPUP DE CHARGEMENT POUR SOUMISSION ===== -->
+<div class="submit-loading-overlay" *ngIf="showSubmitLoading">
+  <div class="submit-loading-card">
+    <!-- Icône animée -->
+    <div class="submit-loading-icon">
+      <i class="feather icon-loader"></i>
+    </div>
+
+    <!-- Titre -->
+    <h4 class="submit-loading-title">Traitement en cours</h4>
+
+    <!-- Message dynamique -->
+    <p class="submit-loading-message">
+      {{ submitLoadingMessage }}
+    </p>
+
+    <!-- Barre de progression animée -->
+    <div class="submit-loading-progress">
+      <div class="submit-loading-progress-bar"></div>
+    </div>
+
+    <!-- Message d'attente supplémentaire -->
+    <p class="submit-loading-note">
+      <i class="feather icon-info"></i>
+      Merci de patienter, cela peut prendre quelques secondes...
+    </p>
+  </div>
+</div>
 </main>
 <app-chatbot *ngIf="showChatbot" position="bottom-right" [autoOpen]="false" (messageSent)="onChatMessageSent($event)"
   (chatbotClosed)="onChatbotClosed()">

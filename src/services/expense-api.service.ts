@@ -476,49 +476,74 @@ export class ExpenseApiService {
 
 
   // Dans ExpenseApiService
-  analyzeAccord(file: File): Observable<any> {
-    const formData = new FormData();
-    formData.append('file', file);
-    return this.http.post('http://localhost:8888/api/ai/analyze-accord', formData);
+analyzeAccord(file: File): Observable<any> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return this.http.post('http://localhost:8888/api/ai/analyze-accord', formData);
+}
+analyzeCrossCheck(payload: any): Observable<any> {
+  return this.http.post(
+    'http://localhost:8888/analyze-cross-check',
+    payload,
+    this.getHeadersWithEmployeeId()
+  );
+}
+
+
+
+compareAccordWithForm(accordFile: File, formData: any): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
   }
-  analyzeCrossCheck(payload: any): Observable<any> {
-    return this.http.post(
-      'http://localhost:8888/analyze-cross-check',
-      payload,
-      this.getHeadersWithEmployeeId()
-    );
+
+  // Construire un objet complet avec les lignes détaillées
+  const enrichedFormData = {
+    ...formData,
+    expenseLines: formData.expenseLines.map((line: any) => ({
+      ...line,
+      // Ajouter tous les champs dynamiques (ils sont déjà dans line via le formulaire)
+      // Le backend Python recevra tout
+    }))
+  };
+
+  const formDataToSend = new FormData();
+  formDataToSend.append('file', accordFile);
+  formDataToSend.append('formData', JSON.stringify(enrichedFormData));
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/compare-accord-form`,
+    formDataToSend,
+    { headers: headers }
+  );
+}
+
+// Dans expense-api.service.ts
+compareAccordWithFormFull(accordFile: File, formData: any): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+  
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
   }
-
-
-
-  compareAccordWithForm(accordFile: File, formData: any): Observable<any> {
-    const token = this.getToken();
-    const employeeId = this.getEmployeeId();
-    let headers = new HttpHeaders({
-      'Authorization': `Bearer ${token}`
-    });
-    if (employeeId) {
-      headers = headers.set('X-Employee-Id', employeeId);
-    }
-
-    // Construire un objet complet avec les lignes détaillées
-    const enrichedFormData = {
-      ...formData,
-      expenseLines: formData.expenseLines.map((line: any) => ({
-        ...line,
-        // Ajouter tous les champs dynamiques (ils sont déjà dans line via le formulaire)
-        // Le backend Python recevra tout
-      }))
-    };
-
-    const formDataToSend = new FormData();
-    formDataToSend.append('file', accordFile);
-    formDataToSend.append('formData', JSON.stringify(enrichedFormData));
-
-    return this.http.post<any>(
-      `${this.BASE_URL}/ai/compare-accord-form`,
-      formDataToSend,
-      { headers: headers }
-    );
-  }
+  
+  const formDataToSend = new FormData();
+  formDataToSend.append('file', accordFile);
+  formDataToSend.append('form_data', JSON.stringify(formData));
+  
+  // ✅ Utiliser le nouvel endpoint unique
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/analyze-full`,
+    formDataToSend,
+    { headers: headers }
+  );
+}
 }

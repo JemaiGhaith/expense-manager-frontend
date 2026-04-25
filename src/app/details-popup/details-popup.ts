@@ -67,6 +67,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   isAnalyzingAccord = false;
   aiAnalysisResult: any = null;
   showLoadingPopup = false;
+  userDetails: any;
 
   constructor(
     private http: HttpClient,
@@ -188,7 +189,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     this.isAnalyzingAccord = false;
     this.showLoadingPopup = false;
   }
-  
+
   // ✅ QUAND LA POPUP SE FERME → RÉINITIALISER
   if (changes['show'] && !this.show) {
     console.log('🚪 Popup fermée - Nettoyage complet');
@@ -432,14 +433,17 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   /**
    * ✅ Charge les détails de la note
    */
+  formattedAi: any = null;
   loadNoteDetails(): void {
     if (!this.note?.id) {
       console.warn('⚠️ DetailsPopup - Aucune note à charger');
       return;
     }
      this.aiAnalysisResult = null;
+
   this.isAnalyzingAccord = false;
   this.showLoadingPopup = false;
+
     this.loading = true;
     this.resetFilters();
 
@@ -908,7 +912,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  getEmployeeName(): string {
+ getEmployeeName(): string {
     if (!this.note?.employeeId) return '';
     return this.users[this.note.employeeId] || `Employé ${this.note.employeeId}`;
   }
@@ -1125,8 +1129,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   // =============================DOUBLONS IA=================================================
 
 
-  // ✅ Nouvelle méthode
-  loadDuplicateAlerts(): void {
+ loadDuplicateAlerts(): void {
     if (!this.note?.id) return;
 
     this.loadingDuplicates = true;
@@ -1381,25 +1384,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     return Object.keys(this.aiAnalysisResult.extracted);
   }
 
-  // ✅ Formater la valeur extraite correctement
-  formatExtractedValue(value: any): string {
-    if (value === null || value === undefined) return '—';
-    if (Array.isArray(value)) {
-      if (value.length === 0) return '—';
-      return value.join(', ');
-    }
-    if (typeof value === 'object') {
-      try {
-        return JSON.stringify(value);
-      } catch {
-        return '—';
-      }
-    }
-    // Pour les booléens
-    if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
-    return value.toString();
-  }
-
+  
   // ✅ Formater le label des champs (plus lisible)
   formatFieldLabel(key: string): string {
     const labels: Record<string, string> = {
@@ -1436,4 +1421,561 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     // Optionnel : annuler la requête HTTP en cours
     // Tu peux ajouter un AbortController si nécessaire
   }
+
+
+// Ajouter ces propriétés avec les autres dans la classe DetailsPopup
+isAnalyzingFull = false;
+analysisResult: any = null;
+accordVsFormAnomalies: any[] = [];
+formAnomalies: any[] = [];
+formAnalysis: any = null;
+
+// Construire le formData à partir des données de la note
+private buildFormDataForAnalysis(): any {
+  // Récupérer les lignes de frais depuis allLines
+  const expenseLines = this.allLines.map((line, index) => {
+    // ✅ Copier toutes les propriétés de line
+    const lineData: any = { ...line };
+    
+    // Ajouter l'index
+    lineData.index = index;
+    
+    // Ajouter le nom de la catégorie
+    lineData.categoryName = this.getCategoryName(line.categoryId);
+    
+    // Supprimer les champs inutiles pour l'API
+    delete lineData.id;
+    delete lineData.expenseNoteId;
+    delete lineData.justificatifPath;
+    delete lineData.dynamicFields;
+    delete lineData.isAnomalyDepense;
+    delete lineData.anomalyExpenseMessage;
+    
+    // Nettoyer les valeurs vides
+    Object.keys(lineData).forEach(key => {
+      if (lineData[key] === null || lineData[key] === undefined || lineData[key] === '') {
+        delete lineData[key];
+      }
+    });
+    
+    return lineData;
+  });
+  
+  // Récupérer toutes les dates de dépenses
+  const expenseDates = this.allLines
+    .map(line => line.expenseDate)
+    .filter(d => d && d !== null && d !== undefined);
+  
+  // Récupérer le nom du projet
+  const projectName = this.getProjectName(this.note?.projectId || 0);
+  
+  // Récupérer le matricule de l'employé
+  const employeeMatricule = this.getEmployeeMatricule();
+  
+  // Récupérer le nom de l'employé
+  const employeeName = this.getEmployeeName();
+  
+  return {
+    employeeId: this.note?.employeeId || '',
+    employeeName: employeeName,
+    employeeMatricule: employeeMatricule,
+    projectId: this.note?.projectId,
+    projectName: projectName,
+    projectDepartment: this.getProjectDepartment(this.note?.projectId || 0),
+    noteDescription: this.note?.noteDescription || '',
+    expenseDates: expenseDates,
+    expenseLines: expenseLines
+  };
+}
+
+// Récupérer le matricule de l'employé
+private getEmployeeMatricule(): string {
+  const employeeId = this.note?.employeeId;
+  if (employeeId && this.userDetails[employeeId]) {
+    const user = this.userDetails[employeeId];
+    return (user as any)?.matricule || 
+           (user as any)?.employeeMatricule || 
+           (user as any)?.attributes?.matricule ||
+           'Non renseigné';
+  }
+  return 'Non renseigné';
+}
+
+// Récupérer le département du projet
+private getProjectDepartment(projectId: number): string {
+  const project = this.projects.find(p => p.id === projectId);
+  if (project) {
+    return (project as any)?.departmentName || 
+           (project as any)?.department?.name || 
+           (project as any)?.department ||
+           '';
+  }
+  return '';
+}
+
+
+
+
+
+
+
+/*====================================================*/
+// Propriétés à ajouter dans la classe
+parsedAiAnalysis: any = null;
+showAiAnalysis: boolean = false;
+activeAiTab: string = 'anomalies';
+
+// Méthodes pour gérer l'analyse IA
+
+/**
+ * Parse et affiche l'analyse IA depuis le string JSON
+ */
+loadAiAnalysis(): void {
+  if (!this.note?.aiAnalysisResult) {
+    this.parsedAiAnalysis = null;
+    this.showAiAnalysis = false;
+    return;
+  }
+  
+  try {
+    // Parser le string JSON
+    this.parsedAiAnalysis = JSON.parse(this.note.aiAnalysisResult);
+    this.showAiAnalysis = true;
+    console.log('✅ Analyse IA parsée avec succès', this.parsedAiAnalysis);
+  } catch (error) {
+    console.error('❌ Erreur lors du parsing de aiAnalysisResult:', error);
+    this.parsedAiAnalysis = null;
+    this.showAiAnalysis = false;
+  }
+}
+
+
+
+/**
+ * Récupère les anomalies (regles + ia)
+ */
+getAiAnomalies(): any[] {
+  if (!this.parsedAiAnalysis) return [];
+  
+  const anomalies = [];
+  
+  // Anomalies des règles (comparison.anomalies_regles)
+  if (this.parsedAiAnalysis.comparison?.anomalies_regles) {
+    anomalies.push(...this.parsedAiAnalysis.comparison.anomalies_regles);
+  }
+  
+  // Anomalies IA (comparison.anomalies_ia)
+  if (this.parsedAiAnalysis.comparison?.anomalies_ia) {
+    anomalies.push(...this.parsedAiAnalysis.comparison.anomalies_ia);
+  }
+  
+  return anomalies;
+}
+
+/**
+ * Récupère le score global (0-100)
+ */
+getAiScore(): number {
+  if (!this.parsedAiAnalysis) return 0;
+  
+  // Score depuis accord_analysis
+  if (this.parsedAiAnalysis.accord_analysis?.score) {
+    return this.parsedAiAnalysis.accord_analysis.score;
+  }
+  
+  // Score depuis comparison (inversé si entre 0-1)
+  if (this.parsedAiAnalysis.comparison?.score !== undefined) {
+    const score = this.parsedAiAnalysis.comparison.score;
+    if (score <= 1) {
+      return Math.round((1 - score) * 100);
+    }
+    return score;
+  }
+  
+  return 0;
+}
+
+/**
+ * Récupère le niveau de risque
+ */
+getAiRiskLevel(): string {
+  if (!this.parsedAiAnalysis) return 'INCONNU';
+  return this.parsedAiAnalysis.comparison?.niveau_risque || 'INCONNU';
+}
+
+/**
+ * Récupère la classe CSS pour le risque
+ */
+getAiRiskClass(): string {
+  const level = this.getAiRiskLevel();
+  switch (level) {
+    case 'FAIBLE': return 'risk-low';
+    case 'MOYEN': return 'risk-medium';
+    case 'CRITIQUE': return 'risk-critical';
+    default: return 'risk-unknown';
+  }
+}
+
+/**
+ * Récupère la couleur du score
+ */
+getAiScoreColor(): string {
+  const score = this.getAiScore();
+  if (score >= 70) return '#28a745';
+  if (score >= 40) return '#ffc107';
+  return '#dc3545';
+}
+
+/**
+ * Récupère le total d'anomalies
+ */
+getTotalAnomalies(): number {
+  if (!this.parsedAiAnalysis) return 0;
+  return this.parsedAiAnalysis.comparison?.total_anomalies || 0;
+}
+
+/**
+ * Récupère les données extraites de l'accord
+ */
+getExtractedAccord(): any {
+  if (!this.parsedAiAnalysis) return null;
+  return this.parsedAiAnalysis.comparison?.extracted_accord || null;
+}
+
+/**
+ * Récupère la conclusion
+ */
+getAiConclusion(): string {
+  if (!this.parsedAiAnalysis) return '';
+  return this.parsedAiAnalysis.comparison?.conclusion || '';
+}
+
+/**
+ * Vérifie si l'accord a une anomalie
+ */
+hasAccordAnomaly(): boolean {
+  if (!this.parsedAiAnalysis) return false;
+  return this.parsedAiAnalysis.accord_analysis?.anomaly === true;
+}
+
+/**
+ * Récupère les issues de l'accord
+ */
+getAccordIssues(): any[] {
+  if (!this.parsedAiAnalysis) return [];
+  return this.parsedAiAnalysis.accord_analysis?.issues || [];
+}
+
+/**
+ * Classe de priorité pour une anomalie
+ */
+getPriorityClass(priority: string): string {
+  if (!priority) return 'priority-med';
+  const p = priority.toUpperCase();
+  if (p === 'CRITICAL') return 'priority-critical';
+  if (p === 'HIGH') return 'priority-high';
+  if (p === 'MEDIUM') return 'priority-med';
+  if (p === 'LOW') return 'priority-low';
+  return 'priority-med';
+}
+
+/**
+ * Label de catégorie
+ */
+getCategoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    'identite': 'Identité',
+    'dates': 'Dates',
+    'projet': 'Projet',
+    'financier': 'Financier',
+    'departement': 'Département',
+    'coherence_globale': 'Cohérence',
+    'semantic': 'Sémantique'
+  };
+  return labels[category?.toLowerCase()] || category || 'Général';
+}
+
+/**
+ * Icône de catégorie
+ */
+getCategoryIcon(category: string): string {
+  const icons: Record<string, string> = {
+    'identite': 'icon-user',
+    'dates': 'icon-calendar',
+    'projet': 'icon-briefcase',
+    'financier': 'icon-dollar-sign',
+    'departement': 'icon-layers'
+  };
+  return icons[category?.toLowerCase()] || 'icon-alert-circle';
+}
+
+/**
+ * Formate les champs extraits
+ */
+getExtractedFields(): { key: string; label: string; value: string }[] {
+  const extracted = this.getExtractedAccord();
+  if (!extracted) return [];
+  
+  const excludeKeys = ['raw_text_excerpt', 'countries_detected', 'phone_codes_detected', 'placeholders_detected'];
+  const labels: Record<string, string> = {
+    'document_type': 'Type document',
+    'employe_nom': 'Employé',
+    'matricule': 'Matricule',
+    'departement': 'Département',
+    'poste': 'Poste',
+    'mission_intitule': 'Mission',
+    'mission_objectif': 'Objectif',
+    'mission_lieu': 'Lieu',
+    'mission_date_debut': 'Début mission',
+    'mission_date_fin': 'Fin mission',
+    'validation_date': 'Date validation',
+    'responsable_nom': 'Responsable',
+    'responsable_fonction': 'Fonction',
+    'entreprise_nom': 'Entreprise',
+    'signature_presente': 'Signature',
+    'cachet_present': 'Cachet'
+  };
+  
+  return Object.keys(extracted)
+    .filter(key => !excludeKeys.includes(key) && extracted[key] !== null && extracted[key] !== '')
+    .map(key => ({
+      key,
+      label: labels[key] || key.replace(/_/g, ' '),
+      value: this.formatExtractedValue(extracted[key])
+    }));
+}
+
+
+
+
+/**
+ * Parse le JSON stocké dans aiAnalysisResult
+ */
+getParsedAiAnalysis(): any {
+  if (!this.note?.aiAnalysisResult) return null;
+  
+  // Si déjà parsé, retourner le cache
+  if (this.parsedAiAnalysis) return this.parsedAiAnalysis;
+  
+  try {
+    // Parser le string JSON
+    this.parsedAiAnalysis = JSON.parse(this.note.aiAnalysisResult);
+    console.log('✅ Analyse IA parsée avec succès', this.parsedAiAnalysis);
+    return this.parsedAiAnalysis;
+  } catch (error) {
+    console.error('❌ Erreur parsing:', error);
+    return null;
+  }
+}
+
+// Vérifier si l'analyse existe
+hasAiAnalysis(): boolean {
+  return this.getParsedAiAnalysis() !== null;
+}
+
+
+
+activeTab: string = 'anomalies'; // 'anomalies', 'extracted', 'conclusion'
+
+/**
+ * Récupère la liste des champs extraits formatés
+ */
+getExtractedFieldsList(): { label: string; value: string }[] {
+  const extracted = this.getParsedAiAnalysis()?.comparison?.extracted_accord;
+  if (!extracted) return [];
+  
+  const labels: Record<string, string> = {
+    'document_type': 'Type document',
+    'employe_nom': 'Employé',
+    'matricule': 'Matricule',
+    'departement': 'Département',
+    'poste': 'Poste',
+    'mission_intitule': 'Mission',
+    'mission_objectif': 'Objectif',
+    'mission_projet': 'Projet',
+    'mission_lieu': 'Lieu',
+    'mission_date_debut': 'Début mission',
+    'mission_date_fin': 'Fin mission',
+    'validation_date': 'Date validation',
+    'responsable_nom': 'Responsable',
+    'responsable_fonction': 'Fonction',
+    'entreprise_nom': 'Entreprise',
+    'signature_presente': 'Signature',
+    'cachet_present': 'Cachet'
+  };
+  
+  const excludeKeys = ['raw_text_excerpt', 'countries_detected', 'phone_codes_detected', 'placeholders_detected'];
+  
+  return Object.keys(extracted)
+    .filter(key => !excludeKeys.includes(key) && extracted[key] !== null && extracted[key] !== '')
+    .map(key => ({
+      label: labels[key] || key.replace(/_/g, ' '),
+      value: this.formatExtractedValue(extracted[key])
+    }));
+}
+
+/**
+ * Formate une valeur extraite
+ */
+formatExtractedValue(value: any): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? '✅ Oui' : '❌ Non';
+  if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value.toString();
+}
+
+
+/**
+ * Récupère les anomalies CRITICAL
+ */
+getCriticalAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'CRITICAL');
+}
+
+/**
+ * Récupère les anomalies HIGH
+ */
+getHighAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'HIGH');
+}
+
+/**
+ * Récupère les anomalies MEDIUM
+ */
+getMediumAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'MEDIUM');
+}
+
+/**
+ * Récupère les anomalies LOW
+ */
+getLowAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'LOW');
+}
+
+/**
+ * Récupère les top 3 anomalies (priorité CRITICAL > HIGH > autres)
+ */
+getTopAnomalies(): any[] {
+  const all = this.getAllAnomalies();
+  return all.slice(0, 3);
+}
+/**
+ * Récupère toutes les anomalies et les trie par priorité
+ * Ordre: CRITICAL → HIGH → MEDIUM → LOW
+ */
+getAllAnomalies(): any[] {
+  const analysis = this.getParsedAiAnalysis();
+  if (!analysis) return [];
+  
+  const regles = analysis.comparison?.anomalies_regles || [];
+  const ia = analysis.comparison?.anomalies_ia || [];
+  const all = [...regles, ...ia];
+  
+  // Définir l'ordre des priorités
+  const priorityOrder: Record<string, number> = {
+    'CRITICAL': 0,
+    'HIGH': 1,
+    'MEDIUM': 2,
+    'LOW': 3
+  };
+  
+  // Trier par priorité
+  return all.sort((a, b) => {
+    const priorityA = a.priority?.toUpperCase() || 'MEDIUM';
+    const priorityB = b.priority?.toUpperCase() || 'MEDIUM';
+    const orderA = priorityOrder[priorityA] ?? 2;
+    const orderB = priorityOrder[priorityB] ?? 2;
+    return orderA - orderB;
+  });
+}
+
+
+/**
+ * Nombre total d'anomalies
+ */
+getTotalAnomaliesCount(): number {
+  return this.getAllAnomalies().length;
+}
+
+/**
+ * Titre de l'anomalie
+ */
+getAnomalyTitle(anomaly: any): string {
+  if (anomaly.category === 'identite') return 'Incohérence identité';
+  if (anomaly.category === 'dates') return 'Problème de dates';
+  if (anomaly.category === 'projet') return 'Projet incorrect';
+  if (anomaly.category === 'departement') return 'Département incorrect';
+  if (anomaly.category === 'financier') return 'Montant anormal';
+  if (anomaly.category === 'semantic') return 'Incohérence sémantique';
+  if (anomaly.category === 'coherence_globale') return 'Incohérence globale';
+  return anomaly.category || 'Anomalie détectée';
+}
+
+
+/**
+ * Description courte de l'anomalie
+ */
+getAnomalyShortDescription(anomaly: any): string {
+  if (anomaly.description) {
+    return anomaly.description.length > 80 ? anomaly.description.substring(0, 80) + '...' : anomaly.description;
+  }
+  if (anomaly.probleme) {
+    return anomaly.probleme.length > 80 ? anomaly.probleme.substring(0, 80) + '...' : anomaly.probleme;
+  }
+  return 'Anomalie détectée';
+}
+
+/**
+ * Icône selon la priorité
+ */
+getAnomalyIcon(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'icon-alert-octagon';
+    case 'HIGH': return 'icon-alert-triangle';
+    default: return 'icon-alert-circle';
+  }
+}
+
+/**
+ * Classe CSS pour la priorité
+ */
+getAnomalyPriorityClass(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'priority-critical';
+    case 'HIGH': return 'priority-high';
+    case 'MEDIUM': return 'priority-medium';
+    case 'LOW': return 'priority-low';
+    default: return 'priority-medium';
+  }
+}
+
+/**
+ * Libellé de la priorité
+ */
+getAnomalyPriorityLabel(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'CRITIQUE';
+    case 'HIGH': return 'HAUTE';
+    case 'MEDIUM': return 'MOYENNE';
+    case 'LOW': return 'BASSE';
+    default: return 'MOYENNE';
+  }
+}
+
+/**
+ * Vérifie s'il y a des anomalies d'une certaine priorité
+ */
+hasCriticalAnomalies(): boolean {
+  return this.getCriticalAnomalies().length > 0;
+}
+
+hasHighAnomalies(): boolean {
+  return this.getHighAnomalies().length > 0;
+}
+
+hasMediumAnomalies(): boolean {
+  return this.getMediumAnomalies().length > 0;
+}
 }

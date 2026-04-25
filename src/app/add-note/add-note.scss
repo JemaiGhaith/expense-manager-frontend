@@ -621,3 +621,268 @@
 }
 
 
+.score-circle {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid;
+  background: #f8f9fa;
+}
+
+.score-circle.success {
+  border-color: #d1e7dd;
+  color: #198754;
+}
+
+.score-circle.warning {
+  border-color: #fff3cd;
+  color: #856404;
+}
+
+.score-circle.danger {
+  border-color: #f8d7da;
+  color: #dc3545;
+}
+
+.anomaly-card {
+  padding: 14px;
+  border-radius: 12px;
+  border-left: 4px solid;
+  background: #fafafa;
+}
+
+.anomaly-critical {
+  border-left-color: #dc3545;
+}
+
+.anomaly-high {
+  border-left-color: #fd7e14;
+}
+
+.anomaly-medium {
+  border-left-color: #0dcaf0;
+}
+
+.anomaly-low {
+  border-left-color: #6c757d;
+}
+// Styles pour les cartes d'anomalies
+.alert {
+  transition: all 0.2s ease;
+  
+  &:hover {
+    transform: translateX(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  
+  code {
+    font-size: 0.8rem;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+  }
+}
+
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
+}
+
+// Section headers
+.bg-light {
+  background-color: #f8f9fa !important;
+}
+
+.border-bottom {
+  border-bottom: 1px solid #e9ecef;
+}
+
+// Badges personnalisés
+.badge {
+  font-weight: 500;
+  padding: 0.35rem 0.65rem;
+}
+
+/* ============================================
+   POPUP DE CHARGEMENT POUR SOUMISSION
+   ============================================ */
+
+.submit-loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100000;
+  animation: fadeInOverlay 0.25s ease-out;
+}
+
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(3px);
+  }
+}
+
+.submit-loading-card {
+  background: white;
+  border-radius: 20px;
+  padding: 2rem 2.5rem;
+  text-align: center;
+  min-width: 320px;
+  max-width: 90vw;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  animation: slideUpCard 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+}
+
+@keyframes slideUpCard {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Icône animée */
+.submit-loading-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1.25rem;
+  background: linear-gradient(135deg, #de511a 0%, #f17815 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pulseIcon 1.2s ease-in-out infinite;
+}
+
+.submit-loading-icon i {
+  font-size: 1.75rem;
+  color: white;
+  animation: spinIcon 1s linear infinite;
+}
+
+@keyframes pulseIcon {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0.4);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 10px rgba(222, 81, 26, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(222, 81, 26, 0);
+  }
+}
+
+@keyframes spinIcon {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Titre */
+.submit-loading-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #1e293b;
+}
+
+/* Message */
+.submit-loading-message {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+
+/* Barre de progression */
+.submit-loading-progress {
+  width: 100%;
+  height: 4px;
+  background: #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+
+.submit-loading-progress-bar {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #de511a 0%, #f59e0b 50%, #de511a 100%);
+  border-radius: 10px;
+  animation: loadingProgress 1.2s ease-in-out infinite;
+  background-size: 200% 100%;
+}
+
+@keyframes loadingProgress {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 200% 0%;
+  }
+}
+
+/* Note supplémentaire */
+.submit-loading-note {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+
+.submit-loading-note i {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .submit-loading-card {
+    min-width: 280px;
+    padding: 1.5rem 1.8rem;
+  }
+
+  .submit-loading-icon {
+    width: 50px;
+    height: 50px;
+  }
+
+  .submit-loading-icon i {
+    font-size: 1.5rem;
+  }
+
+  .submit-loading-title {
+    font-size: 1.1rem;
+  }
+
+  .submit-loading-message {
+    font-size: 0.75rem;
+  }
+}
