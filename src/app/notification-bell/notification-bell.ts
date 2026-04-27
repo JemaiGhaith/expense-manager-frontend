@@ -20,10 +20,11 @@ import { NotificationServiceV2, NotificationV2 } from '../../services/notificati
     <div class="notification-panel" *ngIf="showPanel" (click)="$event.stopPropagation()">
       <div class="notification-header">
         <h5><i class="bi bi-bell me-2"></i>Notifications</h5>
-        <button *ngIf="unreadCount > 0" class="btn-mark-all" (click)="markAllAsRead()">
-          Tout marquer comme lu
-        </button>
-        <button class="btn-close" (click)="closePanel()"><i class="bi bi-x-lg"></i></button>
+        <div class="header-actions">
+          <button *ngIf="unreadCount > 0" class="btn-mark-all" (click)="markAllAsRead()">Tout marquer comme lu</button>
+          <button class="btn-view-all" (click)="viewAllNotifications()">Voir tous</button>
+          <button class="btn-close" (click)="closePanel()"><i class="bi bi-x-lg"></i></button>
+        </div>
       </div>
       
       <div class="notification-list">
@@ -469,7 +470,24 @@ import { NotificationServiceV2, NotificationV2 } from '../../services/notificati
         }
       }
     }
-
+.header-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.btn-view-all {
+  background: none;
+  border: none;
+  color: #0d6efd;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s ease;
+  &:hover {
+    text-decoration: underline;
+    color: #0a58ca;
+  }
+}
     /* Animations */
     @keyframes bellPulse {
       0%, 100% { transform: scale(1); }
@@ -637,5 +655,9 @@ viewExpense(event: Event, expenseId: number): void {
   return message.replace(/\d+\.\d{3,}/g, (num) => {
     return parseFloat(num).toFixed(2);
   });
+}
+viewAllNotifications(): void {
+  this.closePanel();
+  this.router.navigate(['/notifications']);
 }
 }

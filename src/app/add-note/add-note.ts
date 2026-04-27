@@ -96,7 +96,8 @@ export class AddNote implements OnInit {
 
   // Store original amounts in base currency (TND) for each line
   private originalAmountsInTND: Map<number, number> = new Map();
-
+  // Dans la classe AddNote, après les autres Maps
+  extractedDataPerLine: Map<number, { ocrText: string; structuredJson: any }> = new Map();
   // Flag to prevent conversion loops
   private isUpdatingAmount = false;
 
@@ -1103,8 +1104,7 @@ export class AddNote implements OnInit {
     this.checkDuplicateIA(file, lineIndex);
     // ✅ NOUVEAU — Lancer l'extraction automatique des champs
     // this.extractAndFillFields(file, lineIndex);
-
-    this.extractAndAnalyze(file, lineIndex);
+    this.extractAndFillFields(file, lineIndex);
   }
 
   extractAndAnalyze(file: File, index: number) {
@@ -1541,11 +1541,11 @@ export class AddNote implements OnInit {
         next: (response: any) => {
           this.isSubmitting = false;
 
-          // ✅ Sauvegarder les doublons en base après soumission réussie
+       /*    // ✅ Sauvegarder les doublons en base après soumission réussie
           const noteId = response?.id || this.editingNoteId;
           if (noteId && (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning)) {
             this.saveDuplicatesToBackend(noteId);
-          }
+          } */
 
           this.showSuccess(
             this.editingNoteId
@@ -1692,19 +1692,25 @@ export class AddNote implements OnInit {
       }
 
       const lineData: any = {
-        id: line.get('id')?.value,
-        categoryId: categoryId,
-        amount: amountInTND,
-        expenseDate: line.get('expenseDate')?.value,
-        description: line.get('description')?.value || '',
-        originalCurrency: this.currentCurrency?.code || 'TND'
-      };
+      id: line.get('id')?.value,
+      categoryId: categoryId,
+      amount: amountInTND,
+      expenseDate: line.get('expenseDate')?.value,
+      description: line.get('description')?.value || '',
+      originalCurrency: this.currentCurrency?.code || 'TND'
+    };
 
-      fields.forEach(field => {
-        const value = line.get(field.fieldName)?.value;
-        console.log(`Ligne ${index} - champ ${field.fieldName} =`, value);
-        lineData[field.fieldName] = value || null;
-      });
+    // ✅ Récupérer les données extraites pour cette ligne
+    const extracted = this.extractedDataPerLine.get(index);
+    if (extracted) {
+      lineData.ocrText = extracted.ocrText;
+      lineData.extractedJson = extracted.structuredJson;
+    }
+
+    fields.forEach(field => {
+      const value = line.get(field.fieldName)?.value;
+      lineData[field.fieldName] = value || null;
+    });
 
       return lineData;
     });
@@ -1877,154 +1883,233 @@ export class AddNote implements OnInit {
   extractionResults: Map<number, Record<string, string>> = new Map();
   // ── Auto-fill : extraire et remplir les champs depuis un justificatif ──
   private extractAndFillFields(file: File, lineIndex: number): void {
-    const line = this.expenseLines.at(lineIndex) as FormGroup;
-    const categoryId = line.get('categoryId')?.value;
+  const line = this.expenseLines.at(lineIndex) as FormGroup;
+  const categoryId = line.get('categoryId')?.value;
 
-    if (!categoryId) {
-      console.log('⏭️ [EXTRACT] Pas de catégorie sélectionnée, skip extraction');
-      return;
-    }
-
-    // Récupérer les noms des champs de cette catégorie + champs standards
-    const categoryFields = this.getCategoryFields(categoryId)
-      .map(f => f.fieldName);
-
-    const standardFields = ['amount', 'expenseDate', 'description'];
-    const allFields = [...new Set([...standardFields, ...categoryFields])];
-
-    console.log(`🤖 [EXTRACT] Extraction pour ligne ${lineIndex}, champs: ${allFields}`);
-    this.isExtractingFields = true;
-
-    this.expenseApi.extractFieldsFromFile(file, allFields).subscribe({
-      next: (result: any) => {
-        this.isExtractingFields = false;
-        console.log('🤖 [EXTRACT] Résultat brut:', JSON.stringify(result));
-
-        const extractedFields: Record<string, string> = result?.fields || {};
-
-        if (Object.keys(extractedFields).length === 0) {
-          console.log('⚠️ [EXTRACT] Aucun champ extrait');
-          return;
-        }
-
-        // Stocker les résultats pour affichage dans le template
-        this.extractionResults.set(lineIndex, extractedFields);
-
-        // Remplir automatiquement les champs non vides
-        this.applyExtractedFields(lineIndex, extractedFields);
-
-        console.log(`✅ [EXTRACT] ${Object.keys(extractedFields).length} champ(s) extrait(s)`);
-        
-      },
-      error: (err) => {
-        this.isExtractingFields = false;
-        console.warn('⚠️ [EXTRACT] Service IA indisponible:', err.message);
-      }
-    });
-    
+  if (!categoryId) {
+    console.log('⏭️ [EXTRACT] Pas de catégorie sélectionnée, skip extraction');
+    return;
   }
+
+  const categoryFields = this.getCategoryFields(categoryId).map(f => f.fieldName);
+  const standardFields = ['amount', 'expenseDate', 'description'];
+  const allFields = [...new Set([...standardFields, ...categoryFields])];
+
+  console.log(`🤖 [EXTRACT] Extraction pour ligne ${lineIndex}, champs: ${allFields}`);
+  this.isExtractingFields = true;
+
+  this.expenseApi.extractFieldsFromFile(file, allFields).subscribe({
+    next: (result: any) => {
+      this.isExtractingFields = false;
+      console.log('🤖 [EXTRACT] Résultat brut:', JSON.stringify(result));
+
+      const extractedFields: Record<string, string> = result?.fields || {};
+      const ocrText: string = result?.ocrText || '';
+      const structuredJson: any = result?.structured || null;
+
+      // ✅ STOCKER OCR + JSON pour cette ligne (session navigateur)
+      if (ocrText && structuredJson) {
+        this.extractedDataPerLine.set(lineIndex, { ocrText, structuredJson });
+      }
+
+      // Affichage dans le template (votre code existant)
+      this.extractionResults.set(lineIndex, extractedFields);
+      this.applyExtractedFields(lineIndex, extractedFields);
+    },
+    error: (err) => {
+      this.isExtractingFields = false;
+      console.warn('⚠️ [EXTRACT] Service IA indisponible:', err.message);
+    }
+  });
+}
 
 
   
-  private applyExtractedFields(lineIndex: number, fields: Record<string, string>): void {
-    const line = this.expenseLines.at(lineIndex) as FormGroup;
-    if (!line) return;
+private applyExtractedFields(lineIndex: number, fields: Record<string, string>): void {
+  const line = this.expenseLines.at(lineIndex) as FormGroup;
+  if (!line) return;
 
-    let filledCount = 0;
-    const filledFields: Record<string, string> = {};
+  let filledCount = 0;
+  const filledFields: Record<string, string> = {};
 
-    Object.entries(fields).forEach(([fieldName, value]) => {
-      if (!value || value.toString().trim() === '') return;
+  const normalize = (str: string) =>
+    str.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
 
-      // 🔥 NORMALISATION
-      let normalized = this.normalizeFieldName(fieldName);
-      let control = line.get(normalized);
-
-      // 🔥 FALLBACK INTELLIGENT SI NOM DIFFÉRENT
-      if (!control) {
-        const keys = Object.keys(line.controls);
-
-        const found = keys.find(k =>
-          k.toLowerCase().includes(normalized.toLowerCase()) ||
-          normalized.toLowerCase().includes(k.toLowerCase())
-        );
-
-        if (found) {
-          control = line.get(found);
-          normalized = found;
-        }
+  // --- 1. Detect currency ---
+  let extractedCurrencyCode: string | null = null;
+  for (const [key, val] of Object.entries(fields)) {
+    const lowerKey = key.toLowerCase();
+    if (lowerKey === 'currency' || lowerKey === 'devise' || lowerKey === 'monnaie') {
+      extractedCurrencyCode = val.toString().trim().toUpperCase();
+      delete fields[key];
+      break;
+    }
+    const match = val.toString().match(/[\$€£¥]|TND|USD|EUR/);
+    if (match) {
+      const symbol = match[0];
+      if (symbol === '€') extractedCurrencyCode = 'EUR';
+      else if (symbol === '$') extractedCurrencyCode = 'USD';
+      else if (symbol === '£') extractedCurrencyCode = 'GBP';
+      else if (symbol === 'TND') extractedCurrencyCode = 'TND';
+      else if (symbol === 'USD') extractedCurrencyCode = 'USD';
+      else if (symbol === 'EUR') extractedCurrencyCode = 'EUR';
+      if (extractedCurrencyCode) {
+        delete fields[key];
+        break;
       }
-
-      if (!control) return;
-
-      const currentValue = control.value;
-      if (currentValue && currentValue.toString().trim() !== '') {
-        return;
-      }
-
-      // ── MONTANT ──
-      if (normalized === 'amount') {
-        const cleaned = value.toString().replace(',', '.').replace(/[^\d.]/g, '');
-        const numValue = parseFloat(cleaned);
-
-        if (!isNaN(numValue) && numValue > 0) {
-          const displayAmount = this.convertFromTNDToCurrent(numValue);
-          control.setValue(displayAmount, { emitEvent: false });
-
-          this.originalAmountsInTND.set(lineIndex, numValue);
-
-          filledFields[normalized] = `${displayAmount}`;
-          filledCount++;
-        }
-        return;
-      }
-
-      // ── DATE ──
-      if (normalized.toLowerCase().includes('date')) {
-        let d = value.toString().trim();
-
-        const match = d.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
-        if (match) {
-          d = `${match[3]}-${match[2]}-${match[1]}`;
-        }
-
-        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
-          control.setValue(d, { emitEvent: false });
-          filledFields[normalized] = d;
-          filledCount++;
-        }
-        return;
-      }
-
-      // ── NOMBRE ──
-      if (normalized.toLowerCase().includes('nuit') ||
-        normalized.toLowerCase().includes('personne') ||
-        normalized.toLowerCase().includes('km')) {
-
-        const numVal = parseInt(value.replace(/[^\d]/g, ''), 10);
-        if (!isNaN(numVal)) {
-          control.setValue(numVal, { emitEvent: false });
-          filledFields[normalized] = String(numVal);
-          filledCount++;
-        }
-        return;
-      }
-
-      // ── TEXTE ──
-      const textValue = value.toString().trim();
-      if (textValue.length >= 2) {
-        control.setValue(textValue, { emitEvent: false });
-        filledFields[normalized] = textValue;
-        filledCount++;
-      }
-    });
-
-    if (filledCount > 0) {
-      this.extractionResults.set(lineIndex, filledFields);
-      line.markAsTouched();
     }
   }
 
+  // --- 2. Handle amount ---
+  if (fields['amount']) {
+    const amountRaw = fields['amount'];
+    const cleaned = amountRaw.toString().replace(',', '.').replace(/[^\d.]/g, '');
+    const extractedAmount = parseFloat(cleaned);
+    if (!isNaN(extractedAmount) && extractedAmount > 0) {
+      let displayAmount: number;
+      let amountInTND: number;
+      if (extractedCurrencyCode && extractedCurrencyCode !== 'TND') {
+        amountInTND = this.currencyService.convertAmount(extractedAmount, extractedCurrencyCode, 'TND');
+        displayAmount = this.convertFromTNDToCurrent(amountInTND);
+      } else if (extractedCurrencyCode === 'TND') {
+        amountInTND = extractedAmount;
+        displayAmount = this.convertFromTNDToCurrent(amountInTND);
+      } else {
+        displayAmount = extractedAmount;
+        amountInTND = this.convertFromCurrentToTND(displayAmount);
+      }
+      const amountControl = line.get('amount');
+      if (amountControl) {
+        amountControl.setValue(displayAmount, { emitEvent: false });
+        this.originalAmountsInTND.set(lineIndex, amountInTND);
+        filledFields['amount'] = `${displayAmount} (${this.currentCurrency?.code})`;
+        filledCount++;
+      }
+    }
+    delete fields['amount'];
+  }
+
+  // --- 3. Handle other fields ---
+  for (const [fieldName, value] of Object.entries(fields)) {
+    if (!value || value.toString().trim() === '') continue;
+
+    let targetControl: AbstractControl | null = null;
+    let actualControlName: string | null = null;
+
+    // Exact match
+    const exactMatch = Object.keys(line.controls).find(
+      key => key.toLowerCase() === fieldName.toLowerCase()
+    );
+    if (exactMatch) {
+      targetControl = line.get(exactMatch);
+      actualControlName = exactMatch;
+    } else {
+      const normTarget = normalize(fieldName);
+      for (const key of Object.keys(line.controls)) {
+        if (normalize(key) === normTarget) {
+          targetControl = line.get(key);
+          actualControlName = key;
+          break;
+        }
+      }
+      if (!targetControl) {
+        for (const key of Object.keys(line.controls)) {
+          if (normalize(key).includes(normTarget) || normTarget.includes(normalize(key))) {
+            targetControl = line.get(key);
+            actualControlName = key;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!targetControl || !actualControlName) {
+      console.warn(`[EXTRACT] No control found for field: ${fieldName}`);
+      continue;
+    }
+
+    const currentValue = targetControl.value;
+
+    // --- DATE handling ---
+    if (actualControlName.toLowerCase().includes('date')) {
+      let d = value.toString().trim();
+      d = d.split(' ')[0];
+      let isoDate: string | null = null;
+
+      const slashMatch = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (slashMatch) {
+        let month = parseInt(slashMatch[1], 10);
+        let day = parseInt(slashMatch[2], 10);
+        let year = parseInt(slashMatch[3], 10);
+        if (month > 12) {
+          month = parseInt(slashMatch[2], 10);
+          day = parseInt(slashMatch[1], 10);
+        }
+        isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        isoDate = d;
+      } else {
+        const dashMatch = d.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        if (dashMatch) {
+          let day = parseInt(dashMatch[1], 10);
+          let month = parseInt(dashMatch[2], 10);
+          let year = parseInt(dashMatch[3], 10);
+          if (month > 12) {
+            month = parseInt(dashMatch[2], 10);
+            day = parseInt(dashMatch[1], 10);
+          }
+          isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        } else {
+          const parsed = new Date(d);
+          if (!isNaN(parsed.getTime())) {
+            isoDate = parsed.toISOString().split('T')[0];
+          }
+        }
+      }
+
+      if (isoDate) {
+        if (!currentValue || currentValue === this.today) {
+          targetControl.setValue(isoDate, { emitEvent: false });
+          filledFields[actualControlName] = isoDate;
+          filledCount++;
+          console.log(`[EXTRACT] Set date ${actualControlName} = ${isoDate}`);
+        } else {
+          console.log(`[EXTRACT] Date ${actualControlName} already has ${currentValue}, not overwriting`);
+        }
+      }
+      continue;
+    }
+
+    // --- NUMBER fields ---
+    if (actualControlName.toLowerCase().includes('nuit') ||
+        actualControlName.toLowerCase().includes('personne') ||
+        actualControlName.toLowerCase().includes('km')) {
+      const numVal = parseInt(value.toString().replace(/[^\d]/g, ''), 10);
+      if (!isNaN(numVal)) {
+        targetControl.setValue(numVal, { emitEvent: false });
+        filledFields[actualControlName] = String(numVal);
+        filledCount++;
+      }
+      continue;
+    }
+
+    // --- TEXT / SELECT fields ---
+    const textValue = value.toString().trim();
+    if (textValue.length >= 1) {
+      targetControl.setValue(textValue, { emitEvent: false });
+      filledFields[actualControlName] = textValue;
+      filledCount++;
+      console.log(`[EXTRACT] Set ${actualControlName} = ${textValue}`);
+    }
+  }
+
+  if (filledCount > 0) {
+    this.extractionResults.set(lineIndex, filledFields);
+    line.markAsTouched();
+  }
+}
   // Getter pour savoir si une ligne a des résultats d'extraction
   getExtractionResult(lineIndex: number): Record<string, string> | null {
     return this.extractionResults.get(lineIndex) || null;

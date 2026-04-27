@@ -151,6 +151,7 @@ export class ExpenseNotes implements OnInit {
   projectValidatedTotals: Map<number, number> = new Map();
   isValidating = false;   // ← AJOUTER
   isRejecting = false;
+  pendingHighlightId: number | null = null;
 
   // ==================== BUDGET PREDICTIF (NOUVELLES MÉTHODES) ====================
 
@@ -1017,6 +1018,7 @@ loadNotes(): void {
     this.allNotes = [];
     this.expenseNotes = [];
     this.loading = false;
+    this.applyHighlightAfterLoad();   // ← AJOUTER ICI
     this.applyFilters();
     this.loadDuplicateCountsForNotes();
     return;
@@ -1034,6 +1036,7 @@ loadNotes(): void {
         setTimeout(() => this.getCriticalProjects(), 1000);
         this.applyFilters();
         this.loading = false;
+        this.applyHighlightAfterLoad();   // ← AJOUTER ICI
         return;
       }
 
@@ -1065,6 +1068,7 @@ loadNotes(): void {
             }, 1000);
             this.applyFilters();
             this.loading = false;
+            this.applyHighlightAfterLoad();   // ← AJOUTER ICI
             this.loadDuplicateCountsForNotes();
           });
         },
@@ -1563,19 +1567,26 @@ recalculateProjectTotals(): void {
     console.log('Chatbot fermé');
   }
 
+    // Modifier checkForHighlight() pour stocker l'ID sans l'appliquer tout de suite
   private checkForHighlight(): void {
     this.route.queryParams.subscribe(params => {
       const noteId = params['highlight'];
       if (noteId) {
-        this.highlightedNoteId = Number(noteId);
-        setTimeout(() => {
-          if (this.highlightedNoteId !== null) {
-            this.scrollToAndHighlightNote(this.highlightedNoteId);
-          }
-        }, 500);
+        this.pendingHighlightId = Number(noteId);
       }
     });
   }
+
+  // Nouvelle méthode : appliquer le highlight après chargement
+  private applyHighlightAfterLoad(): void {
+    if (this.pendingHighlightId !== null && !this.loading) {
+      setTimeout(() => {
+        this.scrollToAndHighlightNote(this.pendingHighlightId);
+        this.pendingHighlightId = null;
+      }, 300); // petit délai pour laisser le DOM se stabiliser
+    }
+  }
+
 
   scrollToAndHighlightNote(noteId: number | null): void {
     if (noteId === null) return;

@@ -20,6 +20,7 @@ import { Rules } from './rules/rules';
 import { PasswordChangeGuard } from './guards/password-change.guard';
 import { EmployeeProjectsComponent } from './employee-projects.component/employee-projects.component';
 import { Chatbot } from './chatbot/chatbot';
+import { NotificationHistoryComponent } from './notification-history/notification-history';
 
 export const routes: Routes = [
   {
@@ -87,6 +88,10 @@ export const routes: Routes = [
    {
     path: 'department-list',
     component: DepartmentListComponent,
+  },
+  {
+    path: 'notifications',
+    component: NotificationHistoryComponent,
   },
    
   {

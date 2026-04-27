@@ -99,7 +99,7 @@ export class ExpenseApiService {
   }
 
   submitExpenseNoteWithFiles(formData: FormData): Observable<any> {
-    console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/upload`);
+    console.log('Envoi FormData à:', `${this.BASE_URL}/expenses/submit`);
 
     // Pour FormData, on ne met pas Content-Type, mais on garde Authorization et X-Employee-Id
     const token = this.getToken();
@@ -112,7 +112,7 @@ export class ExpenseApiService {
     }
 
     return this.http.post(
-      `${this.BASE_URL}/expenses/upload`,
+      `${this.BASE_URL}/expenses/submit`,
       formData,
       {
         headers: headers,
