@@ -473,4 +473,25 @@ export class ExpenseApiService {
       })
     );
   }
+  // =====================
+// ACCORD ANALYSIS (port 8000 via backend)
+// =====================
+compareAccordWithFormFull(accordFile: File, formData: any): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
+  }
+  const fd = new FormData();
+  fd.append('file', accordFile);
+  fd.append('form_data', JSON.stringify(formData));
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/analyze-full`,
+    fd,
+    { headers }
+  );
+}
 }

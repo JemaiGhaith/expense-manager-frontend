@@ -13,8 +13,7 @@
         <li><a [routerLink]="['/employee-home']">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']" class="active">Ajouter une note de frais</a></li>
-                        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
-
+        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
         <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
@@ -25,7 +24,6 @@
     <div class="user-profile d-flex align-items-center gap-3">
         <app-notification-bell></app-notification-bell>
 
-      
       <!-- User Profile Dropdown (WITH CURRENCY SELECTOR) -->
       <div class="dropdown">
         <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
@@ -160,10 +158,6 @@
             Pour les justificatifs des lignes, laissez la zone vide pour conserver le fichier existant.
           </div>
 
-          
-
-
-
           <!-- CORPS DU FORMULAIRE -->
           <div class="card-body p-4 p-md-5">
             <form [formGroup]="expenseNoteForm" (ngSubmit)="onSubmit()">
@@ -268,13 +262,11 @@
                                min="0.01" 
                                placeholder="0.00"
                                [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
-                               (input)="onAmountInput(i, $event)"       (blur)="roundAmount(i)">  <!-- AJOUT ICI -->
+                               (input)="onAmountInput(i, $event)"       (blur)="roundAmount(i)">
                         
-                        <!-- LABEL AVEC BADGE INTÉGRÉ SUR LA MÊME LIGNE -->
                         <label [for]="'amount_' + i" class="small w-100">
                           <span class="d-flex align-items-center justify-content-between">
                             <span>Montant *</span>
-                            <!-- TRÈS PETIT BADGE DE DEVISE À CÔTÉ DU LABEL -->
                             <span class="badge bg-light text-dark border rounded-pill ms-2" 
                                   style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
                               {{ currentCurrency?.code || 'TND' }}
@@ -288,6 +280,7 @@
                         </div>
                       </div>
                     </div>
+
                     <!-- DESCRIPTION -->
                     <div class="col-md-3">
                       <div class="form-floating">
@@ -316,82 +309,52 @@
 
                   <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS -->
                   <div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
-                    
-                    <!-- Récupérer les champs de la catégorie sélectionnée -->
                     <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
-                      
-                      <!-- BOUCLE SUR LES CHAMPS DYNAMIQUES -->
                       <div *ngFor="let field of fields" class="row g-3 mb-3">
                         <div class="col-12">
-                          
                           <!-- TEXTE -->
                           <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
-                            <input type="text"
-                                   class="form-control"
-                                   [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName"
-                                   [placeholder]="field.fieldName"
+                            <input type="text" class="form-control" [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName"
                                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
                             <label [for]="field.fieldName + '_' + i">
                               <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
                               <span class="text-danger" *ngIf="field.required">*</span>
                             </label>
                           </div>
-                          
                           <!-- NOMBRE -->
                           <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
-                            <input type="number"
-                                   class="form-control"
-                                   [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName"
-                                   [placeholder]="field.fieldName"
-                                   step="0.01"
+                            <input type="number" class="form-control" [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName" step="0.01"
                                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
                             <label [for]="field.fieldName + '_' + i">
                               <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
                               <span class="text-danger" *ngIf="field.required">*</span>
                             </label>
                           </div>
-                          
                           <!-- DATE -->
                           <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
-                            <input type="date"
-                                   class="form-control"
-                                   [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName"
-                                   [placeholder]="field.fieldName"
-                                   [max]="maxDate"
+                            <input type="date" class="form-control" [id]="field.fieldName + '_' + i"
+                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName" [max]="maxDate"
                                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
                             <label [for]="field.fieldName + '_' + i">
                               <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
                               <span class="text-danger" *ngIf="field.required">*</span>
                             </label>
-                            
-                            <!-- Message d'erreur pour date invalide (week-end/jour férié) -->
                             <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
                                  class="invalid-feedback d-block">
                               {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
                             </div>
-                            
-                            <!-- Message d'erreur pour champ requis -->
-                            <div *ngIf="line.get(field.fieldName)?.errors?.['required'] && line.get(field.fieldName)?.touched 
-                                        && !line.get(field.fieldName)?.errors?.['forbiddenDate']" 
-                                 class="invalid-feedback d-block">
-                              Le champ {{ field.fieldName }} est requis
-                            </div>
                           </div>
-
                           <!-- Display range validation error -->
                           <div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
                                class="alert alert-danger mt-2 p-2">
                             <i class="bi bi-exclamation-triangle-fill me-2"></i>
                             {{ line.errors?.['dateRangeInvalid'] }}
                           </div>
-                          
                           <!-- LISTE DÉROULANTE -->
                           <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
-                            <select class="form-select"
-                                    [id]="field.fieldName + '_' + i"
+                            <select class="form-select" [id]="field.fieldName + '_' + i"
                                     [formControlName]="field.fieldName"
                                     [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
                               <option value="" disabled selected>-- Sélectionnez --</option>
@@ -405,14 +368,10 @@
                               <span class="text-danger" *ngIf="field.required">*</span>
                             </label>
                           </div>
-                          
                           <!-- ZONE DE TEXTE -->
                           <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
-                            <textarea class="form-control"
-                                      [id]="field.fieldName + '_' + i"
-                                      [formControlName]="field.fieldName"
-                                      [placeholder]="field.fieldName"
-                                      rows="3"
+                            <textarea class="form-control" [id]="field.fieldName + '_' + i"
+                                      [formControlName]="field.fieldName" [placeholder]="field.fieldName" rows="3"
                                       [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
                             </textarea>
                             <label [for]="field.fieldName + '_' + i">
@@ -420,24 +379,18 @@
                               <span class="text-danger" *ngIf="field.required">*</span>
                             </label>
                           </div>
-                          
                           <!-- Message d'erreur -->
                           <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
                                class="invalid-feedback d-block">
                             Le champ {{ field.fieldName }} est requis
                           </div>
-                          
                         </div>
                       </div>
-                      
-                      <!-- Aucun champ -->
                       <div *ngIf="fields.length === 0" class="alert alert-info">
                         <i class="bi bi-info-circle me-2"></i>
                         Aucun champ spécifique défini pour cette catégorie.
                       </div>
-                      
                     </ng-container>
-                    
                   </div>
 
                   <!-- JUSTIFICATIF -->
@@ -469,27 +422,21 @@
                               (dragover)="onDragOver($event, i)"
                               (dragleave)="onDragLeave($event, i)"
                               (drop)="onDrop($event, i)">
-                          
                           <div class="text-center p-4">
                             <i class="bi bi-cloud-upload display-6 text-muted mb-3"></i>
                             <p class="mb-2">Glissez-déposez votre fichier ici</p>
                             <small class="text-muted d-block mb-3">ou</small>
-                            
                             <div class="file-input-wrapper">
-                              <input type="file" 
-                                      [id]="'justificatif_' + i" 
-                                      class="d-none" 
-                                      (change)="onFileSelected($event, i)"
-                                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                              <input type="file" [id]="'justificatif_' + i" class="d-none" 
+                                     (change)="onFileSelected($event, i)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
                               <label [for]="'justificatif_' + i" class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-folder2-open me-1"></i> Parcourir
                               </label>
                             </div>
-                            
-<small class="text-danger"
-       *ngIf="!getLineFile(i) && !(editingNoteId && existingFacturePaths[i]) && expenseLines.at(i).touched">
-  Justificatif obligatoire
-</small>
+                            <small class="text-danger"
+                                   *ngIf="!getLineFile(i) && !(editingNoteId && existingFacturePaths[i]) && expenseLines.at(i).touched">
+                              Justificatif obligatoire
+                            </small>
                           </div>
                         </div>
 
@@ -507,46 +454,31 @@
                           </div>
                         </div>
 
+                        <!-- INDICATEUR EXTRACTION EN COURS -->
+                        <div *ngIf="isExtractingFields && getLineFile(i)"
+                             class="mt-2 d-flex align-items-center gap-2 text-primary">
+                          <span class="spinner-border spinner-border-sm"></span>
+                          <small><i class="bi bi-magic me-1"></i> L'IA analyse votre document et remplit les champs...</small>
+                        </div>
 
-                        <!-- ── INDICATEUR EXTRACTION EN COURS ── -->
-<div *ngIf="isExtractingFields && getLineFile(i)"
-     class="mt-2 d-flex align-items-center gap-2 text-primary">
-  <span class="spinner-border spinner-border-sm"></span>
-  <small>
-    <i class="bi bi-magic me-1"></i>
-    L'IA analyse votre document et remplit les champs...
-  </small>
-</div>
-
-<!-- ── RÉCAPITULATIF CHAMPS AUTO-REMPLIS ── -->
-<div *ngIf="getExtractionResult(i) as extracted"
-     class="mt-2 p-2 rounded-2 border border-success bg-success bg-opacity-10">
-  <div class="d-flex justify-content-between align-items-center mb-1">
-    <small class="fw-bold text-success">
-      <i class="bi bi-magic me-1"></i>
-      L'IA a rempli {{ objectKeys(extracted).length }} champ(s) automatiquement
-    </small>
-    <button type="button"
-            class="btn btn-sm btn-link text-muted p-0"
-            (click)="clearExtractionResult(i)"
-            title="Masquer">
-      <i class="bi bi-x-lg" style="font-size:11px;"></i>
-    </button>
-  </div>
-  <div class="d-flex flex-wrap gap-1">
-    <span *ngFor="let entry of objectEntries(extracted)"
-          class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25"
-          style="font-size:11px;">
-      <i class="bi bi-check2 me-1"></i>
-      {{ entry[0] }} : <strong>{{ entry[1] }}</strong>
-    </span>
-  </div>
-  <small class="text-muted d-block mt-1">
-    Vous pouvez modifier ces valeurs si nécessaire.
-  </small>
-</div>
-
-
+                        <!-- RÉCAPITULATIF CHAMPS AUTO-REMPLIS -->
+                        <div *ngIf="getExtractionResult(i) as extracted"
+                             class="mt-2 p-2 rounded-2 border border-success bg-success bg-opacity-10">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="fw-bold text-success"><i class="bi bi-magic me-1"></i> L'IA a rempli {{ objectKeys(extracted).length }} champ(s) automatiquement</small>
+                            <button type="button" class="btn btn-sm btn-link text-muted p-0" (click)="clearExtractionResult(i)" title="Masquer">
+                              <i class="bi bi-x-lg" style="font-size:11px;"></i>
+                            </button>
+                          </div>
+                          <div class="d-flex flex-wrap gap-1">
+                            <span *ngFor="let entry of objectEntries(extracted)"
+                                  class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25"
+                                  style="font-size:11px;">
+                              <i class="bi bi-check2 me-1"></i> {{ entry[0] }} : <strong>{{ entry[1] }}</strong>
+                            </span>
+                          </div>
+                          <small class="text-muted d-block mt-1">Vous pouvez modifier ces valeurs si nécessaire.</small>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -557,8 +489,7 @@
                       <i class="bi bi-exclamation-triangle-fill me-2"></i>
                       <div>
                         <small class="fw-medium">Dépassement de plafond détecté</small><br>
-                        <small>
-                          Montant: {{ getDisplayAmountInCurrentCurrency(line.get('amount')?.value, i) | number:'1.2-2' }} {{ currentCurrency?.symbol }} > 
+                        <small>Montant: {{ getDisplayAmountInCurrentCurrency(line.get('amount')?.value, i) | number:'1.2-2' }} {{ currentCurrency?.symbol }} > 
                           Plafond: {{ getCategoryPlafondInCurrentCurrency(line.get('categoryId')?.value) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                         </small>
                       </div>
@@ -573,8 +504,7 @@
                   <div class="card border-0 bg-light p-4">
                     <div formGroupName="justificatifsConfirmation">
                       <div class="form-check">
-                        <input class="form-check-input" type="checkbox" 
-                                id="facturesReadableCheck" formControlName="facturesReadable">
+                        <input class="form-check-input" type="checkbox" id="facturesReadableCheck" formControlName="facturesReadable">
                         <label class="form-check-label" for="facturesReadableCheck">
                           <i class="bi bi-check-circle me-1 text-success"></i>
                           Tous les justificatifs sont lisibles et correspondent aux dépenses déclarées
@@ -642,21 +572,14 @@
                           <i class="bi bi-file-earmark-check display-1 text-muted mb-4"></i>
                           <h5 class="mb-3">Déposez l'accord de la société ici</h5>
                           <p class="text-muted mb-3">ou</p>
-                          
                           <div class="file-input-wrapper">
-                            <input type="file" 
-                                    id="accordFileInput" 
-                                    class="d-none" 
-                                    (change)="onAccordFileSelected($event)"
-                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <input type="file" id="accordFileInput" class="d-none" 
+                                   (change)="onAccordFileSelected($event)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
                             <label for="accordFileInput" class="btn btn-primary px-4">
                               <i class="bi bi-folder2-open me-2"></i>Parcourir
                             </label>
                           </div>
-                          
-                          <small class="text-muted d-block mt-3">
-                            Formats acceptés: PDF, JPEG, PNG, DOC, DOCX (max 10MB)
-                          </small>
+                          <small class="text-muted d-block mt-3">Formats acceptés: PDF, JPEG, PNG, DOC, DOCX (max 10MB)</small>
                         </div>
 
                         <!-- APERÇU DU FICHIER ACCORD -->
@@ -674,8 +597,7 @@
                                 </small>
                               </div>
                             </div>
-                            <button type="button" class="btn btn-outline-danger btn-sm" 
-                                    (click)="removeAccordFile()">
+                            <button type="button" class="btn btn-outline-danger btn-sm" (click)="removeAccordFile()">
                               <i class="bi bi-trash"></i>
                             </button>
                           </div>
@@ -686,8 +608,7 @@
                     <!-- CHECKBOX DE LISIBILITÉ DE L'ACCORD -->
                     <div formGroupName="justificatifsConfirmation">
                       <div class="form-check mt-3">
-                        <input class="form-check-input" type="checkbox" 
-                                id="accordReadableCheck" formControlName="accordReadable">
+                        <input class="form-check-input" type="checkbox" id="accordReadableCheck" formControlName="accordReadable">
                         <label class="form-check-label" for="accordReadableCheck">
                           <i class="bi bi-check-circle me-1 text-primary"></i>
                           Le fichier d'accord est lisible et contient toutes les informations nécessaires
@@ -710,76 +631,137 @@
                 </div>
               </div>
 
-              <!-- SECTION TOTAL -->
-              <div class="total-section bg-light p-4 rounded-3 mb-4">
-                <div class="row align-items-center">
-                  <div class="col-md-8">
-                    <h4 class="mb-1">Total de la note de frais</h4>
-                    <small class="text-muted">Somme totale de toutes les dépenses déclarées</small>
-                  </div>
-                  <div class="col-md-4 text-end">
-                    <div class="total-amount">
-                      <span class="h2 text-primary fw-bold">{{ calculateTotalAmountInCurrentCurrency() | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
-                      <div class="text-muted small">TTC</div>
+              <!-- ===== BOUTON DE TEST ===== -->
+              <div class="row mt-3">
+                <div class="col-12">
+                  <button type="button" class="btn btn-outline-info me-2" 
+                          (click)="testAccordComparison()" 
+                          [disabled]="!accordFile && !existingAccordPath">
+                    <i class="bi bi-bug me-1"></i> Tester la cohérence Accord / Formulaire
+                  </button>
+                </div>
+              </div>
+
+              <!-- ===== RÉSULTATS DE L'ANALYSE ===== -->
+              <div class="row mt-4" *ngIf="accordAnomalies.length > 0 || accordVsFormAnomalies.length > 0 || formAnomalies.length > 0">
+                <div class="col-12">
+                  <div class="card shadow-sm border-0 rounded-3 overflow-hidden">
+                    <div class="card-header bg-gradient-primary text-white py-3">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <div><i class="bi bi-shield-check me-2"></i><strong>Résultats de l'analyse IA</strong></div>
+                        <div class="badge bg-light text-dark px-3 py-2 rounded-pill">
+                          {{ accordAnomalies.length + accordVsFormAnomalies.length + formAnomalies.length }} anomalie(s)
+                        </div>
+                      </div>
+                    </div>
+                    <div class="card-body p-0">
+                      <!-- Anomalies de l'accord -->
+                      <div *ngIf="accordAnomalies.length > 0" class="border-bottom">
+                        <div class="bg-light p-3 border-bottom"><h6 class="mb-0 text-danger"><i class="bi bi-file-earmark-text me-2"></i>📄 Anomalies dans l'accord ({{ accordAnomalies.length }})</h6></div>
+                        <div class="p-3">
+                          <div *ngFor="let anomaly of accordAnomalies; let i = index" class="alert mb-2 p-3 rounded-3"
+                               [ngClass]="{'alert-danger': anomaly.severite === 'critique', 'alert-warning': anomaly.severite === 'majeure', 'alert-info': anomaly.severite === 'mineure'}">
+                            <div class="d-flex align-items-start">
+                              <div class="me-3"><i *ngIf="anomaly.severite === 'critique'" class="bi bi-x-octagon-fill fs-4"></i><i *ngIf="anomaly.severite === 'majeure'" class="bi bi-exclamation-triangle-fill fs-4"></i><i *ngIf="anomaly.severite === 'mineure'" class="bi bi-info-circle-fill fs-4"></i></div>
+                              <div class="flex-grow-1">
+                                <div class="fw-bold">{{ anomaly.description }}</div>
+                                <div class="small mt-1 text-muted" *ngIf="anomaly.categorie"><i class="bi bi-tag me-1"></i> Catégorie: {{ anomaly.categorie }}</div>
+                                <div class="small mt-1" *ngIf="anomaly.champ_concerne"><i class="bi bi-file-text me-1"></i> Champ: {{ anomaly.champ_concerne }}</div>
+                                <div class="small mt-1" *ngIf="anomaly.valeur_detectee"><i class="bi bi-eye me-1"></i> Valeur détectée: <code>{{ anomaly.valeur_detectee }}</code></div>
+                              </div>
+                              <div><span class="badge" [ngClass]="{'bg-danger': anomaly.severite === 'critique', 'bg-warning text-dark': anomaly.severite === 'majeure', 'bg-info': anomaly.severite === 'mineure'}">{{ anomaly.severite | uppercase }}</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Comparaison Accord vs Formulaire -->
+                      <div *ngIf="accordVsFormAnomalies.length > 0" class="border-bottom">
+                        <div class="bg-light p-3 border-bottom"><h6 class="mb-0 text-primary"><i class="bi bi-arrow-left-right me-2"></i>🔍 Comparaison Accord / Formulaire ({{ accordVsFormAnomalies.length }})</h6></div>
+                        <div class="p-3">
+                          <div *ngFor="let anomaly of accordVsFormAnomalies; let i = index" class="alert mb-2 p-3 rounded-3"
+                               [ngClass]="{'alert-danger': anomaly.priority === 'CRITICAL', 'alert-warning': anomaly.priority === 'HIGH', 'alert-info': anomaly.priority === 'MEDIUM', 'alert-secondary': anomaly.priority === 'LOW'}">
+                            <div class="d-flex align-items-start">
+                              <div class="me-3"><i *ngIf="anomaly.priority === 'CRITICAL'" class="bi bi-x-octagon-fill fs-4"></i><i *ngIf="anomaly.priority === 'HIGH'" class="bi bi-exclamation-triangle-fill fs-4"></i><i *ngIf="anomaly.priority === 'MEDIUM'" class="bi bi-info-circle-fill fs-4"></i><i *ngIf="anomaly.priority === 'LOW'" class="bi bi-arrow-right-circle fs-4"></i></div>
+                              <div class="flex-grow-1">
+                                <div class="fw-bold">{{ anomaly.title || anomaly.description }}</div>
+                                <div class="small mt-1" *ngIf="anomaly.details"><i class="bi bi-file-text me-1"></i> {{ anomaly.details }}</div>
+                                <div class="small mt-1" *ngIf="anomaly.valeur_trouvee"><i class="bi bi-eye me-1"></i> Valeur trouvée: <code>{{ anomaly.valeur_trouvee }}</code></div>
+                                <div class="small mt-1" *ngIf="anomaly.valeur_attendue"><i class="bi bi-check-circle me-1"></i> Valeur attendue: <code>{{ anomaly.valeur_attendue }}</code></div>
+                              </div>
+                              <div><span class="badge" [ngClass]="{'bg-danger': anomaly.priority === 'CRITICAL', 'bg-warning text-dark': anomaly.priority === 'HIGH', 'bg-info': anomaly.priority === 'MEDIUM', 'bg-secondary': anomaly.priority === 'LOW'}">{{ anomaly.priority }}</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Analyse IA du formulaire -->
+                      <div *ngIf="formAnomalies.length > 0">
+                        <div class="bg-light p-3 border-bottom"><h6 class="mb-0 text-success"><i class="bi bi-robot me-2"></i>🤖 Analyse IA du formulaire ({{ formAnomalies.length }})</h6></div>
+                        <div class="p-3">
+                          <div *ngFor="let anomaly of formAnomalies; let i = index" class="alert mb-2 p-3 rounded-3"
+                               [ngClass]="{'alert-danger': anomaly.priority === 'CRITICAL', 'alert-warning': anomaly.priority === 'HIGH', 'alert-info': anomaly.priority === 'MEDIUM', 'alert-secondary': anomaly.priority === 'LOW'}">
+                            <div class="d-flex align-items-start">
+                              <div class="me-3"><i class="bi bi-cpu fs-4"></i></div>
+                              <div class="flex-grow-1">
+                                <div class="fw-bold">{{ anomaly.title || anomaly.description }}</div>
+                                <div class="small mt-1" *ngIf="anomaly.field"><i class="bi bi-tag me-1"></i> Champ: <code>{{ anomaly.field }}</code></div>
+                                <div class="small mt-1" *ngIf="anomaly.actual_value"><i class="bi bi-cash me-1"></i> Valeur: <code>{{ anomaly.actual_value }}</code><span *ngIf="anomaly.expected_max" class="text-muted"> (max attendu: {{ anomaly.expected_max }})</span></div>
+                                <div class="small mt-1 text-muted" *ngIf="anomaly.description"><i class="bi bi-chat me-1"></i> {{ anomaly.description }}</div>
+                              </div>
+                              <div><span class="badge" [ngClass]="{'bg-danger': anomaly.priority === 'CRITICAL', 'bg-warning text-dark': anomaly.priority === 'HIGH', 'bg-info': anomaly.priority === 'MEDIUM', 'bg-secondary': anomaly.priority === 'LOW'}">{{ anomaly.priority }}</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Résumé et score -->
+                      <div *ngIf="formAnalysis" class="border-top p-3 bg-light">
+                        <div class="row align-items-center">
+                          <div class="col-md-8">
+                            <h6 class="mb-2"><i class="bi bi-clipboard-data me-2"></i> Évaluation globale</h6>
+                            <p class="small mb-0">{{ formAnalysis.summary || 'Analyse terminée' }}</p>
+                          </div>
+                          <div class="col-md-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                              <div><h6 class="mb-2"><i class="bi bi-star-fill me-2 text-warning"></i>Score de confiance</h6><div class="display-6 fw-bold" [ngClass]="{'text-success': formAnalysis.score >= 80, 'text-warning': formAnalysis.score >= 50 && formAnalysis.score < 80, 'text-danger': formAnalysis.score < 50}">{{ formAnalysis.score }}/100</div></div>
+                              <div class="text-end"><div class="progress" style="width: 100px; height: 8px;"><div class="progress-bar" [style.width.%]="formAnalysis.score" [ngClass]="{'bg-success': formAnalysis.score >= 80, 'bg-warning': formAnalysis.score >= 50 && formAnalysis.score < 80, 'bg-danger': formAnalysis.score < 50}"></div></div></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-<!-- Progress bar for justificatifs -->
-<!-- Barre de progression des justificatifs (fichiers + lisibilité) -->
-<div class="mb-4">
-  <label class="form-label fw-semibold">
-    Progression des justificatifs
-    <span class="text-muted">({{ justificatifsProgress.completed }}/{{ justificatifsProgress.total }})</span>
-  </label>
-  <div class="progress" style="height: 20px;">
-    <div
-      class="progress-bar"
-      role="progressbar"
-      [style.width.%]="justificatifsProgress.percentage"
-      [attr.aria-valuenow]="justificatifsProgress.percentage"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      [ngClass]="{
-        'bg-success': justificatifsProgress.percentage === 100,
-        'bg-warning': justificatifsProgress.percentage > 0 && justificatifsProgress.percentage < 100,
-        'bg-danger': justificatifsProgress.percentage === 0
-      }"
-    >
-      {{ justificatifsProgress.percentage | number:'1.0-0' }}%
-    </div>
-  </div>
-  <!-- Détail optionnel (affiché en petit) -->
-  <div class="d-flex justify-content-between mt-2 small text-muted">
-    <span><i class="bi bi-file-earmark"></i> Fichiers: {{ lineFiles.size + (accordFile ? 1 : 0) }}/{{ expenseLines.length + 1 }}</span>
-    <span><i class="bi bi-check-square"></i> Lisibilité: 
-      {{ (justificatifsCheckboxes.get('accordReadable')?.value ? 1 : 0) + (justificatifsCheckboxes.get('facturesReadable')?.value ? 1 : 0) }}/2
-    </span>
-  </div>
-</div>
+
+              <!-- INDICATEUR DE CHARGEMENT DE L'ANALYSE -->
+              <div *ngIf="isCheckingAccordConsistency" class="row mt-4">
+                <div class="col-12 text-center">
+                  <div class="spinner-border text-primary me-2" role="status"><span class="visually-hidden">Chargement...</span></div>
+                  <span>Analyse en cours par l'IA...</span>
+                </div>
+              </div>
+
+              <!-- SECTION TOTAL -->
+              <div class="total-section bg-light p-4 rounded-3 mb-4">
+                <div class="row align-items-center">
+                  <div class="col-md-8"><h4 class="mb-1">Total de la note de frais</h4><small class="text-muted">Somme totale de toutes les dépenses déclarées</small></div>
+                  <div class="col-md-4 text-end"><div class="total-amount"><span class="h2 text-primary fw-bold">{{ calculateTotalAmountInCurrentCurrency() | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span><div class="text-muted small">TTC</div></div></div>
+                </div>
+              </div>
+
+              <!-- Progression des justificatifs -->
+              <div class="mb-4">
+                <label class="form-label fw-semibold">Progression des justificatifs <span class="text-muted">({{ justificatifsProgress.completed }}/{{ justificatifsProgress.total }})</span></label>
+                <div class="progress" style="height: 20px;">
+                  <div class="progress-bar" role="progressbar" [style.width.%]="justificatifsProgress.percentage" [attr.aria-valuenow]="justificatifsProgress.percentage" aria-valuemin="0" aria-valuemax="100" [ngClass]="{'bg-success': justificatifsProgress.percentage === 100, 'bg-warning': justificatifsProgress.percentage > 0 && justificatifsProgress.percentage < 100, 'bg-danger': justificatifsProgress.percentage === 0}">{{ justificatifsProgress.percentage | number:'1.0-0' }}%</div>
+                </div>
+                <div class="d-flex justify-content-between mt-2 small text-muted"><span><i class="bi bi-file-earmark"></i> Fichiers: {{ lineFiles.size + (accordFile ? 1 : 0) }}/{{ expenseLines.length + 1 }}</span><span><i class="bi bi-check-square"></i> Lisibilité: {{ (justificatifsCheckboxes.get('accordReadable')?.value ? 1 : 0) + (justificatifsCheckboxes.get('facturesReadable')?.value ? 1 : 0) }}/2</span></div>
+              </div>
+
               <!-- BOUTONS D'ACTION -->
               <div class="action-buttons pt-4 border-top">
                 <div class="d-flex justify-content-between">
-                  <div>
-                    <button type="button" class="btn btn-outline-secondary me-2" (click)="onCancel()">
-                      <i class="bi bi-x-circle me-1"></i>Annuler
-                    </button>
-                    <button type="button" class="btn btn-outline-primary" (click)="onSaveDraft()">
-                      <i class="bi bi-save me-1"></i>Enregistrer brouillon
-                    </button>
-                  </div>
-                  <div>
-                    <button type="submit" class="btn btn-primary px-5" 
-                            [disabled]="!isFormValid || isSubmitting">
-                      <span *ngIf="!isSubmitting">
-                        <i class="bi bi-send-check me-2"></i>{{ editingNoteId ? 'Mettre à jour' : 'Soumettre la note' }}
-                      </span>
-                      <span *ngIf="isSubmitting">
-                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-                        Envoi en cours...
-                      </span>
-                    </button>
-                  </div>
+                  <div><button type="button" class="btn btn-outline-secondary me-2" (click)="onCancel()"><i class="bi bi-x-circle me-1"></i>Annuler</button><button type="button" class="btn btn-outline-primary" (click)="onSaveDraft()"><i class="bi bi-save me-1"></i>Enregistrer brouillon</button></div>
+                  <div><button type="submit" class="btn btn-primary px-5" [disabled]="!isFormValid || isSubmitting"><span *ngIf="!isSubmitting"><i class="bi bi-send-check me-2"></i>{{ editingNoteId ? 'Mettre à jour' : 'Soumettre la note' }}</span><span *ngIf="isSubmitting"><span class="spinner-border spinner-border-sm me-2" role="status"></span> Envoi en cours...</span></button></div>
                 </div>
               </div>
 
@@ -793,20 +775,7 @@
     <div class="row justify-content-center mt-4">
       <div class="col-lg-10">
         <div class="alert alert-info border-0">
-          <div class="d-flex">
-            <div class="flex-shrink-0">
-              <i class="bi bi-info-circle-fill fs-4"></i>
-            </div>
-            <div class="flex-grow-1 ms-3">
-              <h6 class="alert-heading mb-2">Informations importantes</h6>
-              <ul class="mb-0">
-                <li>Les notes de frais sont traitées sous 5 jours ouvrables</li>
-                <li>Conservez vos originaux justificatifs pendant 6 mois</li>
-                <li>Les plafonds indiqués sont des montants maximums TTC</li>
-                <li>Pour toute question, contactez le service comptabilité</li>
-              </ul>
-            </div>
-          </div>
+          <div class="d-flex"><div class="flex-shrink-0"><i class="bi bi-info-circle-fill fs-4"></i></div><div class="flex-grow-1 ms-3"><h6 class="alert-heading mb-2">Informations importantes</h6><ul class="mb-0"><li>Les notes de frais sont traitées sous 5 jours ouvrables</li><li>Conservez vos originaux justificatifs pendant 6 mois</li><li>Les plafonds indiqués sont des montants maximums TTC</li><li>Pour toute question, contactez le service comptabilité</li></ul></div></div>
         </div>
       </div>
     </div>
@@ -815,19 +784,7 @@
 
   <!-- GLOBAL LOGOUT POPUP -->
   <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
-    <div class="logout-popup">
-      <p>Voulez-vous vraiment vous déconnecter ?</p>
-      <div class="popup-actions">
-        <button class="ghost" (click)="cancelLogout()">Annuler</button>
-        <button (click)="confirmLogout()">Oui</button>
-      </div>
-    </div>
+    <div class="logout-popup"><p>Voulez-vous vraiment vous déconnecter ?</p><div class="popup-actions"><button class="ghost" (click)="cancelLogout()">Annuler</button><button (click)="confirmLogout()">Oui</button></div></div>
   </div>
 </main>
-<app-chatbot 
-  *ngIf="showChatbot"
-  position="bottom-right"
-  [autoOpen]="false"
-  (messageSent)="onChatMessageSent($event)"
-  (chatbotClosed)="onChatbotClosed()">
-</app-chatbot>
+<app-chatbot *ngIf="showChatbot" position="bottom-right" [autoOpen]="false" (messageSent)="onChatMessageSent($event)" (chatbotClosed)="onChatbotClosed()"></app-chatbot>
