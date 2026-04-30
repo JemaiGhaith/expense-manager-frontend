@@ -14,7 +14,6 @@ import { catchError, map } from 'rxjs/operators';
 import { UserApiService } from '../../services/user-api.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
-import { InvoiceAnalyzerService } from '../../services/invoice-analyzer.service';
 import { Chatbot } from '../chatbot/chatbot';
 import { NotificationBellComponent } from '../notification-bell/notification-bell';
 import { DepartmentAdminService } from '../../services/department-admin.service';
@@ -57,7 +56,16 @@ export interface ExpenseNote {
   updatedAt?: string;
   noteDescription?: string;
   accordPath?: string;
-  aiAnalysisResult?: string;   // ✅ added
+  aiAnalysisResult?: string;
+}
+
+export interface IAAnalysisResult {
+  global_assessment: string;
+  recommendations: string[];
+  risk_level: string;
+  confidence: boolean;
+  accord_analysis?: any;
+  comparison?: any;
 }
 
 @Component({
@@ -135,7 +143,7 @@ export class AddNote implements OnInit {
   ];
 
   // ========== ACCORD ANALYSIS PROPERTIES ==========
-  iaAnalysis: any = null;
+  iaAnalysis: IAAnalysisResult | null = null;
   accordAnomalies: any[] = [];
   accordVsFormAnomalies: any[] = [];
   formAnomalies: any[] = [];
@@ -158,8 +166,7 @@ export class AddNote implements OnInit {
     private userApiService: UserApiService,
     private currencyService: CurrencyService,
     private route: ActivatedRoute,
-    private invoiceAnalyzer: InvoiceAnalyzerService,
-    private departmentService: DepartmentAdminService  // optional – keep if available
+    private departmentService: DepartmentAdminService
   ) {
     const today = new Date();
     this.today = formatDate(today, 'yyyy-MM-dd', 'en');
@@ -1230,30 +1237,83 @@ export class AddNote implements OnInit {
     }
   }
 
+  checkLineAnomalies(line: FormGroup, categoryId: number, index: number): string[] {
+    const anomalies: string[] = [];
+    const category = this.categories.find(c => c.id === categoryId);
+    if (!category) return anomalies;
+
+    const fields = this.getCategoryFields(categoryId);
+    const amount = line.get('amount')?.value;
+
+    if (category.name === 'Transport' && fields.some(f => f.fieldName === 'kilometrage')) {
+      const km = line.get('kilometrage')?.value;
+      if (km && amount) {
+        const pricePerKm = amount / km;
+        if (pricePerKm > 1.5) {
+          anomalies.push(`Prix au kilomètre anormalement élevé : ${pricePerKm.toFixed(2)} TND/km (max attendu 1.5)`);
+        }
+      }
+    }
+
+    if (category.name === 'Hébergement' && fields.some(f => f.fieldName === 'nombreNuits')) {
+      const nights = line.get('nombreNuits')?.value;
+      if (nights && amount) {
+        const pricePerNight = amount / nights;
+        if (pricePerNight > 200) {
+          anomalies.push(`Prix par nuit trop élevé : ${pricePerNight.toFixed(2)} TND (max 200)`);
+        }
+      }
+    }
+
+    if (category.name === 'Restauration' && fields.some(f => f.fieldName === 'nombrePersonnes')) {
+      const persons = line.get('nombrePersonnes')?.value;
+      if (persons && amount) {
+        const pricePerPerson = amount / persons;
+        if (pricePerPerson > 50) {
+          anomalies.push(`Coût par personne excessif : ${pricePerPerson.toFixed(2)} TND (max 50)`);
+        }
+      }
+    }
+
+    return anomalies;
+  }
+
+  get totalAnomalies(): number {
+    return this.accordVsFormAnomalies.length + this.formAnomalies.length;
+  }
+
+  getPriorityClass(priority: string): string {
+    switch (priority) {
+      case 'CRITICAL': return 'anomaly-critical';
+      case 'HIGH': return 'anomaly-high';
+      case 'MEDIUM': return 'anomaly-medium';
+      default: return 'anomaly-low';
+    }
+  }
+
   private showWarning(message: string): void { alert(`⚠️ ${message}`); }
 
   // ==================== FINAL onSubmit WITH AI ANALYSIS ====================
   async onSubmit(): Promise<void> {
     console.log('🔵 onSubmit appelée !');
     this.showSubmitLoading = true;
-    this.isSubmitting = true;   // ← AJOUT OBLIGATOIRE
+    this.isSubmitting = true;
     this.submitLoadingMessage = 'Préparation des données...';
     this.markAllFormGroupsTouched(this.expenseNoteForm);
     if (!this.isAllJustificatifsPresent()) {
-      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais'); this.showSubmitLoading = false; return;
+      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais'); this.showSubmitLoading = false; this.isSubmitting = false; return;
     }
     if (!this.editingNoteId && !this.accordFile) {
-      this.showError('Veuillez ajouter l\'accord de la société'); this.showSubmitLoading = false; return;
+      this.showError('Veuillez ajouter l\'accord de la société'); this.showSubmitLoading = false; this.isSubmitting = false; return;
     }
     if (!this.areConfirmationsChecked) {
-      this.showError('Veuillez cocher toutes les cases de confirmation'); this.showSubmitLoading = false; return;
+      this.showError('Veuillez cocher toutes les cases de confirmation'); this.showSubmitLoading = false; this.isSubmitting = false; return;
     }
     if (!this.expenseNoteForm.valid) {
-      this.showError('Veuillez corriger les erreurs dans le formulaire'); this.showSubmitLoading = false; return;
+      this.showError('Veuillez corriger les erreurs dans le formulaire'); this.showSubmitLoading = false; this.isSubmitting = false; return;
     }
 
     this.submitLoadingMessage = 'Vérification des doublons...';
-    // (optional duplicate warnings handling)
 
     this.submitLoadingMessage = 'Analyse IA de l’accord...';
     try {
@@ -1349,13 +1409,14 @@ export class AddNote implements OnInit {
 
   private callSaveDuplicatesApi(noteId: number, duplicates: any[]): void {
     if (duplicates.length === 0) return;
+    console.log('📤 Doublons à sauvegarder:', duplicates);
     this.expenseApi.saveDuplicates(noteId, duplicates).subscribe({
       next: (res) => console.log(`✅ ${res.saved} doublon(s) sauvegardé(s) pour note #${noteId}`),
       error: (err) => console.warn('Erreur sauvegarde doublons:', err)
     });
   }
 
-  private prepareFormDataForBackend(): FormData { // ✅ already modified
+  private prepareFormDataForBackend(): FormData {
     const formData = new FormData();
     const note: ExpenseNote = {
       employeeId: this.currentEmployeeId,

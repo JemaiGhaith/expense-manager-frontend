@@ -786,5 +786,17 @@
   <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
     <div class="logout-popup"><p>Voulez-vous vraiment vous déconnecter ?</p><div class="popup-actions"><button class="ghost" (click)="cancelLogout()">Annuler</button><button (click)="confirmLogout()">Oui</button></div></div>
   </div>
+
+  <!-- ===== POPUP DE CHARGEMENT POUR SOUMISSION (ajouté depuis la version de votre collègue) ===== -->
+  <div class="submit-loading-overlay" *ngIf="showSubmitLoading">
+    <div class="submit-loading-card">
+      <div class="submit-loading-icon"><i class="feather icon-loader"></i></div>
+      <h4 class="submit-loading-title">Traitement en cours</h4>
+      <p class="submit-loading-message">{{ submitLoadingMessage }}</p>
+      <div class="submit-loading-progress"><div class="submit-loading-progress-bar"></div></div>
+      <p class="submit-loading-note"><i class="feather icon-info"></i> Merci de patienter, cela peut prendre quelques secondes...</p>
+    </div>
+  </div>
 </main>
+
 <app-chatbot *ngIf="showChatbot" position="bottom-right" [autoOpen]="false" (messageSent)="onChatMessageSent($event)" (chatbotClosed)="onChatbotClosed()"></app-chatbot>

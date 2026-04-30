@@ -2,18 +2,19 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import {  ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
-import {  Project } from '../add-note/add-note';
+import { ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
+import { Project } from '../add-note/add-note';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CategoryService, Category, CategoryField, CategoryEventService } from '../../services/category.service';
 import { CurrencyService, Currency } from '../../services/currency.service'; // ✅ AJOUTÉ
 import { UserApiService, UserDto } from '../../services/user-api.service';
 import { ExpenseLine } from '../model/expense-line.model';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-details-popup',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,],
   templateUrl: './details-popup.html',
   styleUrls: ['./details-popup.scss']
 })
@@ -58,19 +59,27 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
 
   // ✅ Subscriptions pour nettoyage
   private subscriptions: Subscription = new Subscription();
-// ── Alertes doublons IA ──────────────────────────────────
-duplicateAlerts: any[] = [];
-loadingDuplicates = false;
-// ── Propriété à ajouter ──────────────────────────────────
-duplicateEmitters: Record<string, UserDto> = {};
+  // ── Alertes doublons IA ──────────────────────────────────
+  duplicateAlerts: any[] = [];
+  loadingDuplicates = false;
+  // ── Propriété à ajouter ──────────────────────────────────
+  duplicateEmitters: Record<string, UserDto> = {};
+
+
+  // ✅ Nouveaux champs pour l'analyse IA
+  isAnalyzingAccord = false;
+  aiAnalysisResult: any = null;
+  showLoadingPopup = false;
+  userDetails: any;
 
   constructor(
+    private http: HttpClient,
     public categoryService: CategoryService,
     private categoryEventService: CategoryEventService,
     private expenseApiService: ExpenseApiService,
-    private currencyService: CurrencyService ,
-      private userApiService: UserApiService   // ✅ AJOUTER
-// ✅ AJOUTÉ
+    private currencyService: CurrencyService,
+    private userApiService: UserApiService   // ✅ AJOUTER
+    // ✅ AJOUTÉ
   ) { }
 
   // ====================
@@ -176,10 +185,21 @@ duplicateEmitters: Record<string, UserDto> = {};
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    // ✅ Quand la popup s'ouvre
-    if (changes['show'] && this.show) {
-      this.loadCategories(true);
-    }
+     // ✅ QUAND LA NOTE CHANGE → RÉINITIALISER L'ANALYSE IA
+  if (changes['note'] && this.note) {
+    console.log('🔄 Changement de note - Réinitialisation analyse IA');
+    this.aiAnalysisResult = null;
+    this.isAnalyzingAccord = false;
+    this.showLoadingPopup = false;
+  }
+
+  // ✅ QUAND LA POPUP SE FERME → RÉINITIALISER
+  if (changes['show'] && !this.show) {
+    console.log('🚪 Popup fermée - Nettoyage complet');
+    this.aiAnalysisResult = null;
+    this.isAnalyzingAccord = false;
+    this.showLoadingPopup = false;
+  }
 
     // ✅ Quand la note change
     if (changes['note'] && this.note && this.show) {
@@ -190,8 +210,31 @@ duplicateEmitters: Record<string, UserDto> = {};
     if (changes['projects'] && this.projects) {
       console.log(`📋 DetailsPopup - ${this.projects.length} projets disponibles`);
     }
+
+    if (changes['note'] && this.note) {
+      console.log('📝 Note reçue :', this.note);
+      console.log('📝 noteDescription =', this.note.noteDescription);
+    }
+    if (changes['show'] && this.show && this.note) {
+      this.refreshFullNoteIfNeeded();
+      this.loadNoteDetails();
+    }
+    if (changes['note'] && this.note && this.show) {
+      this.loadNoteDetails();
+    }
   }
 
+  private refreshFullNoteIfNeeded(): void {
+    if (!this.note?.id) return;
+    if (this.note.noteDescription) return;
+
+    this.expenseApiService.getExpenseNoteById(this.note.id).subscribe({
+      next: (fullNote) => {
+        this.note = { ...this.note, ...fullNote };
+      },
+      error: () => console.warn('Impossible de charger la description')
+    });
+  }
   ngOnDestroy(): void {
     // ✅ Nettoyage des subscriptions
     this.subscriptions.unsubscribe();
@@ -393,11 +436,16 @@ duplicateEmitters: Record<string, UserDto> = {};
   /**
    * ✅ Charge les détails de la note
    */
+  formattedAi: any = null;
   loadNoteDetails(): void {
     if (!this.note?.id) {
       console.warn('⚠️ DetailsPopup - Aucune note à charger');
       return;
     }
+     this.aiAnalysisResult = null;
+
+  this.isAnalyzingAccord = false;
+  this.showLoadingPopup = false;
 
     this.loading = true;
     this.resetFilters();
@@ -409,7 +457,7 @@ duplicateEmitters: Record<string, UserDto> = {};
         this.debugDynamicFields(lines);
         this.applyFilters();
         this.loading = false;
-              this.loadDuplicateAlerts();
+        this.loadDuplicateAlerts();
 
       },
       error: (err) => {
@@ -540,56 +588,56 @@ duplicateEmitters: Record<string, UserDto> = {};
    * ✅ Formater la valeur d'un champ pour l'affichage
    */
 
-formatFieldValue(field: CategoryField, line: ExpenseLine): string {
-  const value = this.getFieldValue(line, field.fieldName);
-  
-  if (value === null || value === undefined || value === '') {
-    return '—';
-  }
-  
-  switch (field.fieldType) {
-    case 'NUMBER':
-      // Convertir en nombre si c'est une chaîne
-      let numValue: number;
-      
-      if (typeof value === 'string') {
-        // Remplacer la virgule par un point pour la conversion
-        numValue = parseFloat(value.replace(',', '.'));
-      } else {
-        numValue = value;
-      }
-      
-      // Vérifier si c'est un nombre valide
-      if (isNaN(numValue)) return value.toString();
-      
-      // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
-      // Si c'est un entier, on l'affiche sans décimales
-      if (Number.isInteger(numValue)) {
-        return numValue.toString();
-      } else {
-        // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
-        return numValue.toLocaleString('fr-TN', {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 2
-        });
-      }
-      
-    case 'DATE':
-      try {
-        return new Date(value).toLocaleDateString('fr-TN', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric'
-        });
-      } catch {
+  formatFieldValue(field: CategoryField, line: ExpenseLine): string {
+    const value = this.getFieldValue(line, field.fieldName);
+
+    if (value === null || value === undefined || value === '') {
+      return '—';
+    }
+
+    switch (field.fieldType) {
+      case 'NUMBER':
+        // Convertir en nombre si c'est une chaîne
+        let numValue: number;
+
+        if (typeof value === 'string') {
+          // Remplacer la virgule par un point pour la conversion
+          numValue = parseFloat(value.replace(',', '.'));
+        } else {
+          numValue = value;
+        }
+
+        // Vérifier si c'est un nombre valide
+        if (isNaN(numValue)) return value.toString();
+
+        // ✅ FORMATAGE DES NOMBRES (comme nuits, personnes) SANS DÉCIMALES
+        // Si c'est un entier, on l'affiche sans décimales
+        if (Number.isInteger(numValue)) {
+          return numValue.toString();
+        } else {
+          // Si ce n'est pas un entier (ex: 2.5 nuits), on garde 1 décimale
+          return numValue.toLocaleString('fr-TN', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 2
+          });
+        }
+
+      case 'DATE':
+        try {
+          return new Date(value).toLocaleDateString('fr-TN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+          });
+        } catch {
+          return value.toString();
+        }
+
+      default:
+        // Pour les textes, selects, etc. on retourne la valeur brute
         return value.toString();
-      }
-      
-    default:
-      // Pour les textes, selects, etc. on retourne la valeur brute
-      return value.toString();
+    }
   }
-}
 
   /**
    * ✅ Calculer le prix par nuit
@@ -727,82 +775,82 @@ formatFieldValue(field: CategoryField, line: ExpenseLine): string {
   /**
  * Prévisualiser un fichier (justificatif)
  */
-onPreviewFile(filename: string): void {
-  if (!filename || !this.note) {
-    console.error('❌ Aucun fichier ou note disponible');
-    alert('Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.note.employeeId;
-  this.downloadingFile = filename;
-
-  // Vérifier si le fichier est prévisualisable (PDF, images)
-  if (this.isPreviewable(filename)) {
-    // Utiliser openFile qui retourne une Promise
-    this.expenseApiService.openFile(employeeId, filename)
-      .then(() => {
-        console.log('✅ Fichier ouvert avec succès');
-        this.downloadingFile = null;
-      })
-      .catch(error => {
-        console.error('❌ Erreur ouverture fichier:', error);
-        alert('Erreur lors de l\'ouverture du fichier');
-        this.downloadingFile = null;
-      });
-  } else {
-    // Sinon, télécharger
-    this.onDownloadFile(filename);
-  }
-}
-
-/**
- * Télécharger un fichier
- */
-onDownloadFile(filename: string): void {
-  if (!filename || !this.note) {
-    alert('❌ Aucun fichier disponible');
-    return;
-  }
-
-  const employeeId = this.note.employeeId;
-  this.downloadingFile = filename;
-
-  this.expenseApiService.downloadFile(employeeId, filename).subscribe({
-    next: (blob) => {
-      // Créer une URL pour le blob
-      const url = window.URL.createObjectURL(blob);
-      
-      // Créer un lien de téléchargement
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = this.getFileName(filename); // Nom du fichier
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      
-      // Nettoyer l'URL
-      window.URL.revokeObjectURL(url);
-      
-      this.downloadingFile = null;
-      console.log('✅ Fichier téléchargé avec succès');
-    },
-    error: (err) => {
-      this.downloadingFile = null;
-      console.error('❌ Erreur téléchargement:', err);
-      alert('❌ Erreur lors du téléchargement du fichier');
+  onPreviewFile(filename: string): void {
+    if (!filename || !this.note) {
+      console.error('❌ Aucun fichier ou note disponible');
+      alert('Aucun fichier disponible');
+      return;
     }
-  });
-}
 
-/**
- * Vérifie si un fichier est prévisualisable dans le navigateur
- */
-isPreviewable(filename: string): boolean {
-  const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
-  const lowerFilename = filename.toLowerCase();
-  return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
-}
+    const employeeId = this.note.employeeId;
+    this.downloadingFile = filename;
+
+    // Vérifier si le fichier est prévisualisable (PDF, images)
+    if (this.isPreviewable(filename)) {
+      // Utiliser openFile qui retourne une Promise
+      this.expenseApiService.openFile(employeeId, filename)
+        .then(() => {
+          console.log('✅ Fichier ouvert avec succès');
+          this.downloadingFile = null;
+        })
+        .catch(error => {
+          console.error('❌ Erreur ouverture fichier:', error);
+          alert('Erreur lors de l\'ouverture du fichier');
+          this.downloadingFile = null;
+        });
+    } else {
+      // Sinon, télécharger
+      this.onDownloadFile(filename);
+    }
+  }
+
+  /**
+   * Télécharger un fichier
+   */
+  onDownloadFile(filename: string): void {
+    if (!filename || !this.note) {
+      alert('❌ Aucun fichier disponible');
+      return;
+    }
+
+    const employeeId = this.note.employeeId;
+    this.downloadingFile = filename;
+
+    this.expenseApiService.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        // Créer une URL pour le blob
+        const url = window.URL.createObjectURL(blob);
+
+        // Créer un lien de téléchargement
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = this.getFileName(filename); // Nom du fichier
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        // Nettoyer l'URL
+        window.URL.revokeObjectURL(url);
+
+        this.downloadingFile = null;
+        console.log('✅ Fichier téléchargé avec succès');
+      },
+      error: (err) => {
+        this.downloadingFile = null;
+        console.error('❌ Erreur téléchargement:', err);
+        alert('❌ Erreur lors du téléchargement du fichier');
+      }
+    });
+  }
+
+  /**
+   * Vérifie si un fichier est prévisualisable dans le navigateur
+   */
+  isPreviewable(filename: string): boolean {
+    const previewableExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.svg'];
+    const lowerFilename = filename.toLowerCase();
+    return previewableExtensions.some(ext => lowerFilename.endsWith(ext));
+  }
 
 
 
@@ -867,7 +915,7 @@ isPreviewable(filename: string): boolean {
     }
   }
 
-  getEmployeeName(): string {
+ getEmployeeName(): string {
     if (!this.note?.employeeId) return '';
     return this.users[this.note.employeeId] || `Employé ${this.note.employeeId}`;
   }
@@ -1005,205 +1053,269 @@ isPreviewable(filename: string): boolean {
     }
   }
   // Modifier la méthode onClose() existante
-onClose(): void {
-  console.log('🟢 onClose appelé');
-  this.close.emit(); // Émet l'événement vers le parent
-  this.resetFilters();
-  this.allLines = [];
-  this.filteredLines = [];
-  this.downloadingFile = null;
-}
-// Dans details-popup.component.ts
+  onClose(): void {
+    console.log('🟢 onClose appelé');
+    this.aiAnalysisResult = null;
 
-/**
- * Détermine si la décision a été prise par un manager
- */
-isManagerDecision(): boolean {
-  return this.note?.decidedBy?.startsWith('M:') || false;
-}
-
-/**
- * Récupère le nom du décideur
- */
-getDeciderName(): string {
-  if (!this.note?.decidedBy) return 'Inconnu';
-  
-  if (this.note.decidedBy.startsWith('M:')) {
-    return this.note.decidedBy.substring(2); // Enlève "M:"
-  } else if (this.note.decidedBy === 'Admin') {
-    return 'Administrateur';
+    this.close.emit(); // Émet l'événement vers le parent
+    this.resetFilters();
+    this.allLines = [];
+    this.filteredLines = [];
+    this.downloadingFile = null;
   }
-  
-  return this.note.decidedBy;
-}
+  // Dans details-popup.component.ts
 
-/**
- * Récupère le rôle du décideur
- */
-getDeciderRole(): string {
-  if (!this.note?.decidedBy) return '';
-  
-  if (this.note.decidedBy.startsWith('M:')) {
-    return 'Manager';
-  } else if (this.note.decidedBy === 'Admin') {
-    return 'Administrateur';
+  /**
+   * Détermine si la décision a été prise par un manager
+   */
+  isManagerDecision(): boolean {
+    return this.note?.decidedBy?.startsWith('M:') || false;
   }
-  
-  return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
-}
 
-/**
- * Récupère le libellé du commentaire selon le statut
- */
-getDecisionLabel(): string {
-  if (!this.note) return 'Commentaire';
-  
-  switch (this.note.status) {
-    case ExpenseStatus.REFUSEE:
-      return 'Motif de refus';
-    case ExpenseStatus.VALIDEE:
-      return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
-    case ExpenseStatus.REMBOURSEE:
-      return 'Commentaire de remboursement';
-    default:
-      return 'Commentaire';
-  }
-}
+  /**
+   * Récupère le nom du décideur
+   */
+  getDeciderName(): string {
+    if (!this.note?.decidedBy) return 'Inconnu';
 
-/**
- * Récupère la date de la décision
- */
-getDecisionDate(): Date | string | null {
-  return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
-}
-
-
-
-// =============================DOUBLONS IA=================================================
-
-
-// ✅ Nouvelle méthode
-loadDuplicateAlerts(): void {
-  if (!this.note?.id) return;
-
-  this.loadingDuplicates = true;
-  // ✅ Reset à chaque chargement
-  this.duplicateEmitters = {};
-
-  this.expenseApi.getDuplicates(this.note.id).subscribe({
-    next: (duplicates) => {
-      this.duplicateAlerts = duplicates;
-      this.loadingDuplicates = false;
-
-      duplicates.forEach((dup: any) => {
-        if (dup.duplicateFile) {
-          const emitterId = this.extractEmployeeIdFromPath(dup.duplicateFile);
-          if (emitterId && !this.duplicateEmitters[dup.duplicateFile]) {
-            this.userApiService.getUserById(emitterId).subscribe({
-              next: (user) => {
-                // ✅ Spread pour déclencher la détection de changements
-                this.duplicateEmitters = {
-                  ...this.duplicateEmitters,
-                  [dup.duplicateFile]: user
-                };
-              },
-              error: () => {
-                console.warn('⚠️ Impossible de charger l\'émetteur:', emitterId);
-              }
-            });
-          }
-        }
-      });
-    },
-    error: () => {
-      this.duplicateAlerts = [];
-      this.loadingDuplicates = false;
+    if (this.note.decidedBy.startsWith('M:')) {
+      return this.note.decidedBy.substring(2); // Enlève "M:"
+    } else if (this.note.decidedBy === 'Admin') {
+      return 'Administrateur';
     }
-  });
-}
 
-
-// ✅ Trouver le lineId de la ligne associée à un doublon
-getLineIndexForDuplicate(alert: any): number {
-  if (!alert.expenseLineId) return -1;
-  return this.allLines.findIndex(l => l.id === alert.expenseLineId);
-}
-
-// ✅ Récupérer le nom du fichier depuis un chemin absolu ou relatif
-getFileNameFromAbsPath(path: string): string {
-  if (!path) return '';
-  // Gérer les chemins Windows et Unix
-  const parts = path.split(/[\/\\]/);
-  return parts[parts.length - 1];
-}
-
-// ✅ Ouvrir le fichier doublon détecté
-async openDuplicateFile(duplicateAlert: any): Promise<void> {
-  const fullPath = duplicateAlert.duplicateFile || '';
-  if (!fullPath) return;
-
-  const filename = this.getFileNameFromAbsPath(fullPath);
-  let fileType = 'factures';
-  if (fullPath.toLowerCase().includes('accords')) fileType = 'accords';
-
-  const relativePath = `${fileType}/${filename}`;
-  const employeeId = this.extractEmployeeIdFromPath(fullPath) || this.note?.employeeId || '';
-
-  if (!employeeId) {
-    window.alert('Impossible de déterminer l\'employé propriétaire du fichier');
-    return;
+    return this.note.decidedBy;
   }
 
-  try {
-    await this.expenseApiService.openFile(employeeId, relativePath);
-  } catch (err) {
-    console.error('❌ Erreur ouverture doublon:', err);
-    window.alert('Impossible d\'ouvrir ce fichier. Vérifiez que le fichier existe.');
+  /**
+   * Récupère le rôle du décideur
+   */
+  getDeciderRole(): string {
+    if (!this.note?.decidedBy) return '';
+
+    if (this.note.decidedBy.startsWith('M:')) {
+      return 'Manager';
+    } else if (this.note.decidedBy === 'Admin') {
+      return 'Administrateur';
+    }
+
+    return this.note.decidedBy.includes('Manager') ? 'Manager' : 'Admin';
   }
-}
 
-// ✅ Extraire l'employeeId depuis le chemin absolu
- extractEmployeeIdFromPath(fullPath: string): string | null {
-  if (!fullPath) return null;
-  // Format: C:\Users\...\uploads\{employeeId}\{type}\{filename}
-  const parts = fullPath.split(/[\/\\]/);
-  const uploadsIndex = parts.findIndex(p => p === 'uploads');
-  if (uploadsIndex !== -1 && parts[uploadsIndex + 1]) {
-    return parts[uploadsIndex + 1];
+  /**
+   * Récupère le libellé du commentaire selon le statut
+   */
+  getDecisionLabel(): string {
+    if (!this.note) return 'Commentaire';
+
+    switch (this.note.status) {
+      case ExpenseStatus.REFUSEE:
+        return 'Motif de refus';
+      case ExpenseStatus.VALIDEE:
+        return this.isManagerDecision() ? 'Commentaire de validation' : 'Décision de validation';
+      case ExpenseStatus.REMBOURSEE:
+        return 'Commentaire de remboursement';
+      default:
+        return 'Commentaire';
+    }
   }
-  return null;
-}
 
-// ✅ Récupérer l'émetteur d'un doublon
-getDuplicateEmitter(duplicateFilePath: string): UserDto | null {
-  return this.duplicateEmitters[duplicateFilePath] || null;
-}
+  /**
+   * Récupère la date de la décision
+   */
+  getDecisionDate(): Date | string | null {
+    return this.note?.decidedAt || this.note?.updatedAt || this.note?.createdAt || null;
+  }
 
-// ✅ Nom complet de l'émetteur
-getDuplicateEmitterName(duplicateFilePath: string): string {
-  const user = this.getDuplicateEmitter(duplicateFilePath);
-  if (!user) return 'Chargement...';
-  const full = `${user.firstName || ''} ${user.lastName || ''}`.trim();
-  return full || user.username || 'Inconnu';
-}
 
-// ✅ Initiales de l'émetteur
-getDuplicateEmitterInitials(duplicateFilePath: string): string {
-  const user = this.getDuplicateEmitter(duplicateFilePath);
-  if (!user) return '?';
-  const f = user.firstName?.[0] || '';
-  const l = user.lastName?.[0] || '';
-  return (f + l).toUpperCase() || user.username?.substring(0, 2).toUpperCase() || '?';
-}
 
-// ✅ Couleur avatar selon l'ID
-getDuplicateEmitterColor(duplicateFilePath: string): string {
-  const id = this.extractEmployeeIdFromPath(duplicateFilePath) || '';
-  const colors = ['#C0392B', '#8E44AD', '#2471A3', '#117A65', '#D35400', '#1A5276'];
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
-  return colors[hash % colors.length];
-}
+  // =============================DOUBLONS IA=================================================
+
+
+ loadDuplicateAlerts(): void {
+    if (!this.note?.id) return;
+
+    this.loadingDuplicates = true;
+    // ✅ Reset à chaque chargement
+    this.duplicateEmitters = {};
+
+    this.expenseApi.getDuplicates(this.note.id).subscribe({
+      next: (duplicates) => {
+        this.duplicateAlerts = duplicates;
+        this.loadingDuplicates = false;
+
+        duplicates.forEach((dup: any) => {
+          if (dup.duplicateFile) {
+            const emitterId = this.extractEmployeeIdFromPath(dup.duplicateFile);
+            if (emitterId && !this.duplicateEmitters[dup.duplicateFile]) {
+              this.userApiService.getUserById(emitterId).subscribe({
+                next: (user) => {
+                  // ✅ Spread pour déclencher la détection de changements
+                  this.duplicateEmitters = {
+                    ...this.duplicateEmitters,
+                    [dup.duplicateFile]: user
+                  };
+                },
+                error: () => {
+                  console.warn('⚠️ Impossible de charger l\'émetteur:', emitterId);
+                }
+              });
+            }
+          }
+        });
+      },
+      error: () => {
+        this.duplicateAlerts = [];
+        this.loadingDuplicates = false;
+      }
+    });
+  }
+
+  analyzeAccordWithAI(): void {
+    if (!this.note?.accordPath) {
+      alert('Aucun accord associé à cette note');
+      return;
+    }
+    this.showLoadingPopup = true;
+    this.isAnalyzingAccord = true;
+    this.aiAnalysisResult = null;
+
+    const employeeId = this.note.employeeId;
+    const filename = this.note.accordPath;
+
+    // 1. Télécharger le fichier accord depuis le backend
+    this.expenseApi.downloadFile(employeeId, filename).subscribe({
+      next: (blob) => {
+        const formData = new FormData();
+        formData.append('file', blob, this.getFileName(filename));
+
+        // 2. Appeler l'endpoint du microservice IA
+        this.http.post('http://localhost:8888/api/ai/analyze-accord', formData)
+          .subscribe({
+            next: (result) => {
+              this.showLoadingPopup = false;  // ← Cacher le popup
+              this.aiAnalysisResult = result;
+              this.isAnalyzingAccord = false;
+            },
+            error: (err) => {
+              this.showLoadingPopup = false;   // ← Cacher le popup en cas d'erreur
+
+              console.error('Erreur analyse IA', err);
+              this.isAnalyzingAccord = false;
+              alert('L’analyse a échoué. Vérifiez que le service IA est accessible.');
+            }
+          });
+      },
+      error: (err) => {
+        console.error('Erreur téléchargement accord', err);
+        this.isAnalyzingAccord = false;
+        alert('Impossible de récupérer le fichier accord');
+      }
+    });
+  }
+
+  // ✅ Effacer les résultats affichés
+  clearAiAnalysis(): void {
+    this.aiAnalysisResult = null;
+  }
+
+  // ✅ Utilitaires pour le template
+  objectKeys(obj: any): string[] {
+    return obj ? Object.keys(obj) : [];
+  }
+
+
+
+  getSeverityClass(severite: string): string {
+    switch (severite) {
+      case 'critique': return 'bg-danger';
+      case 'majeure': return 'bg-warning text-dark';
+      default: return 'bg-info';
+    }
+  }
+
+
+  // ✅ Trouver le lineId de la ligne associée à un doublon
+  getLineIndexForDuplicate(alert: any): number {
+    if (!alert.expenseLineId) return -1;
+    return this.allLines.findIndex(l => l.id === alert.expenseLineId);
+  }
+
+  // ✅ Récupérer le nom du fichier depuis un chemin absolu ou relatif
+  getFileNameFromAbsPath(path: string): string {
+    if (!path) return '';
+    // Gérer les chemins Windows et Unix
+    const parts = path.split(/[\/\\]/);
+    return parts[parts.length - 1];
+  }
+
+  // ✅ Ouvrir le fichier doublon détecté
+  async openDuplicateFile(duplicateAlert: any): Promise<void> {
+    const fullPath = duplicateAlert.duplicateFile || '';
+    if (!fullPath) return;
+
+    const filename = this.getFileNameFromAbsPath(fullPath);
+    let fileType = 'factures';
+    if (fullPath.toLowerCase().includes('accords')) fileType = 'accords';
+
+    const relativePath = `${fileType}/${filename}`;
+    const employeeId = this.extractEmployeeIdFromPath(fullPath) || this.note?.employeeId || '';
+
+    if (!employeeId) {
+      window.alert('Impossible de déterminer l\'employé propriétaire du fichier');
+      return;
+    }
+
+    try {
+      await this.expenseApiService.openFile(employeeId, relativePath);
+    } catch (err) {
+      console.error('❌ Erreur ouverture doublon:', err);
+      window.alert('Impossible d\'ouvrir ce fichier. Vérifiez que le fichier existe.');
+    }
+  }
+
+  // ✅ Extraire l'employeeId depuis le chemin absolu
+  extractEmployeeIdFromPath(fullPath: string): string | null {
+    if (!fullPath) return null;
+    // Format: C:\Users\...\uploads\{employeeId}\{type}\{filename}
+    const parts = fullPath.split(/[\/\\]/);
+    const uploadsIndex = parts.findIndex(p => p === 'uploads');
+    if (uploadsIndex !== -1 && parts[uploadsIndex + 1]) {
+      return parts[uploadsIndex + 1];
+    }
+    return null;
+  }
+
+  // ✅ Récupérer l'émetteur d'un doublon
+  getDuplicateEmitter(duplicateFilePath: string): UserDto | null {
+    return this.duplicateEmitters[duplicateFilePath] || null;
+  }
+
+  // ✅ Nom complet de l'émetteur
+  getDuplicateEmitterName(duplicateFilePath: string): string {
+    const user = this.getDuplicateEmitter(duplicateFilePath);
+    if (!user) return 'Chargement...';
+    const full = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+    return full || user.username || 'Inconnu';
+  }
+
+  // ✅ Initiales de l'émetteur
+  getDuplicateEmitterInitials(duplicateFilePath: string): string {
+    const user = this.getDuplicateEmitter(duplicateFilePath);
+    if (!user) return '?';
+    const f = user.firstName?.[0] || '';
+    const l = user.lastName?.[0] || '';
+    return (f + l).toUpperCase() || user.username?.substring(0, 2).toUpperCase() || '?';
+  }
+
+  // ✅ Couleur avatar selon l'ID
+  getDuplicateEmitterColor(duplicateFilePath: string): string {
+    const id = this.extractEmployeeIdFromPath(duplicateFilePath) || '';
+    const colors = ['#C0392B', '#8E44AD', '#2471A3', '#117A65', '#D35400', '#1A5276'];
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
+    return colors[hash % colors.length];
+  }
 
 
   // ==================== MÉTHODES POUR LES ANOMALIES ====================
@@ -1213,7 +1325,7 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   hasAnomalyDepense(note: any): boolean {
     if (!note || !note.expenseLines || note.expenseLines.length === 0) return false;
-    
+
     return note.expenseLines.some((line: any) => line['isAnomalyDepense'] === true);
   }
 
@@ -1222,7 +1334,7 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   getNbAnomalies(note: any): number {
     if (!note || !note.expenseLines || note.expenseLines.length === 0) return 0;
-    
+
     return note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true).length;
   }
 
@@ -1231,14 +1343,14 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
    */
   getAnomalyMessage(note: any): string {
     if (!note || !note.expenseLines) return '';
-    
+
     const anomalies = note.expenseLines
-        .filter((line: any) => line['isAnomalyDepense'] === true)
-        .map((line: any) => line['anomalyExpenseMessage']);
-    
+      .filter((line: any) => line['isAnomalyDepense'] === true)
+      .map((line: any) => line['anomalyExpenseMessage']);
+
     if (anomalies.length === 0) return '';
     if (anomalies.length === 1) return anomalies[0];
-    
+
     return anomalies.join('\n\n');
   }
 
@@ -1256,10 +1368,618 @@ getDuplicateEmitterColor(duplicateFilePath: string): string {
     return line['anomalyExpenseMessage'] || '';
   }
 
-// Dans details-popup.component.ts
-getAnomalyLines(): any[] {
-  if (!this.note?.expenseLines) return [];
-  return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
+  // Dans details-popup.component.ts
+  getAnomalyLines(): any[] {
+    if (!this.note?.expenseLines) return [];
+    return this.note.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
+  }
+
+  getScoreGradient(score: number): string {
+    const percent = score * 100;
+    const color = percent >= 70 ? '#28a745' : percent >= 40 ? '#ffc107' : '#dc3545';
+    return `conic-gradient(${color} 0deg ${percent * 3.6}deg, #e9ecef ${percent * 3.6}deg)`;
+  }
+
+  // ✅ Méthode pour récupérer toutes les clés extraites (sans filtre)
+  getExtractedKeys(): string[] {
+    if (!this.aiAnalysisResult?.extracted) return [];
+    // Retourner TOUTES les clés, sans filtrer
+    return Object.keys(this.aiAnalysisResult.extracted);
+  }
+
+  
+  // ✅ Formater le label des champs (plus lisible)
+  formatFieldLabel(key: string): string {
+    const labels: Record<string, string> = {
+      'document_type': 'Type de document',
+      'employe_nom': 'Employé nom',
+      'matricule': 'Matricule',
+      'departement': 'Département',
+      'poste': 'Poste',
+      'mission_intitule': 'Mission intitulé',
+      'mission_objectif': 'Mission objectif',
+      'mission_lieu': 'Mission lieu',
+      'mission_date_debut': 'Mission date début',
+      'mission_date_fin': 'Mission date fin',
+      'validation_date': 'Validation date',
+      'responsable_nom': 'Responsable nom',
+      'responsable_fonction': 'Responsable fonction',
+      'entreprise_nom': 'Entreprise nom',
+      'entreprise_adresse': 'Entreprise adresse',
+      'entreprise_tel': 'Entreprise tel',
+      'entreprise_email': 'Entreprise email',
+      'countries_detected': 'Pays détectés',
+      'phone_codes_detected': 'Indicatifs téléphoniques',
+      'placeholders_detected': 'Placeholders détectés',
+      'signature_presente': 'Signature présente',
+      'cachet_present': 'Cachet présent',
+      'raw_text_excerpt': 'Extrait texte brut'
+    };
+    return labels[key] || key.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1').trim();
+  }
+  // Ajouter cette méthode dans la classe DetailsPopup
+  cancelAnalysis(): void {
+    this.showLoadingPopup = false;
+    this.isAnalyzingAccord = false;
+    // Optionnel : annuler la requête HTTP en cours
+    // Tu peux ajouter un AbortController si nécessaire
+  }
+
+
+// Ajouter ces propriétés avec les autres dans la classe DetailsPopup
+isAnalyzingFull = false;
+analysisResult: any = null;
+accordVsFormAnomalies: any[] = [];
+formAnomalies: any[] = [];
+formAnalysis: any = null;
+
+// Construire le formData à partir des données de la note
+private buildFormDataForAnalysis(): any {
+  // Récupérer les lignes de frais depuis allLines
+  const expenseLines = this.allLines.map((line, index) => {
+    // ✅ Copier toutes les propriétés de line
+    const lineData: any = { ...line };
+    
+    // Ajouter l'index
+    lineData.index = index;
+    
+    // Ajouter le nom de la catégorie
+    lineData.categoryName = this.getCategoryName(line.categoryId);
+    
+    // Supprimer les champs inutiles pour l'API
+    delete lineData.id;
+    delete lineData.expenseNoteId;
+    delete lineData.justificatifPath;
+    delete lineData.dynamicFields;
+    delete lineData.isAnomalyDepense;
+    delete lineData.anomalyExpenseMessage;
+    
+    // Nettoyer les valeurs vides
+    Object.keys(lineData).forEach(key => {
+      if (lineData[key] === null || lineData[key] === undefined || lineData[key] === '') {
+        delete lineData[key];
+      }
+    });
+    
+    return lineData;
+  });
+  
+  // Récupérer toutes les dates de dépenses
+  const expenseDates = this.allLines
+    .map(line => line.expenseDate)
+    .filter(d => d && d !== null && d !== undefined);
+  
+  // Récupérer le nom du projet
+  const projectName = this.getProjectName(this.note?.projectId || 0);
+  
+  // Récupérer le matricule de l'employé
+  const employeeMatricule = this.getEmployeeMatricule();
+  
+  // Récupérer le nom de l'employé
+  const employeeName = this.getEmployeeName();
+  
+  return {
+    employeeId: this.note?.employeeId || '',
+    employeeName: employeeName,
+    employeeMatricule: employeeMatricule,
+    projectId: this.note?.projectId,
+    projectName: projectName,
+    projectDepartment: this.getProjectDepartment(this.note?.projectId || 0),
+    noteDescription: this.note?.noteDescription || '',
+    expenseDates: expenseDates,
+    expenseLines: expenseLines
+  };
+}
+
+// Récupérer le matricule de l'employé
+private getEmployeeMatricule(): string {
+  const employeeId = this.note?.employeeId;
+  if (employeeId && this.userDetails[employeeId]) {
+    const user = this.userDetails[employeeId];
+    return (user as any)?.matricule || 
+           (user as any)?.employeeMatricule || 
+           (user as any)?.attributes?.matricule ||
+           'Non renseigné';
+  }
+  return 'Non renseigné';
+}
+
+// Récupérer le département du projet
+private getProjectDepartment(projectId: number): string {
+  const project = this.projects.find(p => p.id === projectId);
+  if (project) {
+    return (project as any)?.departmentName || 
+           (project as any)?.department?.name || 
+           (project as any)?.department ||
+           '';
+  }
+  return '';
+}
+
+
+
+
+
+
+
+/*====================================================*/
+// Propriétés à ajouter dans la classe
+parsedAiAnalysis: any = null;
+showAiAnalysis: boolean = false;
+activeAiTab: string = 'anomalies';
+
+// Méthodes pour gérer l'analyse IA
+
+/**
+ * Parse et affiche l'analyse IA depuis le string JSON
+ */
+loadAiAnalysis(): void {
+  if (!this.note?.aiAnalysisResult) {
+    this.parsedAiAnalysis = null;
+    this.showAiAnalysis = false;
+    return;
+  }
+  
+  try {
+    // Parser le string JSON
+    this.parsedAiAnalysis = JSON.parse(this.note.aiAnalysisResult);
+    this.showAiAnalysis = true;
+    console.log('✅ Analyse IA parsée avec succès', this.parsedAiAnalysis);
+  } catch (error) {
+    console.error('❌ Erreur lors du parsing de aiAnalysisResult:', error);
+    this.parsedAiAnalysis = null;
+    this.showAiAnalysis = false;
+  }
+}
+
+
+
+/**
+ * Récupère les anomalies (regles + ia)
+ */
+getAiAnomalies(): any[] {
+  if (!this.parsedAiAnalysis) return [];
+  
+  const anomalies = [];
+  
+  // Anomalies des règles (comparison.anomalies_regles)
+  if (this.parsedAiAnalysis.comparison?.anomalies_regles) {
+    anomalies.push(...this.parsedAiAnalysis.comparison.anomalies_regles);
+  }
+  
+  // Anomalies IA (comparison.anomalies_ia)
+  if (this.parsedAiAnalysis.comparison?.anomalies_ia) {
+    anomalies.push(...this.parsedAiAnalysis.comparison.anomalies_ia);
+  }
+  
+  return anomalies;
+}
+
+/**
+ * Récupère le score global (0-100)
+ */
+getAiScore(): number {
+  if (!this.parsedAiAnalysis) return 0;
+  
+  // Score depuis accord_analysis
+  if (this.parsedAiAnalysis.accord_analysis?.score) {
+    return this.parsedAiAnalysis.accord_analysis.score;
+  }
+  
+  // Score depuis comparison (inversé si entre 0-1)
+  if (this.parsedAiAnalysis.comparison?.score !== undefined) {
+    const score = this.parsedAiAnalysis.comparison.score;
+    if (score <= 1) {
+      return Math.round((1 - score) * 100);
+    }
+    return score;
+  }
+  
+  return 0;
+}
+
+/**
+ * Récupère le niveau de risque
+ */
+getAiRiskLevel(): string {
+  if (!this.parsedAiAnalysis) return 'INCONNU';
+  return this.parsedAiAnalysis.comparison?.niveau_risque || 'INCONNU';
+}
+
+/**
+ * Récupère la classe CSS pour le risque
+ */
+getAiRiskClass(): string {
+  const level = this.getAiRiskLevel();
+  switch (level) {
+    case 'FAIBLE': return 'risk-low';
+    case 'MOYEN': return 'risk-medium';
+    case 'CRITIQUE': return 'risk-critical';
+    default: return 'risk-unknown';
+  }
+}
+
+/**
+ * Récupère la couleur du score
+ */
+getAiScoreColor(): string {
+  const score = this.getAiScore();
+  if (score >= 70) return '#28a745';
+  if (score >= 40) return '#ffc107';
+  return '#dc3545';
+}
+
+/**
+ * Récupère le total d'anomalies
+ */
+getTotalAnomalies(): number {
+  if (!this.parsedAiAnalysis) return 0;
+  return this.parsedAiAnalysis.comparison?.total_anomalies || 0;
+}
+
+/**
+ * Récupère les données extraites de l'accord
+ */
+getExtractedAccord(): any {
+  if (!this.parsedAiAnalysis) return null;
+  return this.parsedAiAnalysis.comparison?.extracted_accord || null;
+}
+
+/**
+ * Récupère la conclusion
+ */
+getAiConclusion(): string {
+  if (!this.parsedAiAnalysis) return '';
+  return this.parsedAiAnalysis.comparison?.conclusion || '';
+}
+
+/**
+ * Vérifie si l'accord a une anomalie
+ */
+hasAccordAnomaly(): boolean {
+  if (!this.parsedAiAnalysis) return false;
+  return this.parsedAiAnalysis.accord_analysis?.anomaly === true;
+}
+
+/**
+ * Récupère les issues de l'accord
+ */
+getAccordIssues(): any[] {
+  if (!this.parsedAiAnalysis) return [];
+  return this.parsedAiAnalysis.accord_analysis?.issues || [];
+}
+
+/**
+ * Classe de priorité pour une anomalie
+ */
+getPriorityClass(priority: string): string {
+  if (!priority) return 'priority-med';
+  const p = priority.toUpperCase();
+  if (p === 'CRITICAL') return 'priority-critical';
+  if (p === 'HIGH') return 'priority-high';
+  if (p === 'MEDIUM') return 'priority-med';
+  if (p === 'LOW') return 'priority-low';
+  return 'priority-med';
+}
+
+/**
+ * Label de catégorie
+ */
+getCategoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    'identite': 'Identité',
+    'dates': 'Dates',
+    'projet': 'Projet',
+    'financier': 'Financier',
+    'departement': 'Département',
+    'coherence_globale': 'Cohérence',
+    'semantic': 'Sémantique'
+  };
+  return labels[category?.toLowerCase()] || category || 'Général';
+}
+
+/**
+ * Icône de catégorie
+ */
+getCategoryIcon(category: string): string {
+  const icons: Record<string, string> = {
+    'identite': 'icon-user',
+    'dates': 'icon-calendar',
+    'projet': 'icon-briefcase',
+    'financier': 'icon-dollar-sign',
+    'departement': 'icon-layers'
+  };
+  return icons[category?.toLowerCase()] || 'icon-alert-circle';
+}
+
+/**
+ * Formate les champs extraits
+ */
+getExtractedFields(): { key: string; label: string; value: string }[] {
+  const extracted = this.getExtractedAccord();
+  if (!extracted) return [];
+  
+  const excludeKeys = ['raw_text_excerpt', 'countries_detected', 'phone_codes_detected', 'placeholders_detected'];
+  const labels: Record<string, string> = {
+    'document_type': 'Type document',
+    'employe_nom': 'Employé',
+    'matricule': 'Matricule',
+    'departement': 'Département',
+    'poste': 'Poste',
+    'mission_intitule': 'Mission',
+    'mission_objectif': 'Objectif',
+    'mission_lieu': 'Lieu',
+    'mission_date_debut': 'Début mission',
+    'mission_date_fin': 'Fin mission',
+    'validation_date': 'Date validation',
+    'responsable_nom': 'Responsable',
+    'responsable_fonction': 'Fonction',
+    'entreprise_nom': 'Entreprise',
+    'signature_presente': 'Signature',
+    'cachet_present': 'Cachet'
+  };
+  
+  return Object.keys(extracted)
+    .filter(key => !excludeKeys.includes(key) && extracted[key] !== null && extracted[key] !== '')
+    .map(key => ({
+      key,
+      label: labels[key] || key.replace(/_/g, ' '),
+      value: this.formatExtractedValue(extracted[key])
+    }));
+}
+
+
+
+
+/**
+ * Parse le JSON stocké dans aiAnalysisResult
+ */
+getParsedAiAnalysis(): any {
+  if (!this.note?.aiAnalysisResult) return null;
+  
+  // Si déjà parsé, retourner le cache
+  if (this.parsedAiAnalysis) return this.parsedAiAnalysis;
+  
+  try {
+    // Parser le string JSON
+    this.parsedAiAnalysis = JSON.parse(this.note.aiAnalysisResult);
+    console.log('✅ Analyse IA parsée avec succès', this.parsedAiAnalysis);
+    return this.parsedAiAnalysis;
+  } catch (error) {
+    console.error('❌ Erreur parsing:', error);
+    return null;
+  }
+}
+
+// Vérifier si l'analyse existe
+hasAiAnalysis(): boolean {
+  return this.getParsedAiAnalysis() !== null;
+}
+
+
+
+activeTab: string = 'anomalies'; // 'anomalies', 'extracted', 'conclusion'
+
+/**
+ * Récupère la liste des champs extraits formatés
+ */
+getExtractedFieldsList(): { label: string; value: string }[] {
+  const extracted = this.getParsedAiAnalysis()?.comparison?.extracted_accord;
+  if (!extracted) return [];
+  
+  const labels: Record<string, string> = {
+    'document_type': 'Type document',
+    'employe_nom': 'Employé',
+    'matricule': 'Matricule',
+    'departement': 'Département',
+    'poste': 'Poste',
+    'mission_intitule': 'Mission',
+    'mission_objectif': 'Objectif',
+    'mission_projet': 'Projet',
+    'mission_lieu': 'Lieu',
+    'mission_date_debut': 'Début mission',
+    'mission_date_fin': 'Fin mission',
+    'validation_date': 'Date validation',
+    'responsable_nom': 'Responsable',
+    'responsable_fonction': 'Fonction',
+    'entreprise_nom': 'Entreprise',
+    'signature_presente': 'Signature',
+    'cachet_present': 'Cachet'
+  };
+  
+  const excludeKeys = ['raw_text_excerpt', 'countries_detected', 'phone_codes_detected', 'placeholders_detected'];
+  
+  return Object.keys(extracted)
+    .filter(key => !excludeKeys.includes(key) && extracted[key] !== null && extracted[key] !== '')
+    .map(key => ({
+      label: labels[key] || key.replace(/_/g, ' '),
+      value: this.formatExtractedValue(extracted[key])
+    }));
+}
+
+/**
+ * Formate une valeur extraite
+ */
+formatExtractedValue(value: any): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? '✅ Oui' : '❌ Non';
+  if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value.toString();
+}
+
+
+/**
+ * Récupère les anomalies CRITICAL
+ */
+getCriticalAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'CRITICAL');
+}
+
+/**
+ * Récupère les anomalies HIGH
+ */
+getHighAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'HIGH');
+}
+
+/**
+ * Récupère les anomalies MEDIUM
+ */
+getMediumAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'MEDIUM');
+}
+
+/**
+ * Récupère les anomalies LOW
+ */
+getLowAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'LOW');
+}
+
+/**
+ * Récupère les top 3 anomalies (priorité CRITICAL > HIGH > autres)
+ */
+getTopAnomalies(): any[] {
+  const all = this.getAllAnomalies();
+  return all.slice(0, 3);
+}
+/**
+ * Récupère toutes les anomalies et les trie par priorité
+ * Ordre: CRITICAL → HIGH → MEDIUM → LOW
+ */
+getAllAnomalies(): any[] {
+  const analysis = this.getParsedAiAnalysis();
+  if (!analysis) return [];
+  
+  const regles = analysis.comparison?.anomalies_regles || [];
+  const ia = analysis.comparison?.anomalies_ia || [];
+  const all = [...regles, ...ia];
+  
+  // Définir l'ordre des priorités
+  const priorityOrder: Record<string, number> = {
+    'CRITICAL': 0,
+    'HIGH': 1,
+    'MEDIUM': 2,
+    'LOW': 3
+  };
+  
+  // Trier par priorité
+  return all.sort((a, b) => {
+    const priorityA = a.priority?.toUpperCase() || 'MEDIUM';
+    const priorityB = b.priority?.toUpperCase() || 'MEDIUM';
+    const orderA = priorityOrder[priorityA] ?? 2;
+    const orderB = priorityOrder[priorityB] ?? 2;
+    return orderA - orderB;
+  });
+}
+
+
+/**
+ * Nombre total d'anomalies
+ */
+getTotalAnomaliesCount(): number {
+  return this.getAllAnomalies().length;
+}
+
+/**
+ * Titre de l'anomalie
+ */
+getAnomalyTitle(anomaly: any): string {
+  if (anomaly.category === 'identite') return 'Incohérence identité';
+  if (anomaly.category === 'dates') return 'Problème de dates';
+  if (anomaly.category === 'projet') return 'Projet incorrect';
+  if (anomaly.category === 'departement') return 'Département incorrect';
+  if (anomaly.category === 'financier') return 'Montant anormal';
+  if (anomaly.category === 'semantic') return 'Incohérence sémantique';
+  if (anomaly.category === 'coherence_globale') return 'Incohérence globale';
+  return anomaly.category || 'Anomalie détectée';
+}
+
+
+/**
+ * Description courte de l'anomalie
+ */
+getAnomalyShortDescription(anomaly: any): string {
+  if (anomaly.description) {
+    return anomaly.description.length > 80 ? anomaly.description.substring(0, 80) + '...' : anomaly.description;
+  }
+  if (anomaly.probleme) {
+    return anomaly.probleme.length > 80 ? anomaly.probleme.substring(0, 80) + '...' : anomaly.probleme;
+  }
+  return 'Anomalie détectée';
+}
+
+/**
+ * Icône selon la priorité
+ */
+getAnomalyIcon(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'icon-alert-octagon';
+    case 'HIGH': return 'icon-alert-triangle';
+    default: return 'icon-alert-circle';
+  }
+}
+
+/**
+ * Classe CSS pour la priorité
+ */
+getAnomalyPriorityClass(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'priority-critical';
+    case 'HIGH': return 'priority-high';
+    case 'MEDIUM': return 'priority-medium';
+    case 'LOW': return 'priority-low';
+    default: return 'priority-medium';
+  }
+}
+
+/**
+ * Libellé de la priorité
+ */
+getAnomalyPriorityLabel(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'CRITIQUE';
+    case 'HIGH': return 'HAUTE';
+    case 'MEDIUM': return 'MOYENNE';
+    case 'LOW': return 'BASSE';
+    default: return 'MOYENNE';
+  }
+}
+
+/**
+ * Vérifie s'il y a des anomalies d'une certaine priorité
+ */
+hasCriticalAnomalies(): boolean {
+  return this.getCriticalAnomalies().length > 0;
+}
+
+hasHighAnomalies(): boolean {
+  return this.getHighAnomalies().length > 0;
+}
+
+hasMediumAnomalies(): boolean {
+  return this.getMediumAnomalies().length > 0;
 }
 /**
  * Récupère le total des notes VALIDEES pour un projet

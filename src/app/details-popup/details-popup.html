@@ -47,7 +47,7 @@
           </div>
         </div>
 
-        <!-- ✅ SECTION ACCORD GLOBAL DE LA SOCIÉTÉ -->
+        <!-- SECTION ACCORD GLOBAL DE LA SOCIÉTÉ -->
         <div class="row mb-4" *ngIf="note?.accordPath">
           <div class="col-12">
             <div class="card border-0 bg-light">
@@ -107,265 +107,334 @@
           </div>
         </div>
 
-    <!-- Montant total avec conversion -->
-<div class="alert alert-light border mb-4">
-  <div class="d-flex justify-content-between align-items-center">
-    <div>
-      <h6 class="fw-semibold mb-1">
-        <i class="feather icon-dollar-sign me-2"></i>
-        {{ note?.status === 'REMBOURSEE' ? 'Montant remboursé' : 'Montant total' }}
-      </h6>
-      <p class="text-muted small mb-0">
-        {{ note?.status === 'REMBOURSEE' ? 'Montant réellement payé' : 'Incluant toutes les lignes de frais' }}
-      </p>
-    </div>
-    <div class="text-end">
-      <h3 class="fw-bold mb-0" style="color: #de511a;">
-        <!-- Pour les notes remboursées, afficher le montant réellement remboursé -->
-        <ng-container *ngIf="note?.status === 'REMBOURSEE'">
-          {{ getReimbursedAmountForNote(note?.id ?? 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-          <small class="text-muted text-decoration-line-through fs-6" 
-                 *ngIf="getReimbursedAmountForNote(note?.id ?? 0) !== (note?.totalAmount ?? 0)">
-            ({{ getConvertedTotalAmount() | number:'1.2-2' }})
-          </small>
-        </ng-container>
-        <ng-container *ngIf="note?.status !== 'REMBOURSEE'">
-          {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-        </ng-container>
-      </h3>
-      <!-- Indicateur de remboursement partiel -->
-      <span *ngIf="note?.status === 'REMBOURSEE' && getReimbursedAmountForNote(note?.id ?? 0) < (note?.totalAmount ?? 0)" 
-            class="badge bg-warning text-dark mt-1">
-        <i class="feather icon-alert-triangle me-1"></i>
-        Remboursement partiel
-      </span>
-    </div>
-  </div>
-</div>
-<!-- ALERTES DOUBLONS IA -->
-<div *ngIf="isManager" class="duplicate-section mb-4">
-
-  <div *ngIf="loadingDuplicates" class="duplicate-loading">
-    <span class="spinner-border spinner-border-sm"></span>
-    <span>Analyse IA en cours...</span>
-  </div>
-
-  <div *ngIf="!loadingDuplicates && duplicateAlerts.length > 0" class="duplicate-card">
-
-    <!-- Header -->
-    <div class="duplicate-header">
-      <div class="duplicate-header__icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
-          <circle cx="4"  cy="8"  r="1.5" fill="currentColor"/>
-          <circle cx="4"  cy="16" r="1.5" fill="currentColor"/>
-          <circle cx="20" cy="8"  r="1.5" fill="currentColor"/>
-          <circle cx="20" cy="16" r="1.5" fill="currentColor"/>
-          <circle cx="12" cy="3"  r="1.5" fill="currentColor"/>
-          <circle cx="12" cy="21" r="1.5" fill="currentColor"/>
-          <line x1="5.4"  y1="8.7"  x2="9.8"  y2="11.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          <line x1="5.4"  y1="15.3" x2="9.8"  y2="12.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          <line x1="18.6" y1="8.7"  x2="14.2" y2="11.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          <line x1="18.6" y1="15.3" x2="14.2" y2="12.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          <line x1="12"   y1="4.5"  x2="12"   y2="9.5"  stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          <line x1="12"   y1="14.5" x2="12"   y2="19.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <div class="duplicate-header__text">
-        <span class="duplicate-header__title">
-          Alerte IA — {{ duplicateAlerts.length }} doublon(s) détecté(s)
-        </span>
-        <span class="duplicate-header__subtitle">
-          Vérifiez ces justificatifs avant toute décision
-        </span>
-      </div>
-      <span class="duplicate-header__badge">{{ duplicateAlerts.length }}</span>
-    </div>
-
-    <!-- Liste -->
-    <div class="duplicate-list">
-
-      <!-- ✅ Variable : "alert" partout -->
-      <div *ngFor="let alert of duplicateAlerts; let i = index"
-           class="duplicate-item"
-           [class.duplicate-item--exact]="alert.similarity >= 1">
-
-        <!-- Index + type -->
-        <div class="duplicate-item__index">
-          <span class="index-badge">{{ i + 1 }}</span>
-          <span class="index-type">
-            {{ alert.expenseLineId ? 'Ligne ' + (getLineIndexForDuplicate(alert) + 1) : 'Accord' }}
-          </span>
-        </div>
-
-        <!-- Fichier soumis -->
-        <div class="duplicate-file duplicate-file--submitted">
-          <div class="duplicate-file__label">
-            <i class="feather icon-upload" style="font-size:12px;"></i>
-            Justificatif soumis
-          </div>
-          <div class="duplicate-file__card">
-            <i [class]="getFileIcon(alert.uploadedFile)" class="duplicate-file__icon"></i>
-            <div class="duplicate-file__info">
-              <span class="duplicate-file__name" [title]="alert.uploadedFile">
-                {{ getFileNameFromAbsPath(alert.uploadedFile) }}
-              </span>
-              <span class="duplicate-file__type">{{ getFileType(alert.uploadedFile) }}</span>
+        <!-- Montant total avec conversion - version améliorée (garder votre logique) -->
+        <div class="alert alert-light border mb-4">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="fw-semibold mb-1">
+                <i class="feather icon-dollar-sign me-2"></i>
+                {{ note?.status === 'REMBOURSEE' ? 'Montant remboursé' : 'Montant total' }}
+              </h6>
+              <p class="text-muted small mb-0">
+                {{ note?.status === 'REMBOURSEE' ? 'Montant réellement payé' : 'Incluant toutes les lignes de frais' }}
+              </p>
             </div>
-          </div>
-          <button class="duplicate-btn duplicate-btn--primary"
-                  (click)="onPreviewFile(alert.uploadedFile)">
-            <i class="feather icon-eye" style="font-size:12px;"></i>
-            Voir
-          </button>
-        </div>
-
-        <!-- Séparateur -->
-        <div class="duplicate-separator">
-          <div class="duplicate-separator__line"></div>
-          <div class="duplicate-separator__icon">
-            <i class="feather icon-copy" style="font-size:13px;"></i>
-          </div>
-          <div class="duplicate-separator__line"></div>
-        </div>
-
-        <!-- Fichier doublon -->
-        <div class="duplicate-file duplicate-file--match">
-          <div class="duplicate-file__label">
-            <i class="feather icon-archive" style="font-size:12px;"></i>
-            Déjà soumis par
-          </div>
-
-          <!-- Carte émetteur -->
-          <div class="duplicate-emitter-card">
-            <div class="duplicate-emitter-avatar"
-                 [style.background]="getDuplicateEmitterColor(alert.duplicateFile)">
-              {{ getDuplicateEmitterInitials(alert.duplicateFile) }}
-            </div>
-            <div class="duplicate-emitter-info">
-              <span class="duplicate-emitter-name">
-                {{ getDuplicateEmitterName(alert.duplicateFile) }}
-              </span>
-              <span class="duplicate-emitter-id"
-                    [title]="extractEmployeeIdFromPath(alert.duplicateFile) || ''">
-                ID: {{ (extractEmployeeIdFromPath(alert.duplicateFile) || '') | slice:0:8 }}...
+            <div class="text-end">
+              <h3 class="fw-bold mb-0" style="color: #de511a;">
+                <ng-container *ngIf="note?.status === 'REMBOURSEE'">
+                  {{ getReimbursedAmountForNote(note?.id ?? 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                  <small class="text-muted text-decoration-line-through fs-6" 
+                         *ngIf="getReimbursedAmountForNote(note?.id ?? 0) !== (note?.totalAmount ?? 0)">
+                    ({{ getConvertedTotalAmount() | number:'1.2-2' }})
+                  </small>
+                </ng-container>
+                <ng-container *ngIf="note?.status !== 'REMBOURSEE'">
+                  {{ getConvertedTotalAmount() | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                </ng-container>
+              </h3>
+              <span *ngIf="note?.status === 'REMBOURSEE' && getReimbursedAmountForNote(note?.id ?? 0) < (note?.totalAmount ?? 0)" 
+                    class="badge bg-warning text-dark mt-1">
+                <i class="feather icon-alert-triangle me-1"></i> Remboursement partiel
               </span>
             </div>
           </div>
+        </div>
 
-          <!-- Fichier doublon card -->
-          <div class="duplicate-file__card duplicate-file__card--danger">
-            <i [class]="getFileIcon(alert.duplicateFile)" class="duplicate-file__icon"></i>
-            <div class="duplicate-file__info">
-              <span class="duplicate-file__name duplicate-file__name--danger"
-                    [title]="alert.duplicateFile">
-                {{ getFileNameFromAbsPath(alert.duplicateFile) }}
-              </span>
-              <span class="duplicate-file__path" [title]="alert.duplicateFile">
-                {{ alert.duplicateFile }}
-              </span>
+        <!-- ========== ALERTES DOUBLONS IA (version améliorée du collègue) ========== -->
+        <div *ngIf="isManager || isAdmin" class="duplicate-section mb-4">
+          <div *ngIf="loadingDuplicates" class="alert-loading">
+            <div class="loading-indicator"></div>
+            <span>Analyse en cours...</span>
+          </div>
+
+          <div *ngIf="!loadingDuplicates && duplicateAlerts.length > 0" class="duplicate-container">
+            <div class="duplicate-head">
+              <div class="duplicate-head__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/>
+                </svg>
+              </div>
+              <div class="duplicate-head__info">
+                <span class="duplicate-head__title">{{ duplicateAlerts.length }} doublon(s)</span>
+                <span class="duplicate-head__subtitle">Documents similaires détectés</span>
+              </div>
             </div>
-          </div>
 
-          <button class="duplicate-btn duplicate-btn--danger"
-                  (click)="openDuplicateFile(alert)">
-            <i class="feather icon-eye" style="font-size:12px;"></i>
-            Voir le doublon
-          </button>
-        </div>
-        <!-- ✅ Fin duplicate-file--match -->
+            <div class="duplicate-list">
+              <div *ngFor="let alert of duplicateAlerts; let i = index" class="duplicate-row">
+                <div class="duplicate-row__number">
+                  <span class="number-badge">{{ i + 1 }}</span>
+                </div>
 
-        <!-- Score -->
-        <div class="duplicate-score">
-          <div class="score-ring"
-               [class.score-ring--exact]="alert.similarity >= 1"
-               [class.score-ring--high]="alert.similarity >= 0.95 && alert.similarity < 1">
-            <span class="score-ring__value">
-              {{ alert.similarity >= 1 ? '100' : (alert.similarity * 100 | number:'1.0-0') }}
-            </span>
-            <span class="score-ring__unit">%</span>
-          </div>
-          <div class="score-label"
-               [class.score-label--exact]="alert.similarity >= 1"
-               [class.score-label--high]="alert.similarity >= 0.95 && alert.similarity < 1">
-            {{ alert.similarity >= 1 ? 'Doublon exact' : 'Très similaire' }}
-          </div>
-          <div class="score-date">
-            <i class="feather icon-clock" style="font-size:11px;"></i>
-            {{ alert.detectedAt | date:'dd/MM/yyyy' }}
-          </div>
-        </div>
-        <!-- ✅ Fin duplicate-score -->
+                <div class="duplicate-doc">
+                  <div class="duplicate-doc__type">Soumis</div>
+                  <div class="duplicate-doc__card">
+                    <i [class]="getFileIcon(alert.uploadedFile)"></i>
+                    <div class="duplicate-doc__info">
+                      <span class="duplicate-doc__name">{{ getFileNameFromAbsPath(alert.uploadedFile) }}</span>
+                      <span class="duplicate-doc__meta">{{ getFileType(alert.uploadedFile) }}</span>
+                    </div>
+                    <button class="doc-preview" (click)="onPreviewFile(alert.uploadedFile)">Voir</button>
+                  </div>
+                </div>
 
-      </div>
-      <!-- ✅ Fin *ngFor duplicate-item -->
+                <div class="duplicate-link">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" stroke-width="1.5"/>
+                    <path d="M15 3h6v6M21 3l-9 9" stroke-width="1.5"/>
+                  </svg>
+                </div>
 
-    </div>
-    <!-- ✅ Fin duplicate-list -->
+                <div class="duplicate-doc duplicate-doc--match">
+                  <div class="duplicate-doc__type">Précédemment soumis par</div>
+                  <div class="duplicate-emitter">
+                    <div class="emitter-avatar">{{ getDuplicateEmitterInitials(alert.duplicateFile) }}</div>
+                    <div class="emitter-details">
+                      <span class="emitter-name">{{ getDuplicateEmitterName(alert.duplicateFile) }}</span>
+                      <span class="emitter-id">{{ (extractEmployeeIdFromPath(alert.duplicateFile) || '') | slice:0:8 }}...</span>
+                    </div>
+                  </div>
+                  <div class="duplicate-doc__card duplicate-doc__card--match">
+                    <i [class]="getFileIcon(alert.duplicateFile)"></i>
+                    <div class="duplicate-doc__info">
+                      <span class="duplicate-doc__name">{{ getFileNameFromAbsPath(alert.duplicateFile) }}</span>
+                    </div>
+                    <button class="doc-preview doc-preview--danger" (click)="openDuplicateFile(alert)">Consulter</button>
+                  </div>
+                </div>
 
-    <!-- Footer -->
-    <div class="duplicate-footer">
-      <i class="feather icon-info" style="font-size:13px;"></i>
-      Demandez à l'employé de justifier ces documents avant de prendre une décision.
-    </div>
+                <div class="duplicate-score">
+                  <div class="score-value" [class.score-high]="alert.similarity >= 0.95">
+                    {{ (alert.similarity >= 1 ? alert.similarity * 100 : alert.similarity * 100) | number:'1.0-0' }}%
+                  </div>
+                  <div class="score-label" [class.label-high]="alert.similarity >= 0.95">
+                    {{ alert.similarity >= 1 ? 'Exact' : 'Similaire' }}
+                  </div>
+                </div>
+              </div>
+            </div>
 
-
-  </div>
-</div>
-<!-- ALERTE BUDGET PROJET - Basée sur la consommation réelle (VALIDEE + REMBOURSEE) -->
-<div *ngIf="note && note.projectId && (isManager || isAdmin)" class="row mb-3">
-  <div class="col-12">
-    <div *ngIf="getTotalConsumedAmountForProject(Number(note.projectId)) > getProjectBudgetRaw(Number(note.projectId))" 
-         class="alert alert-danger border-0 mb-0">
-      <div class="d-flex align-items-center">
-        <i class="feather icon-alert-octagon me-3 fs-5"></i>
-        <div>
-          <h6 class="fw-semibold mb-1">⚠️ Dépassement de budget projet</h6>
-          <p class="mb-0 small">
-            Le total consommé de ce projet ({{ getTotalConsumedAmountForProject(Number(note.projectId)) | number:'1.2-2' }} TND) 
-            dépasse le budget alloué ({{ getProjectBudgetRaw(Number(note.projectId)) | number:'1.2-2' }} TND)
-          </p>
-          <small class="text-muted" *ngIf="note?.status === 'REMBOURSEE'">
-            <i class="feather icon-info me-1"></i>
-            Note remboursée - Montant réellement payé: {{ getReimbursedAmountForNote(note?.id ?? 0) | number:'1.2-2' }} TND
-          </small>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-<!-- ✅ ALERTE ANOMALIE IA (deuxième) -->
-<div *ngIf="getAnomalyLines().length > 0" class="row mb-3">
-  <div class="col-12">
-    <div class="alert alert-warning border-0 mb-0">
-      <div class="d-flex align-items-start">
-        <i class="feather icon-alert-triangle me-3 fs-5" style="color: #ffc107;"></i>
-        <div>
-          <h6 class="fw-semibold mb-1">⚠️ Dépenses anormales détectées</h6>
-          <ul class="mb-0 ps-3">
-            <li *ngFor="let line of getAnomalyLines(); let idx = index" class="small">
-              <strong>Ligne {{ idx + 1 }} - {{ getCategoryName(line.categoryId) }} :</strong>
-              {{ line['anomalyExpenseMessage'] }}
-            </li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-        <!-- Description -->
-        <div class="mb-4" *ngIf="note?.noteDescription">
-          <h6 class="fw-semibold mb-3">
-            <i class="feather icon-align-left me-2"></i>Description
-          </h6>
-          <div class="card border">
-            <div class="card-body">
-              <p class="mb-0">{{ note?.noteDescription }}</p>
+            <div class="duplicate-foot">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="10" stroke-width="1.5"/>
+                <path d="M12 8v4M12 16h.01" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <span>Vérifiez ces justificatifs avant validation</span>
             </div>
           </div>
         </div>
 
-        <!-- FILTRES -->
+        <!-- ========== ANALYSE IA DE L'ACCORD (NOUVEAU - à partir du code collègue) ========== -->
+        <div *ngIf="hasAiAnalysis()" class="ai-analysis-container mb-4">
+          <div class="ai-header" [class.has-risk]="getParsedAiAnalysis()?.comparison?.niveau_risque">
+            <div class="d-flex align-items-center gap-2">
+              <i class="feather icon-zap text-muted" style="font-size: 14px;"></i>
+              <span class="small fw-semibold">Analyse IA</span>
+              <span class="badge px-2 py-1" 
+                    [class.bg-danger]="getParsedAiAnalysis()?.comparison?.niveau_risque === 'CRITIQUE'"
+                    [class.bg-warning]="getParsedAiAnalysis()?.comparison?.niveau_risque === 'MOYEN'"
+                    [class.bg-success]="getParsedAiAnalysis()?.comparison?.niveau_risque === 'FAIBLE'"
+                    [class.bg-secondary]="!getParsedAiAnalysis()?.comparison?.niveau_risque"
+                    style="font-size: 10px;">
+                {{ getParsedAiAnalysis()?.comparison?.niveau_risque || 'ANALYSE' }}
+              </span>
+              <span class="text-muted small" style="font-size: 11px;">
+                • {{ getTotalAnomaliesCount() }} anomalie(s)
+              </span>
+            </div>
+          </div>
+
+          <div class="ai-body">
+            <div class="row g-3 mb-3">
+              <div class="col-4 text-center">
+                <div class="stat-value">{{ getParsedAiAnalysis()?.accord_analysis?.score || 0 }}<small>%</small></div>
+                <div class="stat-label">Score</div>
+              </div>
+              <div class="col-4 text-center">
+                <div class="stat-value">{{ getParsedAiAnalysis()?.comparison?.total_anomalies || 0 }}</div>
+                <div class="stat-label">Anomalies</div>
+              </div>
+              <div class="col-4 text-center">
+                <div class="stat-value" [ngClass]="{'text-danger': getParsedAiAnalysis()?.accord_analysis?.anomaly, 'text-success': !getParsedAiAnalysis()?.accord_analysis?.anomaly}">
+                  {{ getParsedAiAnalysis()?.accord_analysis?.anomaly ? '⚠️' : '✅' }}
+                </div>
+                <div class="stat-label">Accord</div>
+              </div>
+            </div>
+
+            <ul class="nav nav-tabs ai-tabs mb-3">
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'anomalies'" (click)="activeTab = 'anomalies'" style="cursor: pointer;">
+                  <i class="feather icon-alert-triangle"></i> Anomalies
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'extracted'" (click)="activeTab = 'extracted'" style="cursor: pointer;">
+                  <i class="feather icon-file-text"></i> Données extraites
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'conclusion'" (click)="activeTab = 'conclusion'" style="cursor: pointer;">
+                  <i class="feather icon-message-square"></i> Autres
+                </a>
+              </li>
+            </ul>
+
+            <!-- Onglet Anomalies -->
+            <div *ngIf="activeTab === 'anomalies'">
+              <div *ngIf="hasCriticalAnomalies()" class="mb-3">
+                <div class="small fw-semibold text-danger mb-2">
+                  <i class="feather icon-alert-octagon me-1"></i> Critiques ({{ getCriticalAnomalies().length }})
+                </div>
+                <div *ngFor="let anomaly of getCriticalAnomalies()" class="anomaly-card mb-2">
+                  <div class="anomaly-priority priority-critical">{{ getAnomalyPriorityLabel(anomaly.priority) }}</div>
+                  <div class="anomaly-desc">
+                    <strong>{{ getAnomalyTitle(anomaly) }}</strong><br>
+                    {{ anomaly.description || anomaly.probleme }}
+                  </div>
+                  <div class="anomaly-values" *ngIf="anomaly.valeur_trouvee || anomaly.valeur_attendue">
+                    <div *ngIf="anomaly.valeur_trouvee" class="text-danger small">🔴 Trouvé: {{ anomaly.valeur_trouvee }}</div>
+                    <div *ngIf="anomaly.valeur_attendue" class="text-success small">🟢 Attendu: {{ anomaly.valeur_attendue }}</div>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="hasHighAnomalies()" class="mb-3">
+                <div class="small fw-semibold text-warning mb-2">
+                  <i class="feather icon-alert-triangle me-1"></i> Élevées ({{ getHighAnomalies().length }})
+                </div>
+                <div *ngFor="let anomaly of getHighAnomalies()" class="anomaly-card mb-2">
+                  <div class="anomaly-priority priority-high">{{ getAnomalyPriorityLabel(anomaly.priority) }}</div>
+                  <div class="anomaly-desc">
+                    <strong>{{ getAnomalyTitle(anomaly) }}</strong><br>
+                    {{ anomaly.description || anomaly.probleme }}
+                  </div>
+                  <div class="anomaly-values" *ngIf="anomaly.valeur_trouvee || anomaly.valeur_attendue">
+                    <div *ngIf="anomaly.valeur_trouvee" class="text-danger small">🔴 Trouvé: {{ anomaly.valeur_trouvee }}</div>
+                    <div *ngIf="anomaly.valeur_attendue" class="text-success small">🟢 Attendu: {{ anomaly.valeur_attendue }}</div>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="hasMediumAnomalies()" class="mb-3">
+                <div class="small fw-semibold text-info mb-2">
+                  <i class="feather icon-alert-circle me-1"></i> Moyennes ({{ getMediumAnomalies().length }})
+                </div>
+                <div *ngFor="let anomaly of getMediumAnomalies()" class="anomaly-card mb-2">
+                  <div class="anomaly-priority priority-medium">{{ getAnomalyPriorityLabel(anomaly.priority) }}</div>
+                  <div class="anomaly-desc">
+                    <strong>{{ getAnomalyTitle(anomaly) }}</strong><br>
+                    {{ anomaly.description || anomaly.probleme }}
+                  </div>
+                  <div class="anomaly-values" *ngIf="anomaly.valeur_trouvee || anomaly.valeur_attendue">
+                    <div *ngIf="anomaly.valeur_trouvee" class="text-danger small">🔴 Trouvé: {{ anomaly.valeur_trouvee }}</div>
+                    <div *ngIf="anomaly.valeur_attendue" class="text-success small">🟢 Attendu: {{ anomaly.valeur_attendue }}</div>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="getTotalAnomaliesCount() === 0" class="text-center py-3 text-muted">
+                <i class="feather icon-check-circle"></i> Aucune anomalie détectée
+              </div>
+            </div>
+
+            <!-- Onglet Données extraites -->
+            <div *ngIf="activeTab === 'extracted'">
+              <div class="row g-2">
+                <div *ngFor="let item of getExtractedFieldsList()" class="col-md-6">
+                  <div class="extracted-field">
+                    <div class="field-label">{{ item.label }}</div>
+                    <div class="field-value">{{ item.value }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Onglet Conclusion -->
+            <div *ngIf="activeTab === 'conclusion'">
+              <div class="conclusion-box" [ngClass]="'risk-' + (getParsedAiAnalysis()?.comparison?.niveau_risque?.toLowerCase() || 'unknown')">
+                <i class="feather" [ngClass]="{
+                  'icon-check-circle': getParsedAiAnalysis()?.comparison?.niveau_risque === 'FAIBLE',
+                  'icon-alert-triangle': getParsedAiAnalysis()?.comparison?.niveau_risque === 'MOYEN',
+                  'icon-alert-octagon': getParsedAiAnalysis()?.comparison?.niveau_risque === 'CRITIQUE'
+                }"></i>
+                <p class="mb-0">{{ getParsedAiAnalysis()?.comparison?.conclusion || 'Aucune conclusion' }}</p>
+              </div>
+              <div class="mt-3 p-3 bg-light rounded" *ngIf="getParsedAiAnalysis()?.accord_analysis?.llm_analysis?.summary">
+                <small class="text-muted d-block mb-1">📝 Analyse LLM</small>
+                <p class="mb-0 small">{{ getParsedAiAnalysis()?.accord_analysis?.llm_analysis?.summary }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ALERTES PROFESSIONNELLES (budget + anomalies) - version améliorée du collègue -->
+        <div *ngIf="note && note.projectId && (isManager || isAdmin)" class="row mb-3">
+          <div class="col-12">
+            <div *ngIf="note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" class="alert-budget">
+              <div class="alert-budget__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+              </div>
+              <div class="alert-budget__content">
+                <div class="alert-budget__title">Dépassement de budget</div>
+                <div class="alert-budget__message">
+                  Montant : <strong>{{ note.totalAmount | number:'1.2-2' }} TND</strong> 
+                  / Budget : <strong>{{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND</strong>
+                  <span class="alert-budget__excess">(+{{ (note.totalAmount - getProjectBudget(Number(note.projectId))) | number:'1.2-2' }} TND)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="getAnomalyLines().length > 0 && (isManager || isAdmin)" class="row mb-3">
+          <div class="col-12">
+            <div class="alert-anomaly">
+              <div class="alert-anomaly__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <div class="alert-anomaly__content">
+                <div class="alert-anomaly__title">{{ getAnomalyLines().length }} anomalie(s) détectée(s)</div>
+                <ul class="alert-anomaly__list">
+                  <li *ngFor="let line of getAnomalyLines(); let idx = index">
+                    <span class="alert-anomaly__line">Ligne {{ idx + 1 }}</span>
+                    <span class="alert-anomaly__category">{{ getCategoryName(line.categoryId) }}</span>
+                    <span class="alert-anomaly__message">{{ line['anomalyExpenseMessage'] }}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DESCRIPTION DE LA NOTE (version améliorée collègue) -->
+        <div class="description-card">
+          <div class="description-card__header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M3 6h18M3 12h18M3 18h18"/>
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            </svg>
+            <span>Description</span>
+          </div>
+          <div class="description-card__body">
+            <p *ngIf="note?.noteDescription; else noDescription">{{ note?.noteDescription }}</p>
+            <ng-template #noDescription>
+              <span class="description-card__empty">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                Aucune description fournie
+              </span>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- FILTRES LIGNES DE FRAIS (version existante) -->
         <div *ngIf="allLines.length > 0" class="card border-0 shadow-sm mb-4">
           <div class="card-body p-3">
             <h6 class="fw-semibold mb-3">
@@ -376,30 +445,21 @@
                 <label class="form-label small mb-1">Catégorie</label>
                 <select class="form-select form-select-sm" [(ngModel)]="categoryFilter" (change)="onFilterChange()">
                   <option value="ALL">Toutes catégories</option>
-                  <option *ngFor="let cat of getUniqueCategories()" [value]="cat.id">
-                    {{ cat.name }}
-                  </option>
+                  <option *ngFor="let cat of getUniqueCategories()" [value]="cat.id">{{ cat.name }}</option>
                 </select>
               </div>
-
               <div class="col-md-3">
                 <label class="form-label small mb-1">Recherche</label>
-                <input type="text" class="form-control form-control-sm" placeholder="Description..."
-                  [(ngModel)]="searchTerm" (input)="onFilterChange()">
+                <input type="text" class="form-control form-control-sm" placeholder="Description..." [(ngModel)]="searchTerm" (input)="onFilterChange()">
               </div>
-
               <div class="col-md-2">
                 <label class="form-label small mb-1">Min montant</label>
-                <input type="number" class="form-control form-control-sm" placeholder="Min" [(ngModel)]="minAmount"
-                  (change)="onFilterChange()">
+                <input type="number" class="form-control form-control-sm" placeholder="Min" [(ngModel)]="minAmount" (change)="onFilterChange()">
               </div>
-
               <div class="col-md-2">
                 <label class="form-label small mb-1">Max montant</label>
-                <input type="number" class="form-control form-control-sm" placeholder="Max" [(ngModel)]="maxAmount"
-                  (change)="onFilterChange()">
+                <input type="number" class="form-control form-control-sm" placeholder="Max" [(ngModel)]="maxAmount" (change)="onFilterChange()">
               </div>
-
               <div class="col-12 mt-2">
                 <div class="d-flex justify-content-between align-items-center">
                   <div class="small text-muted">
@@ -407,112 +467,61 @@
                     Total: {{ getStats().totalAmount | number:'1.2-2' }} {{ currentCurrency?.symbol }}
                     <span class="ms-3">Avec justificatif: {{ getStats().withJustificatif }}</span>
                   </div>
-                  <div>
-                    <button class="btn btn-sm btn-outline-secondary me-2" (click)="clearFilters()">
-                      <i class="feather icon-x me-1"></i>Réinitialiser
-                    </button>
+                  <button class="btn btn-sm btn-outline-secondary me-2" (click)="clearFilters()">
+                    <i class="feather icon-x me-1"></i>Réinitialiser
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMMENTAIRE DE DÉCISION (version existante) -->
+        <div *ngIf="note?.decisionComment" class="row mb-3">
+          <div class="col-12">
+            <div class="card border-0 decision-comment-card" [ngClass]="{
+              'comment-refused': note?.status === 'REFUSEE',
+              'comment-approved': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+              'comment-pending': note?.status === 'EN_ATTENTE'
+            }">
+              <div class="card-body py-3">
+                <div class="d-flex align-items-start">
+                  <div class="comment-icon me-3">
+                    <i class="feather" [ngClass]="{
+                      'icon-x-circle text-danger': note?.status === 'REFUSEE',
+                      'icon-check-circle text-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+                      'icon-clock text-warning': note?.status === 'EN_ATTENTE',
+                      'icon-message-circle text-primary': true
+                    }"></i>
+                  </div>
+                  <div class="comment-content flex-grow-1">
+                    <div class="d-flex align-items-center mb-2 flex-wrap">
+                      <h6 class="fw-semibold mb-0 small text-muted me-2">
+                        <i class="feather icon-message-square me-1"></i> {{ getDecisionLabel() }}
+                      </h6>
+                      <span class="badge me-2" [ngClass]="{
+                        'bg-danger': note?.status === 'REFUSEE',
+                        'bg-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
+                        'bg-warning text-dark': note?.status === 'EN_ATTENTE'
+                      }">{{ getStatusText(note?.status) }}</span>
+                      <span class="badge" [ngClass]="{'bg-info': isManagerDecision(), 'bg-secondary': !isManagerDecision()}">
+                        <i class="feather icon-user me-1"></i> {{ getDeciderName() }}
+                      </span>
+                    </div>
+                    <div class="comment-text p-2 rounded-2 mb-2">
+                      <i class="feather icon-message-square quote-icon"></i>
+                      <p class="mb-0 small fst-italic">"{{ note?.decisionComment }}"</p>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                      <small class="text-muted"><i class="feather icon-clock me-1"></i> {{ getDecisionDate() | date:'dd/MM/yyyy HH:mm' }}</small>
+                      <small class="text-muted"><i class="feather icon-user me-1"></i> {{ getDeciderRole() }}</small>
+                    </div>
                   </div>
                 </div>
-
               </div>
-
             </div>
           </div>
         </div>
-        <!-- ===== COMMENTAIRE DU MANAGER ===== -->
-        <!-- ===== SECTION COMMENTAIRE DE DÉCISION (Manager OU Admin) ===== -->
-<div *ngIf="note?.decisionComment" class="row mb-3">
-  <div class="col-12">
-    <div class="card border-0 decision-comment-card" [ngClass]="{
-      'comment-refused': note?.status === 'REFUSEE',
-      'comment-approved': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
-      'comment-pending': note?.status === 'EN_ATTENTE'
-    }">
-      <div class="card-body py-3">
-        <div class="d-flex align-items-start">
-          <!-- Icône selon le statut et le décideur -->
-          <div class="comment-icon me-3">
-            <i class="feather" [ngClass]="{
-              'icon-x-circle text-danger': note?.status === 'REFUSEE',
-              'icon-check-circle text-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
-              'icon-clock text-warning': note?.status === 'EN_ATTENTE',
-              'icon-message-circle text-primary': true
-            }"></i>
-          </div>
-
-          <!-- Contenu du commentaire -->
-          <div class="comment-content flex-grow-1">
-            <!-- En-tête avec badge et décideur -->
-            <div class="d-flex align-items-center mb-2 flex-wrap">
-              <h6 class="fw-semibold mb-0 small text-muted me-2">
-                <i class="feather icon-message-square me-1"></i>
-                {{ getDecisionLabel() }}
-              </h6>
-              
-              <!-- Badge de statut -->
-              <span class="badge me-2" [ngClass]="{
-                'bg-danger': note?.status === 'REFUSEE',
-                'bg-success': note?.status === 'VALIDEE' || note?.status === 'REMBOURSEE',
-                'bg-warning text-dark': note?.status === 'EN_ATTENTE'
-              }">
-                {{ getStatusText(note?.status) }}
-              </span>
-              
-              <!-- Qui a décidé ? -->
-              <span class="badge" [ngClass]="{
-                'bg-info': isManagerDecision(),
-                'bg-secondary': !isManagerDecision()
-              }">
-                <i class="feather icon-user me-1"></i>
-                {{ getDeciderName() }}
-              </span>
-            </div>
-
-            <!-- Texte du commentaire -->
-            <div class="comment-text p-2 rounded-2 mb-2">
-              <i class="feather icon-message-square quote-icon"></i>
-              <p class="mb-0 small fst-italic">
-                "{{ note?.decisionComment }}"
-              </p>
-            </div>
-
-            <!-- Pied du commentaire avec date -->
-            <div class="d-flex justify-content-between align-items-center">
-              <small class="text-muted">
-                <i class="feather icon-clock me-1"></i>
-                {{ getDecisionDate() | date:'dd/MM/yyyy HH:mm' }}
-              </small>
-              <small class="text-muted">
-                <i class="feather icon-user me-1"></i>
-                {{ getDeciderRole() }}
-              </small>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Message si pas de commentaire mais statut nécessitant un commentaire -->
-<div *ngIf="note && !note?.decisionComment && (note?.status === 'REFUSEE' || note?.status === 'VALIDEE')"
-  class="row mb-3">
-  <div class="col-12">
-    <div class="alert alert-warning border-0 mb-0 py-2">
-      <div class="d-flex align-items-center">
-        <i class="feather icon-alert-triangle me-2 text-warning"></i>
-        <small>
-          <span class="fw-semibold">Aucun commentaire</span> - Cette note a été {{ 
-            note?.status === 'REFUSEE' ? 'refusée' : 
-            note?.status === 'VALIDEE' ? 'validée' : 
-            note?.status === 'REMBOURSEE' ? 'remboursée' : ''
-          }} sans commentaire.
-        </small>
-      </div>
-    </div>
-  </div>
-</div>
-        
 
         <!-- Lignes de frais -->
         <h6 class="fw-semibold mb-3">
@@ -520,186 +529,57 @@
           <span class="badge bg-primary ms-2">{{ filteredLines.length }}/{{ allLines.length }}</span>
         </h6>
 
-        <!-- Loading -->
         <div *ngIf="loading" class="text-center py-3">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Chargement...</span>
-          </div>
+          <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Chargement...</span></div>
           <p class="text-muted mt-2">Chargement des détails...</p>
         </div>
 
-        <!-- Table -->
         <div *ngIf="!loading && filteredLines.length > 0">
           <div class="table-responsive">
             <table class="table table-hover align-middle">
               <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Catégorie</th>
-                  <th>Description</th>
-                  <th>Date</th>
-                  <th>Montant</th>
-                  <th>Plafond</th>
-                  <th>Justificatif</th>
-                  <th>Actions</th>
-                </tr>
+                <tr><th>#</th><th>Catégorie</th><th>Description</th><th>Date</th><th>Montant</th><th>Plafond</th><th>Justificatif</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 <ng-container *ngFor="let line of filteredLines; let i = index">
-                  <!-- Ligne principale -->
                   <tr>
-                    <td>
-                      <span class="badge bg-primary rounded-circle"
-                        style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
-                        {{ i + 1 }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="badge" [ngClass]="getCategoryColorClass(line.categoryId)">
-                        {{ getCategoryName(line.categoryId) }}
-                      </span>
-                    </td>
+                    <td><span class="badge bg-primary rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">{{ i+1 }}</span></td>
+                    <td><span class="badge" [ngClass]="getCategoryColorClass(line.categoryId)">{{ getCategoryName(line.categoryId) }}</span></td>
                     <td>{{ line.description }}</td>
                     <td>{{ line.expenseDate | date:'dd/MM/yyyy' }}</td>
                     <td [ngClass]="getMontantClass(line)">
                       <div class="d-flex flex-column">
                         <span>{{ convertAmount(line.amount) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
-
-                        <!-- Indicateur de dépassement - sans mention de TND -->
-                        <div *ngIf="checkPlafondDepassement(line)" class="depassement-indicator mt-1"
-                          [attr.title]="'Dépasse le plafond de ' + (getMontantDepassement(line) | number:'1.2-2') + ' ' + currentCurrency?.symbol">
-                          <span class="badge bg-warning text-dark">
-                            <i class="feather icon-alert-triangle me-1"></i>
-                            +{{ getMontantDepassement(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-                            ({{ getPourcentageDepassement(line) }}%)
-                          </span>
+                        <div *ngIf="checkPlafondDepassement(line)" class="depassement-indicator mt-1" [attr.title]="'Dépasse le plafond de ' + (getMontantDepassement(line) | number:'1.2-2') + ' ' + currentCurrency?.symbol">
+                          <span class="badge bg-warning text-dark"><i class="feather icon-alert-triangle me-1"></i>+{{ getMontantDepassement(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }} ({{ getPourcentageDepassement(line) }}%)</span>
                         </div>
-                        
                         <div>
-                          <!-- Utilisation de crochets pour accéder aux propriétés indexées -->
-                          <span *ngIf="line['isAnomalyDepense']" 
-                                class="badge bg-danger" 
-                                [attr.title]="line['anomalyExpenseMessage']"
-                                style="cursor: help;">
-                            <i class="feather icon-alert-octagon me-1"></i>
-                            Anomalie
-                          </span>
-                          <span *ngIf="!line['isAnomalyDepense']" class="badge bg-success">
-                            <i class="feather icon-check me-1"></i>
-                            Normal
-                          </span>
+                          <span *ngIf="line['isAnomalyDepense']" class="badge bg-danger" [attr.title]="line['anomalyExpenseMessage']" style="cursor:help;"><i class="feather icon-alert-octagon me-1"></i>Anomalie</span>
+                          <span *ngIf="!line['isAnomalyDepense']" class="badge bg-success"><i class="feather icon-check me-1"></i>Normal</span>
                         </div>
-
                       </div>
                     </td>
-                    <td>
-                      <span *ngIf="getCategoryPlafond(line.categoryId)" class="text-muted">
-                        {{ getCategoryPlafond(line.categoryId) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-
-                      </span>
-                      <span *ngIf="!getCategoryPlafond(line.categoryId)" class="text-muted">-</span>
-                    </td>
-                    <td>
-                      <span *ngIf="line.justificatifPath" class="d-flex align-items-center">
-                        <i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i>
-                        <small>{{ getFileType(line.justificatifPath) }}</small>
-                      </span>
-                      <span *ngIf="!line.justificatifPath" class="text-muted">
-                        <i class="bi bi-file-earmark-x"></i> Non fourni
-                      </span>
-                    </td>
-                    <td>
-                      <div *ngIf="line.justificatifPath" class="d-flex gap-1">
-                        <button class="btn btn-outline-success btn-sm" (click)="onPreviewFile(line.justificatifPath!)"
-                          [disabled]="downloadingFile === line.justificatifPath" title="Voir le fichier">
-                          <i class="feather icon-eye"></i>
-                        </button>
-                        <button class="btn btn-outline-primary btn-sm" (click)="onDownloadFile(line.justificatifPath!)"
-                          [disabled]="downloadingFile === line.justificatifPath" title="Télécharger">
-                          <span *ngIf="downloadingFile === line.justificatifPath">
-                            <span class="spinner-border spinner-border-sm"></span>
-                          </span>
-                          <span *ngIf="downloadingFile !== line.justificatifPath">
-                            <i class="feather icon-download"></i>
-                          </span>
-                        </button>
-                      </div>
-                      <span *ngIf="!line.justificatifPath" class="text-muted small">-</span>
-                    </td>
+                    <td><span *ngIf="getCategoryPlafond(line.categoryId)" class="text-muted">{{ getCategoryPlafond(line.categoryId) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span><span *ngIf="!getCategoryPlafond(line.categoryId)" class="text-muted">-</span></td>
+                    <td><span *ngIf="line.justificatifPath" class="d-flex align-items-center"><i [class]="getFileIcon(line.justificatifPath)" class="me-2"></i><small>{{ getFileType(line.justificatifPath) }}</small></span><span *ngIf="!line.justificatifPath" class="text-muted"><i class="bi bi-file-earmark-x"></i> Non fourni</span></td>
+                    <td><div *ngIf="line.justificatifPath" class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" (click)="onPreviewFile(line.justificatifPath!)" [disabled]="downloadingFile === line.justificatifPath" title="Voir le fichier"><i class="feather icon-eye"></i></button><button class="btn btn-outline-primary btn-sm" (click)="onDownloadFile(line.justificatifPath!)" [disabled]="downloadingFile === line.justificatifPath" title="Télécharger"><span *ngIf="downloadingFile === line.justificatifPath"><span class="spinner-border spinner-border-sm"></span></span><span *ngIf="downloadingFile !== line.justificatifPath"><i class="feather icon-download"></i></span></button></div><span *ngIf="!line.justificatifPath" class="text-muted small">-</span></td>
                   </tr>
-                 
-                  <!-- ✅ DÉTAILS DYNAMIQUES - VERSION CORRIGÉE -->
                   <tr *ngIf="showCategoryDetails(line)">
                     <td colspan="9" class="p-0 border-0">
                       <div class="category-details-expanded p-3 mb-3 mt-1 bg-light rounded-2 ms-4 me-2">
-                        
-                        <!-- ✅ BOUCLE DYNAMIQUE SUR LES CHAMPS DE LA CATÉGORIE UNIQUEMENT -->
                         <ng-container *ngIf="getCategoryFields(line.categoryId) as fields">
                           <div class="row g-3">
-                            <!-- Pour chaque champ défini dans la catégorie, afficher sa valeur -->
                             <div *ngFor="let field of fields" class="col-md-4 col-lg-3">
-                              <div class="detail-item">
-                                <small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small>
-                                <span class="fw-medium">
-                                  {{ formatFieldValue(field, line) }}
-                                </span>
-                              </div>
+                              <div class="detail-item"><small class="text-muted d-block">{{ getFieldLabel(field.fieldName) }}</small><span class="fw-medium">{{ formatFieldValue(field, line) }}</span></div>
                             </div>
                           </div>
-
-                          <!-- ✅ Calculs automatiques basés sur les champs présents -->
                           <div class="row g-3 mt-2">
-                            <!-- Prix par nuit (si le champ nombre_nuits ou nombreNuits existe) -->
-                            <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" 
-                                 class="col-md-4 col-lg-3">
-                              <small class="text-muted d-block">Prix par nuit</small>
-                              <span class="fw-medium">
-                                {{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)
-                                </small>
-                              </span>
-                            </div>
-                            
-                            <!-- Prix par personne (si le champ nombre_personnes ou nombrePersonnes existe) -->
-                            <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" 
-                                 class="col-md-4 col-lg-3">
-                              <small class="text-muted d-block">Prix par personne</small>
-                              <span class="fw-medium">
-                                {{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)
-                                </small>
-                              </span>
-                            </div>
-                            
-                            <!-- Coût au km (si le champ kilometrage existe) -->
-                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" 
-                                 class="col-md-4 col-lg-3">
-                              <small class="text-muted d-block">Coût au km</small>
-                              <span class="fw-medium">
-                                {{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km
-                                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
-                                  ({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)
-                                </small>
-                              </span>
-                            </div>
+                            <div *ngIf="hasField(line.categoryId, 'nombre_nuits') || hasField(line.categoryId, 'nombreNuits')" class="col-md-4 col-lg-3"><small class="text-muted d-block">Prix par nuit</small><span class="fw-medium">{{ getConvertedPricePerNight(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}<small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">({{ getPricePerNight(line.amount, getFieldValue(line, 'nombre_nuits') || getFieldValue(line, 'nombreNuits')) | number:'1.2-2' }} TND)</small></span></div>
+                            <div *ngIf="hasField(line.categoryId, 'nombre_personnes') || hasField(line.categoryId, 'nombrePersonnes')" class="col-md-4 col-lg-3"><small class="text-muted d-block">Prix par personne</small><span class="fw-medium">{{ getConvertedPricePerPerson(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}<small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">({{ getPricePerPerson(line.amount, getFieldValue(line, 'nombre_personnes') || getFieldValue(line, 'nombrePersonnes')) | number:'1.2-2' }} TND)</small></span></div>
+                            <div *ngIf="hasField(line.categoryId, 'kilometrage')" class="col-md-4 col-lg-3"><small class="text-muted d-block">Coût au km</small><span class="fw-medium">{{ getConvertedCostPerKm(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}/km<small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">({{ getCostPerKm(line.amount, getFieldValue(line, 'kilometrage')) | number:'1.2-2' }} TND/km)</small></span></div>
                           </div>
-                          
-                          <!-- Message si aucun champ -->
-                          <div *ngIf="fields.length === 0" class="text-center py-2">
-                            <small class="text-muted">
-                              <i class="feather icon-info me-1"></i>
-                              Aucun champ spécifique pour cette catégorie
-                            </small>
-                          </div>
+                          <div *ngIf="fields.length === 0" class="text-center py-2"><small class="text-muted"><i class="feather icon-info me-1"></i> Aucun champ spécifique pour cette catégorie</small></div>
                         </ng-container>
-                        
-                        <!-- Fichier justificatif -->
-                        <div class="mt-3 small text-muted" *ngIf="line.justificatifPath">
-                          <i class="feather icon-paperclip me-1"></i>
-                          Fichier: {{ getFileName(line.justificatifPath) }}
-                        </div>
+                        <div class="mt-3 small text-muted" *ngIf="line.justificatifPath"><i class="feather icon-paperclip me-1"></i> Fichier: {{ getFileName(line.justificatifPath) }}</div>
                       </div>
                     </td>
                   </tr>
@@ -709,55 +589,39 @@
           </div>
         </div>
 
-        <!-- No lines -->
-        <div *ngIf="!loading && filteredLines.length === 0" class="text-center py-4">
-          <i class="feather icon-list display-4 text-muted opacity-25 mb-3"></i>
-          <p class="text-muted">Aucune ligne de frais trouvée</p>
-        </div>
-
+        <div *ngIf="!loading && filteredLines.length === 0" class="text-center py-4"><i class="feather icon-list display-4 text-muted opacity-25 mb-3"></i><p class="text-muted">Aucune ligne de frais trouvée</p></div>
       </div>
 
-      <!-- Actions - MODIFIÉ POUR ADMIN -->
+      <!-- Actions -->
       <div class="modal-footer border-top">
         <div class="d-flex justify-content-between w-100">
-          <div>
-            <button class="btn btn-outline-secondary" (click)="onClose()">
-              <i class="feather icon-x me-2"></i>Fermer
-            </button>
-          </div>
-
-          <!-- ✅ VERSION ADMIN : Pour les notes VALIDEE -->
+          <div><button class="btn btn-outline-secondary" (click)="onClose()"><i class="feather icon-x me-2"></i>Fermer</button></div>
           <div class="d-flex gap-2" *ngIf="isAdmin && note?.status === 'VALIDEE'">
-            <button class="btn btn-success" (click)="validate.emit(note!)">
-              <i class="feather icon-dollar-sign me-2"></i>Rembourser
-            </button>
-            <button class="btn btn-outline-danger" (click)="reject.emit(note!)">
-              <i class="feather icon-x-circle me-2"></i>Rejeter
-            </button>
+            <button class="btn btn-success" (click)="validate.emit(note!)"><i class="feather icon-dollar-sign me-2"></i>Rembourser</button>
+            <button class="btn btn-outline-danger" (click)="reject.emit(note!)"><i class="feather icon-x-circle me-2"></i>Rejeter</button>
           </div>
-
-          <!-- ✅ VERSION MANAGER (existante) : Pour les notes EN_ATTENTE -->
           <div class="d-flex gap-2" *ngIf="isManager && note?.status === 'EN_ATTENTE'">
-            <button class="btn btn-success" (click)="validate.emit(note!)">
-              <i class="feather icon-check-circle me-2"></i>Valider
-            </button>
-            <button class="btn btn-outline-danger" (click)="reject.emit(note!)">
-              <i class="feather icon-x-circle me-2"></i>Refuser
-            </button>
+            <button class="btn btn-success" (click)="validate.emit(note!)"><i class="feather icon-check-circle me-2"></i>Valider</button>
+            <button class="btn btn-outline-danger" (click)="reject.emit(note!)"><i class="feather icon-x-circle me-2"></i>Refuser</button>
           </div>
-
-          <!-- Message pour les notes déjà traitées -->
           <div *ngIf="isManager && note?.status !== 'VALIDEE' && note?.status !== 'EN_ATTENTE'">
-            <span class="text-muted small">
-              <i class="feather icon-info me-1"></i>
-              Note {{ note?.status === 'REFUSEE' ? 'refusée' : note?.status === 'REMBOURSEE' ? 'déjà remboursée' : '' }}
-            </span>
+            <span class="text-muted small"><i class="feather icon-info me-1"></i> Note {{ note?.status === 'REFUSEE' ? 'refusée' : note?.status === 'REMBOURSEE' ? 'déjà remboursée' : '' }}</span>
           </div>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- Popup de chargement minimaliste (analyse IA) -->
+  <div class="loading-overlay-minimal" *ngIf="showLoadingPopup">
+    <div class="loading-card-minimal">
+      <div class="loading-icon-minimal"><i class="feather icon-activity"></i></div>
+      <h4 class="loading-title-minimal">Analyse en cours</h4>
+      <p class="loading-message-minimal">L'IA analyse l'accord de mission<br><span class="loading-submessage-minimal">Cela peut prendre quelques secondes...</span></p>
+      <div class="loading-progress-minimal"><div class="loading-progress-bar-minimal"></div></div>
+      <button class="loading-cancel-btn-minimal" (click)="cancelAnalysis()"><i class="feather icon-x me-1"></i> Annuler</button>
+    </div>
+  </div>
 </div>
 
-<!-- Backdrop -->
 <div class="modal-backdrop fade show" *ngIf="show" (click)="onClose()"></div>
