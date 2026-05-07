@@ -817,7 +817,7 @@ export class AddNote implements OnInit {
     this.checkDuplicateAccordIA(file);
   }
 
-  private checkDuplicateAccordIA(file: File): void {
+  /*private checkDuplicateAccordIA(file: File): void {
     this.isCheckingAccordDuplicate = true;
     this.duplicateAccordWarning = null;
     this.expenseApi.checkDuplicateWithAI(file).subscribe({
@@ -837,7 +837,45 @@ export class AddNote implements OnInit {
       error: (err) => { this.isCheckingAccordDuplicate = false; console.warn('Service IA indisponible accord:', err.message); }
     });
   }
+*/
+  // Dans AddNoteComponent
 
+  private checkDuplicateAccordIA(file: File): void {
+    this.isCheckingAccordDuplicate = true;
+    this.duplicateAccordWarning = null;
+
+    // ← NOUVEAU : utilise la méthode dédiée aux accords
+    this.expenseApi.checkDuplicateAccordWithAI(file).subscribe({
+      next: (result: any) => {
+        this.isCheckingAccordDuplicate = false;
+        const isDuplicate = result?.duplicate === true || result?.isDuplicate === true;
+        const score = typeof result?.score === 'number' && !isNaN(result.score) ? result.score : 0.0;
+        const matchedFile = result?.matchedFile || result?.file || 'fichier inconnu';
+        const matchedPath = result?.matchedPath || result?.path || matchedFile;
+        const reason = result?.reason;
+        const accordRef = result?.accord_reference;
+
+        if (isDuplicate) {
+          let reasonText = '';
+          if (reason === 'exact_match') {
+            reasonText = 'Fichier identique — déjà soumis précédemment';
+          } else if (reason === 'same_reference') {
+            reasonText = `Même référence d'accord détectée : ${accordRef}`;
+          } else {
+            reasonText = `Score de similarité: ${(score * 100).toFixed(1)}%`;
+          }
+          this.duplicateAccordWarning = {
+            filename: file.name, matchedFile, matchedPath,
+            confidence: score, score, reason: reasonText
+          };
+        }
+      },
+      error: (err) => {
+        this.isCheckingAccordDuplicate = false;
+        console.warn('Service IA indisponible accord:', err.message);
+      }
+    });
+  }
   removeAccordFile(): void {
     this.accordFile = null;
     this.accordFileName = '';
@@ -904,7 +942,7 @@ export class AddNote implements OnInit {
   getCheckedConfirmationsCount(): number {
     const controls = this.justificatifsCheckboxes.controls;
     return (controls['accordAdded']?.value ? 1 : 0) + (controls['accordReadable']?.value ? 1 : 0) +
-           (controls['facturesAdded']?.value ? 1 : 0) + (controls['facturesReadable']?.value ? 1 : 0);
+      (controls['facturesAdded']?.value ? 1 : 0) + (controls['facturesReadable']?.value ? 1 : 0);
   }
 
   get areConfirmationsChecked(): boolean {
@@ -913,8 +951,8 @@ export class AddNote implements OnInit {
 
   get isFormValid(): boolean {
     return this.expenseNoteForm.valid && this.isAllJustificatifsPresent() &&
-           this.expenseLines.controls.every((_, i) => this.isLineValid(i)) &&
-           (this.editingNoteId ? true : this.accordFile !== null) && this.areConfirmationsChecked;
+      this.expenseLines.controls.every((_, i) => this.isLineValid(i)) &&
+      (this.editingNoteId ? true : this.accordFile !== null) && this.areConfirmationsChecked;
   }
 
   get justificatifsProgress(): { completed: number; total: number; percentage: number } {
@@ -1076,8 +1114,8 @@ export class AddNote implements OnInit {
       }
       // NUMBER fields (nuit, personne, km)
       if (actualControlName.toLowerCase().includes('nuit') ||
-          actualControlName.toLowerCase().includes('personne') ||
-          actualControlName.toLowerCase().includes('km')) {
+        actualControlName.toLowerCase().includes('personne') ||
+        actualControlName.toLowerCase().includes('km')) {
         const numVal = parseInt(value.toString().replace(/[^\d]/g, ''), 10);
         if (!isNaN(numVal)) {
           targetControl.setValue(numVal, { emitEvent: false });

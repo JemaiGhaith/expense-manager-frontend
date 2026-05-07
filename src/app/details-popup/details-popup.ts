@@ -2075,4 +2075,10 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
       metadata: issue.metadata
     };
   }
+
+
+
+
+
+  
 }

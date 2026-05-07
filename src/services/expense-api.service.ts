@@ -502,4 +502,81 @@ export class ExpenseApiService {
       { headers: headers }
     );
   }
+
+
+
+
+  // Dans ExpenseApiService
+
+  checkDuplicateAccordWithRef(file: File, accordReference?: string): Observable<any> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (accordReference) {
+      formData.append('accord_reference', accordReference);
+    }
+
+    return this.http.post<any>(
+      `${this.BASE_URL}/ai/check-duplicate-accord`,  // ← nouveau endpoint
+      formData,
+      { headers: headers }
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ Service de détection accord indisponible:', err);
+        return of({ duplicate: false, reason: 'Service IA indisponible' });
+      })
+    );
+  }
+
+  extractAccordReference(file: File): Observable<{ accord_reference: string | null }> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+    const formData = new FormData();
+    formData.append('file', file);
+    let headers = new HttpHeaders({ 'Authorization': `Bearer ${token}` });
+    if (employeeId) headers = headers.set('X-Employee-Id', employeeId);
+
+    return this.http.post<{ accord_reference: string | null }>(
+      `${this.BASE_URL}/ai/extract-accord-ref`,
+      formData,
+      { headers }
+    ).pipe(
+      catchError(() => of({ accord_reference: null }))
+    );
+  }
+
+
+  // ============================================================
+// NOUVEAU — Check doublon spécifique accord (référence ou exact)
+// ============================================================
+checkDuplicateAccordWithAI(file: File): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+
+  let headers = new HttpHeaders({ 'Authorization': `Bearer ${token}` });
+  if (employeeId) headers = headers.set('X-Employee-Id', employeeId);
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/check-accord-duplicate`,
+    formData,
+    { headers }
+  ).pipe(
+    catchError(err => {
+      console.warn('⚠️ AI accord duplicate service unavailable:', err);
+      return of({ isDuplicate: false, reason: 'Service IA indisponible' });
+    })
+  );
+}
 }
