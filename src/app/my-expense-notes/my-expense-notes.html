@@ -217,7 +217,7 @@
           <thead class="table-light">
             <!-- En-têtes de colonnes -->
         <tr>
-          <th>#</th>
+          <th>ID</th>
           <th>Projet</th>
           <th>Date</th>
           <th>Total</th>
@@ -233,7 +233,7 @@
           </thead>
           <tbody>
             <tr *ngFor="let note of paginatedNotes">
-              <td class="fw-semibold">#{{ note.id }}</td>
+              <td class="fw-semibold">{{ note.id }}</td>
               <td>{{ note.projectName || getProjectName(note.projectId) }}</td>
               <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
               <td class="fw-bold" style="color: #de511a;">
