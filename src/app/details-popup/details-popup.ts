@@ -10,7 +10,9 @@ import { CurrencyService, Currency } from '../../services/currency.service'; // 
 import { UserApiService, UserDto } from '../../services/user-api.service';
 import { ExpenseLine } from '../model/expense-line.model';
 import { HttpClient } from '@angular/common/http';
-
+import { ReimbursementService } from '../../services/reimbursement.service';
+import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../services/auth.service';
 @Component({
   selector: 'app-details-popup',
   standalone: true,
@@ -71,15 +73,27 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   aiAnalysisResult: any = null;
   showLoadingPopup = false;
   userDetails: any;
-
+  // Propriétés
+  internalHistory: any[] = [];
+  newInternalNote = '';
+  savingInternalNote = false;
+  internalHistoryDisplayLimit = 2;   // nombre de notes affichées initialement
+  internalHistoryShowAll = false;    // false = afficher seulement les 2 dernières, true = afficher tout
+  showFullHistory = false;   // false = afficher seulement les 2 dernières, true = afficher tout
+    // 🔽 Filtres pour l'historique interne
+  internalHistorySearch = '';
+  internalHistoryRoleFilter = 'all'; // 'all', 'MANAGER', 'ADMIN'
+  reimbursedAmountsByLine: Map<number, number> = new Map(); // clé = id de la ligne, valeur = montant remboursé en TND
   constructor(
     private http: HttpClient,
     public categoryService: CategoryService,
     private categoryEventService: CategoryEventService,
     private expenseApiService: ExpenseApiService,
     private currencyService: CurrencyService,
-    private userApiService: UserApiService   // ✅ AJOUTER
-    // ✅ AJOUTÉ
+    private userApiService: UserApiService,   // ✅ AJOUTER
+    private reimbursementService: ReimbursementService,
+    private authService: AuthService   // <-- AJOUTER
+
   ) { }
 
   // ====================
@@ -451,22 +465,69 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
     this.resetFilters();
 
     this.expenseApiService.getExpenseNoteLines(this.note.id).subscribe({
-      next: (lines) => {
-        this.allLines = lines;
-        console.log('✅ DetailsPopup - Lignes chargées:', lines.length);
-        this.debugDynamicFields(lines);
-        this.applyFilters();
-        this.loading = false;
-        this.loadDuplicateAlerts();
+    next: async (lines) => {
+      this.allLines = lines;
+      console.log('✅ Lignes chargées:', lines.length);
+      this.debugDynamicFields(lines);
+      await this.loadReimbursedAmountsForNote(this.note!.id!);   // ✅ AJOUT
+      this.applyFilters();
+      this.loading = false;
+      this.loadDuplicateAlerts();
+      this.loadInternalHistory();   // ← AJOUTER ICI
 
-      },
+    },
       error: (err) => {
         console.error('❌ DetailsPopup - Erreur chargement lignes:', err);
         this.loading = false;
       }
     });
   }
+private async loadReimbursedAmountsForNote(noteId: number): Promise<void> {
+  try {
+    const orders = await firstValueFrom(this.reimbursementService.getAllOrders());
+    const noteOrders = orders.filter(o => o.expenseNoteId === noteId && o.status === 'PAYE');
+    const map = new Map<number, number>();
+    for (const order of noteOrders) {
+      if (order.reimbursedLines && order.reimbursedLines.length > 0) {
+        for (const rl of order.reimbursedLines) {
+          // Accès dynamique pour éviter l'erreur TypeScript
+          const lineId = (rl as any).expenseLineId || (rl as any).lineId;
+          if (lineId) {
+            const current = map.get(lineId) || 0;
+            map.set(lineId, current + (rl.reimbursedAmount || 0));
+          }
+        }
+      }
+    }
+    this.reimbursedAmountsByLine = map;
+    console.log('Montants remboursés par ligne chargés', map);
+  } catch (err) {
+    console.error('Erreur chargement remboursements par ligne', err);
+  }
+}
+getReimbursedAmountForLine(line: ExpenseLine): number {
+  if (!line.id) return 0;
+  return this.reimbursedAmountsByLine.get(line.id) || 0;
+}
 
+getConvertedReimbursedAmountForLine(line: ExpenseLine): number {
+  return this.convertAmount(this.getReimbursedAmountForLine(line));
+}
+
+getReimbursementStatusLabel(line: ExpenseLine): string {
+  const reimbursed = this.getReimbursedAmountForLine(line);
+  const original = line.amount || 0;
+  if (reimbursed === 0) return 'Non remboursé';
+  if (reimbursed >= original) return 'Complet';
+  return 'Partiel';
+}
+
+getReimbursementBadgeClass(line: ExpenseLine): string {
+  const status = this.getReimbursementStatusLabel(line);
+  if (status === 'Complet') return 'bg-success';
+  if (status === 'Partiel') return 'bg-warning text-dark';
+  return 'bg-secondary';
+}
   /**
    * ✅ Debug - Afficher les champs dynamiques
    */
@@ -2002,4 +2063,94 @@ getTotalConsumedAmountForProject(projectId: number): number {
 getReimbursedAmountForNote(expenseNoteId: number): number {
   return this.reimbursedAmountsByNote.get(expenseNoteId) || 0;
 }
+/**
+ * Montant réellement remboursé, converti dans la devise courante
+ */
+getConvertedReimbursedAmountForNote(expenseNoteId: number): number {
+  const amountInTND = this.reimbursedAmountsByNote.get(expenseNoteId) || 0;
+  return this.convertAmount(amountInTND);
+}
+
+// Charger l'historique interne
+loadInternalHistory(): void {
+  if (!this.note?.id) return;
+  this.expenseApi.getInternalHistory(this.note.id).subscribe({
+    next: (data) => {
+      this.internalHistory = data;   // ordre ascendant (ancien → récent)
+      this.showFullHistory = false;  // ← on repart sur 2 dernières notes
+    },
+    error: (err) => console.error('Erreur chargement historique interne', err)
+  });
+}
+addInternalNote(): void {
+  if (!this.note?.id) return;
+  if (!this.newInternalNote.trim()) return;
+
+  const authorName = this.authService.getFullName() || 
+                      (this.isAdmin ? 'Admin' : 'Manager');
+
+  const payload = {
+    content: this.newInternalNote,
+    authorName: authorName
+  };
+
+  this.savingInternalNote = true;
+  this.expenseApi.addInternalNote(this.note.id, payload).subscribe({
+    next: (newNote) => {
+      this.internalHistory.push(newNote);
+      this.newInternalNote = '';
+      this.savingInternalNote = false;
+      this.showFullHistory = false;   // ← revient à 2 dernières notes
+    },
+    error: (err) => {
+      console.error('Erreur ajout note interne', err);
+      this.savingInternalNote = false;
+    }
+  });
+}
+  loadMoreInternalHistory(): void {
+  this.internalHistoryShowAll = true;
+}
+toggleFullHistory(): void {
+  this.showFullHistory = !this.showFullHistory;
+}
+  get filteredInternalHistory(): any[] {
+  let filtered = [...this.internalHistory];
+  if (this.internalHistorySearch.trim()) {
+    const term = this.internalHistorySearch.toLowerCase().trim();
+    filtered = filtered.filter(item =>
+      item.content.toLowerCase().includes(term) ||
+      item.authorName.toLowerCase().includes(term)
+    );
+  }
+  if (this.internalHistoryRoleFilter !== 'all') {
+    filtered = filtered.filter(item => item.authorRole === this.internalHistoryRoleFilter);
+  }
+  // ✅ Tri ASCENDANT : le plus ancien en premier
+  filtered.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  return filtered;
+}
+  get hasFilteredHistory(): boolean {
+    return this.filteredInternalHistory.length > 0;
+  }
+    getRelativeDate(dateString: string): string {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'à l\'instant';
+    if (diffMins < 60) return `il y a ${diffMins} min`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `il y a ${diffHours} h`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `il y a ${diffDays} j`;
+    return date.toLocaleDateString('fr-FR');
+  }
+  getInitials(name: string): string {
+  if (!name) return '?';
+  const parts = name.trim().split(' ');
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+}
+
 }

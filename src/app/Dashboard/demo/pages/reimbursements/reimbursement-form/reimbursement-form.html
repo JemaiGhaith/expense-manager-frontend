@@ -92,19 +92,33 @@
               </div>
             </div>
             
-            <div class="action-buttons">
-              <button class="btn-cancel" (click)="onCancel()">
-                <i class="feather icon-x"></i>
-                Annuler
-              </button>
-              <button class="btn-submit" 
-                      [disabled]="submitting || getSelectedLinesCount() === 0"
-                      (click)="onSubmit()">
-                <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2"></span>
-                <i class="feather icon-check-circle"></i>
-                {{ submitting ? 'Création...' : 'Créer l\'ordre de paiement' }}
-              </button>
-            </div>
+            <!-- Dans la partie "RÉSUMÉ ET ACTIONS", remplacer l'élément .action-buttons -->
+<div class="action-buttons">
+  <button class="btn-cancel" (click)="onCancel()">
+    <i class="feather icon-x"></i> Annuler
+  </button>
+
+  <!-- Si total remboursé > 0 → bouton Créer l'ordre -->
+  <ng-container *ngIf="!shouldRejectInsteadOfOrder">
+    <button class="btn-submit"
+            [disabled]="submitting || getSelectedLinesCount() === 0"
+            (click)="onSubmit()">
+      <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2"></span>
+      <i class="feather icon-check-circle"></i>
+      {{ submitting ? 'Création...' : 'Créer l\'ordre de paiement' }}
+    </button>
+  </ng-container>
+
+  <!-- Si total remboursé == 0 → bouton Refuser -->
+  <ng-container *ngIf="shouldRejectInsteadOfOrder">
+    <button class="btn-danger"
+            [disabled]="submitting"
+            (click)="onSubmit()">
+      <i class="feather icon-x-circle"></i>
+      Refuser (aucun remboursement)
+    </button>
+  </ng-container>
+</div>
           </div>
         </div>
       </div>
@@ -146,3 +160,69 @@
   [loading]="loadingDepartmentDetails"
   (close)="closeDepartmentDetailsPopup()">
 </app-department-details-popup>
+<!-- ===== MODAL DE CONFIRMATION DE REFUS ===== -->
+<div class="modal-overlay" *ngIf="showRejectModal" (click)="closeRejectModal()">
+  <div class="reject-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="header-icon">
+        <i class="feather icon-alert-circle"></i>
+      </div>
+      <button class="close-btn" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <h3 class="modal-title">Confirmer le refus</h3>
+
+      <div class="note-info">
+        <div class="info-row">
+          <span class="info-label">Note #</span>
+          <span class="info-value">{{ note.id }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Employé</span>
+          <span class="info-value">{{ employeeNames[note.employeeId] || note.employeeId }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Montant total</span>
+          <span class="info-value amount">{{ formatCurrency(note.totalAmount || 0) }}</span>
+        </div>
+      </div>
+
+      <p class="confirmation-text">
+        Êtes-vous sûr de vouloir refuser cette note de frais ?
+      </p>
+      <p class="warning-text">
+        Cette action est irréversible et enverra une notification à l'employé.
+      </p>
+
+      <div class="comment-section">
+        <label for="rejectCommentModal" class="comment-label">
+          <i class="feather icon-message-square"></i>
+          Motif du refus
+        </label>
+        <textarea id="rejectCommentModal"
+                  class="comment-input"
+                  rows="3"
+                  placeholder="Indiquez la raison du refus..."
+                  [(ngModel)]="rejectComment"
+                  required></textarea>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i> Annuler
+      </button>
+      <button class="btn-confirm" (click)="confirmReject()" [disabled]="isRejecting || !rejectComment.trim()">
+        <span *ngIf="!isRejecting">
+          <i class="feather icon-check-circle"></i> Confirmer le refus
+        </span>
+        <span *ngIf="isRejecting">
+          <span class="spinner-border spinner-border-sm me-2"></span> Traitement...
+        </span>
+      </button>
+    </div>
+  </div>
+</div>

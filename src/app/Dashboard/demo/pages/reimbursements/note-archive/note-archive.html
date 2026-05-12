@@ -90,6 +90,18 @@
             </select>
           </div>
 
+<!-- ✅ NOUVEAU : Filtre Remboursement -->
+<div class="col-lg-2 col-md-6">
+  <select 
+    class="modern-select"
+    [(ngModel)]="filterReimbursement"
+    (change)="applyFilters()"
+  >
+    <option value="ALL">Tous remboursements</option>
+    <option value="FULL">Complet uniquement</option>
+    <option value="PARTIAL">Partiel uniquement</option>
+  </select>
+</div>
           <!-- Filtre Employé -->
           <div class="col-lg-2 col-md-6">
             <select 
@@ -240,16 +252,36 @@
               
               <!-- Statut/Décision -->
               <td>
-                <div class="decision-info">
-                  <span [class]="'status-badge ' + item.statusClass">
-                    {{ item.statusLabel }}
-                  </span>
-                  <span *ngIf="item.rejectionReason" class="rejection-indicator" 
-                        [title]="'Raison: ' + item.rejectionReason">
-                    <i class="feather icon-alert-circle"></i>
-                  </span>
-                </div>
-              </td>
+  <div class="decision-info">
+    <!-- Badge statut principal (Traité / Annulé) -->
+    <span [class]="'status-badge ' + item.statusClass">
+      {{ item.statusLabel }}
+    </span>
+    
+    <!-- Badge de détail du remboursement (uniquement pour les ordres "Traité") -->
+    <span *ngIf="item.type === 'ORDER' && item.status === PaymentOrderStatus.PAYE && item.overallReimbursementStatus"
+          class="reimbursement-badge"
+          [ngClass]="{
+            'badge-full': item.overallReimbursementStatus === 'FULL',
+            'badge-partial': item.overallReimbursementStatus === 'PARTIAL',
+            'badge-none': item.overallReimbursementStatus === 'NONE'
+          }"
+          [title]="getReimbursementTooltip(item)">
+      <i class="feather" 
+         [class.icon-check-circle]="item.overallReimbursementStatus === 'FULL'"
+         [class.icon-alert-triangle]="item.overallReimbursementStatus === 'PARTIAL'"
+         [class.icon-x-circle]="item.overallReimbursementStatus === 'NONE'"></i>
+      {{ item.overallReimbursementStatus === 'FULL' ? 'Complet' :
+         item.overallReimbursementStatus === 'PARTIAL' ? 'Partiel' : 'Aucun' }}
+    </span>
+    
+    <!-- Indicateur de refus (déjà présent) -->
+    <span *ngIf="item.rejectionReason" class="rejection-indicator" 
+          [title]="'Raison: ' + item.rejectionReason">
+      <i class="feather icon-alert-circle"></i>
+    </span>
+  </div>
+</td>
               
               <!-- Date décision -->
               <td>{{ formatDate(item.decisionDate || item.createdAt) }}</td>
@@ -383,6 +415,7 @@
   [projects]="projects"
   [users]="getUsersObject()"
   [expenseApi]="expenseApi"
+  [reimbursedAmountsByNote]="reimbursedAmountsByNote"  
   [projectBudgets]="projectBudgets"
   [projectExpenseTotals]="projectExpenseTotals"
   (close)="closeDetailsPopup()"

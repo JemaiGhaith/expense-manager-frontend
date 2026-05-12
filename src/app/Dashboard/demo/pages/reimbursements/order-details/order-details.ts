@@ -1,14 +1,15 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 
 import { ReimbursementService } from '../../../../../../services/reimbursement.service';
 import { ExpenseApiService } from '../../../../../../services/expense-api.service';
 import { PaymentOrder, PaymentMethod, PaymentOrderStatus, PaymentOrderStatusLabels } from '../../../../../model/reimbursement.model';
 import { PaymentConfirmationModalComponent } from '../payment-confirmation-modal/payment-confirmation-modal';
 import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
-import { CategoryService, Category } from '../../../../../../services/category.service';
+import { CategoryService, Category, CategoryEventService } from '../../../../../../services/category.service';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 
 @Component({
@@ -23,46 +24,54 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     PaymentConfirmationModalComponent
   ]
 })
-export class OrderDetailsComponent implements OnInit {
+export class OrderDetailsComponent implements OnInit, OnDestroy {
   orderId!: number;
   order: PaymentOrder | null = null;
   loading = false;
   error: string | null = null;
   showPaymentModal = false;
-  
+
   allExpenseLines: any[] = [];
   reimbursedAmountsMap: Map<number, number> = new Map();
   reimbursedCommentsMap: Map<number, string> = new Map();
 
-  // ✅ Cache pour les noms des catégories
   categoryNames: Map<number, string> = new Map();
-  // ✅ Liste complète des catégories
   categories: Category[] = [];
 
   paymentOrderStatusLabels = PaymentOrderStatusLabels;
 
-  // ✅ DEVISE
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
+
+  private categoriesSubscription: Subscription | null = null;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
+    private location: Location,
     private reimbursementService: ReimbursementService,
     private expenseApiService: ExpenseApiService,
     private userService: UserApiService,
     private categoryService: CategoryService,
-    private currencyService: CurrencyService
+    private currencyService: CurrencyService,
+    private categoryEventService: CategoryEventService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.orderId = Number(this.route.snapshot.paramMap.get('id'));
     this.initializeCurrency();
+    this.subscribeToCategories();
     this.loadOrder();
   }
 
-  // ==================== MÉTHODES DE DEVISE ====================
+  ngOnDestroy(): void {
+    if (this.categoriesSubscription) {
+      this.categoriesSubscription.unsubscribe();
+    }
+  }
 
+  // ========== Devise ==========
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
     this.currencyService.currentCurrency$.subscribe(currency => {
@@ -71,14 +80,12 @@ export class OrderDetailsComponent implements OnInit {
         this.order = { ...this.order };
       }
     });
-
     const employeeId = localStorage.getItem('employeeId');
     if (employeeId) {
       this.currencyService.loadUserPreference(employeeId);
     }
   }
 
-  // ✅ Conversion UNIQUE : du TND vers la devise courante
   convertAmount(amountInTND: number): number {
     if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
       return amountInTND;
@@ -86,7 +93,6 @@ export class OrderDetailsComponent implements OnInit {
     return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
   }
 
-  // ✅ Formatage SANS reconversion
   formatCurrency(amountInTND: number): string {
     const converted = this.convertAmount(amountInTND);
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
@@ -97,26 +103,37 @@ export class OrderDetailsComponent implements OnInit {
     }).format(converted);
   }
 
+  // ========== Catégories ==========
+  private subscribeToCategories(): void {
+    const cached = this.categoryEventService.getCurrentCategories();
+    if (cached && cached.length) {
+      this.updateCategories(cached);
+    }
+    this.categoriesSubscription = this.categoryEventService.categoriesCache$.subscribe(
+      categories => {
+        if (categories && categories.length) {
+          this.updateCategories(categories);
+        }
+      }
+    );
+  }
+
+  private updateCategories(categories: Category[]): void {
+    this.categories = categories;
+    this.categoryNames.clear();
+    categories.forEach(cat => {
+      if (cat.id) {
+        this.categoryNames.set(cat.id, cat.name);
+      }
+    });
+    this.cdr.detectChanges();
+  }
+
+  // ========== Chargement ==========
   loadOrder(): void {
     this.loading = true;
     this.error = null;
-
-    this.categoryService.getAllCategories().subscribe({
-      next: (categories: Category[]) => {
-        this.categories = categories;
-        categories.forEach(cat => {
-          if (cat.id) {
-            this.categoryNames.set(cat.id, cat.name);
-          }
-        });
-        console.log('✅ Catégories chargées:', this.categoryNames.size);
-        this.loadOrderData();
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement catégories:', err);
-        this.loadOrderData();
-      }
-    });
+    this.loadOrderData();
   }
 
   loadOrderData(): void {
@@ -155,9 +172,7 @@ export class OrderDetailsComponent implements OnInit {
   loadAllExpenseLines(expenseNoteId: number): void {
     this.expenseApiService.getExpenseNoteLines(expenseNoteId).subscribe({
       next: (lines: any[]) => {
-        console.log('📋 Lignes reçues:', lines);
         this.allExpenseLines = lines;
-        
         if (this.order?.reimbursedLines) {
           this.order.reimbursedLines.forEach(reimbursed => {
             const lineId = (reimbursed as any).lineId || (reimbursed as any).id;
@@ -169,8 +184,8 @@ export class OrderDetailsComponent implements OnInit {
             }
           });
         }
-        
         this.loading = false;
+        this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('❌ Erreur chargement lignes:', err);
@@ -180,77 +195,44 @@ export class OrderDetailsComponent implements OnInit {
     });
   }
 
-  // ==================== MÉTHODES POUR LES LIGNES ====================
-
-  getLineId(line: any): number {
-    return line.id ?? 0;
-  }
-
-  getReimbursedAmountForLine(line: any): number {
-    const lineId = this.getLineId(line);
-    return this.reimbursedAmountsMap.get(lineId) || 0;
-  }
-
-  getLineCommentForLine(line: any): string {
-    const lineId = this.getLineId(line);
-    return this.reimbursedCommentsMap.get(lineId) || '-';
-  }
-
+  // ========== Méthodes pour les lignes ==========
+  getLineId(line: any): number { return line.id ?? 0; }
+  getReimbursedAmountForLine(line: any): number { return this.reimbursedAmountsMap.get(this.getLineId(line)) || 0; }
+  getLineCommentForLine(line: any): string { return this.reimbursedCommentsMap.get(this.getLineId(line)) || '-'; }
   getLineTypeForLine(line: any): string {
-    const reimbursedAmount = this.getReimbursedAmountForLine(line);
-    if (reimbursedAmount === 0) return 'Non';
-    if (reimbursedAmount >= (line.amount || 0)) return 'Total';
+    const reimbursed = this.getReimbursedAmountForLine(line);
+    if (reimbursed === 0) return 'Non';
+    if (reimbursed >= (line.amount || 0)) return 'Total';
     return 'Partiel';
   }
-
   getLineTypeBadgeClassForLine(line: any): string {
-    const reimbursedAmount = this.getReimbursedAmountForLine(line);
-    if (reimbursedAmount === 0) return 'bg-danger';
-    if (reimbursedAmount >= (line.amount || 0)) return 'bg-success';
+    const reimbursed = this.getReimbursedAmountForLine(line);
+    if (reimbursed === 0) return 'bg-danger';
+    if (reimbursed >= (line.amount || 0)) return 'bg-success';
     return 'bg-warning';
   }
-
-  getLineDescription(line: any): string {
-    return line.description || '-';
-  }
-
+  getLineDescription(line: any): string { return line.description || '-'; }
   getLineCategory(line: any): string {
-    const categoryId = line.categoryId;
-    if (categoryId && this.categoryNames.has(categoryId)) {
-      return this.categoryNames.get(categoryId)!;
-    }
-    return '-';
+    const catId = line.categoryId;
+    return (catId && this.categoryNames.has(catId)) ? this.categoryNames.get(catId)! : '-';
   }
+  getLineOriginalAmount(line: any): number { return line.amount || 0; }
 
-  getLineOriginalAmount(line: any): number {
-    return line.amount || 0;
-  }
-
-  confirmPayment(): void {
-    this.showPaymentModal = true;
-  }
+  // ========== Actions ==========
+  confirmPayment(): void { this.showPaymentModal = true; }
 
   onPaymentConfirm(event: { method: PaymentMethod; reference: string }): void {
-    this.reimbursementService.confirmPayment(
-      this.orderId,
-      event.method,
-      event.reference
-    ).subscribe({
+    this.reimbursementService.confirmPayment(this.orderId, event.method, event.reference).subscribe({
       next: (updatedOrder) => {
         this.order = updatedOrder;
         this.showPaymentModal = false;
+        // Après paiement, rediriger vers l'archive (car l'ordre n'est plus en attente)
+        const page = this.route.snapshot.queryParamMap.get('page');
         this.router.navigate(['/dashboard/archive'], {
-          queryParams: { 
-            orderId: this.orderId,
-            status: 'PAID',
-            confirmed: 'true',
-            timestamp: new Date().getTime()
-          }
+          queryParams: page ? { page: page } : {}
         });
       },
-      error: (err) => {
-        this.error = err.error?.message || 'Erreur lors de la confirmation';
-      }
+      error: (err) => { this.error = err.error?.message || 'Erreur lors de la confirmation'; }
     });
   }
 
@@ -266,34 +248,36 @@ export class OrderDetailsComponent implements OnInit {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('❌ Erreur téléchargement PDF:', err);
-      }
+      error: (err) => console.error('❌ Erreur téléchargement PDF:', err)
     });
   }
 
   goBack(): void {
+    const page = this.route.snapshot.queryParamMap.get('page');
+    // Redirection selon le statut de l'ordre
     if (this.order?.status === 'EN_ATTENTE') {
-      this.router.navigate(['/dashboard/reimbursements-pending']);
+      this.router.navigate(['/dashboard/reimbursements-pending'], {
+        queryParams: page ? { page: page } : {}
+      });
     } else {
-      this.router.navigate(['/dashboard/archive']);
+      // PAYE ou ANNULE → archive
+      this.router.navigate(['/dashboard/archive'], {
+        queryParams: page ? { page: page } : {}
+      });
     }
   }
 
+  // ========== Utilitaires ==========
   formatDate(dateString?: string): string {
     return this.reimbursementService.formatDate(dateString);
   }
 
   getStatusBadgeClass(status: PaymentOrderStatus): string {
     switch (status) {
-      case 'EN_ATTENTE':
-        return 'bg-warning';
-      case 'PAYE':
-        return 'bg-success';
-      case 'ANNULE':
-        return 'bg-danger';
-      default:
-        return 'bg-secondary';
+      case 'EN_ATTENTE': return 'bg-warning';
+      case 'PAYE': return 'bg-success';
+      case 'ANNULE': return 'bg-danger';
+      default: return 'bg-secondary';
     }
   }
 

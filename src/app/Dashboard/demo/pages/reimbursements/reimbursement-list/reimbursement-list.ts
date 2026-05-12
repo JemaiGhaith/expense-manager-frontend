@@ -1,6 +1,6 @@
 import { Component, OnInit, ViewChild, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
 import { NavBarComponent } from '../../../../theme/layout/admin/nav-bar/nav-bar.component';
@@ -39,37 +39,31 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
 export class ReimbursementListComponent implements OnInit {
 
   private layoutState = inject(LayoutStateService);
-  // ==================== USER DETAILS MODAL ====================
   showUserDetailsModal: boolean = false;
   selectedUserForModal: UserDto | null = null;
   loadingUserDetails: boolean = false;
   private departmentNameCache: Map<number, string> = new Map();
   private departmentLoadingMap: Map<number, boolean> = new Map();
-  // ==================== NAVBAR PROPS ====================
   navCollapsed!: boolean;
   navCollapsedMob!: boolean;
   windowWidth: number;
 
-  // ==================== DATA ====================
   orders: PaymentOrder[] = [];
   filteredOrders: PaymentOrder[] = [];
   paginatedOrders: PaymentOrder[] = [];
   users: Record<string, string> = {};
   employeeNames: Record<string, string> = {};
-  // Department details popup - AJOUTÉ
   showDepartmentDetailsPopup = false;
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
   departments: DepartmentResponse[] = [];
 
-  // ==================== STATISTIQUES ====================
   totalOrders: number = 0;
   pendingOrders: number = 0;
   paidOrders: number = 0;
   cancelledOrders: number = 0;
   totalAmount: number = 0;
 
-  // ==================== FILTERS ====================
   searchTerm: string = '';
   filter: PaymentOrderStatus | 'ALL' = 'ALL';
   dateRange: { start: string | null; end: string | null } = {
@@ -77,27 +71,27 @@ export class ReimbursementListComponent implements OnInit {
     end: null
   };
 
-  // ==================== PAGINATION ====================
   currentPage: number = 1;
   itemsPerPage: number = 10;
   totalPages: number = 0;
   pageSizeOptions: number[] = [10, 20, 50, 100];
 
-  // ==================== UI STATES ====================
   loading: boolean = false;
   error: string | null = null;
 
-  // ==================== CONSTANTS ====================
   paymentOrderStatusLabels = PaymentOrderStatusLabels;
   PaymentOrderStatus = PaymentOrderStatus;
   
-  // ==================== DEVISE ====================
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
   
+  // Garder une copie de la page demandée depuis l'URL
+  private requestedPage: number | null = null;
+
   constructor(
     private reimbursementService: ReimbursementService,
     private router: Router,
+    private route: ActivatedRoute,
     private userService: UserApiService,
     private currencyService: CurrencyService
   ) {
@@ -108,11 +102,21 @@ export class ReimbursementListComponent implements OnInit {
 
   ngOnInit(): void {
     this.initializeCurrency();
+
+    // ✅ Lire le paramètre 'page' et le supprimer immédiatement
+    this.route.queryParams.subscribe(params => {
+      const page = params['page'];
+      if (page && !isNaN(Number(page))) {
+        this.requestedPage = Number(page);
+        // Supprimer le paramètre 'page' de l'URL sans recharger la page
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    });
+
     this.loadOrders();
   }
 
-  // ==================== NAVBAR METHODS ====================
-
+  // ==================== NAVBAR & DEVISE ====================
   navMobClick(): void {
     this.layoutState.toggleNavCollapsedMob();
   }
@@ -129,9 +133,7 @@ export class ReimbursementListComponent implements OnInit {
   }
 
   handleKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.closeMenu();
-    }
+    if (event.key === 'Escape') this.closeMenu();
   }
 
   closeMenu(): void {
@@ -140,37 +142,26 @@ export class ReimbursementListComponent implements OnInit {
     }
   }
 
-  // ==================== MÉTHODES DE DEVISE SIMPLIFIÉES ====================
-
   private initializeCurrency(): void {
     this.currencies = this.currencyService.getCurrencies();
     this.currencyService.currentCurrency$.subscribe(currency => {
       this.currentCurrency = currency;
     });
-
     const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.loadUserPreference(employeeId);
-    }
+    if (employeeId) this.currencyService.loadUserPreference(employeeId);
   }
 
   changeCurrency(currencyCode: string): void {
     this.currencyService.setCurrentCurrency(currencyCode);
     const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.saveUserPreference(employeeId, currencyCode);
-    }
+    if (employeeId) this.currencyService.saveUserPreference(employeeId, currencyCode);
   }
 
-  // ✅ Conversion UNIQUE : du TND vers la devise courante
   convertAmount(amountInTND: number): number {
-    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
-      return amountInTND;
-    }
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) return amountInTND;
     return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
   }
 
-  // ✅ Formatage SANS reconversion
   formatCurrency(amountInTND: number): string {
     const converted = this.convertAmount(amountInTND);
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
@@ -182,7 +173,6 @@ export class ReimbursementListComponent implements OnInit {
   }
 
   // ==================== LOAD DATA ====================
-
   loadOrders(): void {
     this.loading = true;
     this.error = null;
@@ -205,7 +195,6 @@ export class ReimbursementListComponent implements OnInit {
 
   loadEmployeeNames(): void {
     const uniqueEmployeeIds = [...new Set(this.orders.map(o => o.employeeId))];
-
     uniqueEmployeeIds.forEach(employeeId => {
       if (!this.employeeNames[employeeId]) {
         this.userService.getUserById(employeeId).subscribe({
@@ -213,16 +202,11 @@ export class ReimbursementListComponent implements OnInit {
             const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
             this.employeeNames[employeeId] = fullName || user.username || employeeId;
           },
-          error: (err) => {
-            console.error(`❌ Erreur chargement employé ${employeeId}:`, err);
-            this.employeeNames[employeeId] = employeeId;
-          }
+          error: () => { this.employeeNames[employeeId] = employeeId; }
         });
       }
     });
   }
-
-  // ==================== STATISTIQUES ====================
 
   calculateStats(): void {
     this.totalOrders = this.orders.length;
@@ -232,11 +216,10 @@ export class ReimbursementListComponent implements OnInit {
     this.totalAmount = this.orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
   }
 
-  // ==================== FILTERS ====================
-
+  // ==================== FILTERS & PAGINATION ====================
   onFilterChange(filter: PaymentOrderStatus | 'ALL'): void {
     this.filter = filter;
-    this.loadOrders();
+    this.loadOrders(); // recharge et réinitialise la pagination
   }
 
   applyFilters(): void {
@@ -256,32 +239,33 @@ export class ReimbursementListComponent implements OnInit {
         const orderDate = new Date(o.createdAt);
         orderDate.setHours(0, 0, 0, 0);
         const orderTime = orderDate.getTime();
-
         if (this.dateRange.start) {
           const startDate = new Date(this.dateRange.start);
           startDate.setHours(0, 0, 0, 0);
           if (orderTime < startDate.getTime()) return false;
         }
-
         if (this.dateRange.end) {
           const endDate = new Date(this.dateRange.end);
           endDate.setHours(23, 59, 59, 999);
           if (orderTime > endDate.getTime()) return false;
         }
-
         return true;
       });
     }
 
-    filtered.sort((a, b) => {
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return dateB - dateA;
-    });
+    filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     this.filteredOrders = filtered;
-    this.totalPages = Math.ceil(this.filteredOrders.length / this.itemsPerPage);
-    this.currentPage = 1;
+    this.totalPages = Math.max(Math.ceil(this.filteredOrders.length / this.itemsPerPage), 1);
+
+    // Appliquer la page demandée si elle existe et est valide
+    if (this.requestedPage !== null && this.requestedPage >= 1 && this.requestedPage <= this.totalPages) {
+      this.currentPage = this.requestedPage;
+      this.requestedPage = null; // utilisé une seule fois
+    } else if (this.currentPage > this.totalPages) {
+      this.currentPage = 1;
+    }
+
     this.updatePaginatedOrders();
   }
 
@@ -289,6 +273,7 @@ export class ReimbursementListComponent implements OnInit {
     this.searchTerm = '';
     this.filter = 'ALL';
     this.dateRange = { start: null, end: null };
+    this.requestedPage = null; // réinitialiser la page sauvegardée
     this.loadOrders();
   }
 
@@ -300,8 +285,6 @@ export class ReimbursementListComponent implements OnInit {
     if (this.dateRange.end) count++;
     return count;
   }
-
-  // ==================== PAGINATION ====================
 
   updatePaginatedOrders(): void {
     const startIndex = (this.currentPage - 1) * this.itemsPerPage;
@@ -331,9 +314,10 @@ export class ReimbursementListComponent implements OnInit {
   }
 
   // ==================== ACTIONS ====================
-
   viewOrder(orderId: number): void {
-    this.router.navigate(['/dashboard/reimbursements-order', orderId]);
+    this.router.navigate(['/dashboard/reimbursements-order', orderId], {
+      queryParams: { page: this.currentPage }
+    });
   }
 
   downloadPdf(orderId: number, event: Event): void {
@@ -349,28 +333,21 @@ export class ReimbursementListComponent implements OnInit {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
       },
-      error: (err) => {
-        console.error('❌ Erreur téléchargement PDF:', err);
-      }
+      error: (err) => console.error('❌ Erreur téléchargement PDF:', err)
     });
   }
 
   // ==================== UTILS ====================
-
   formatDate(dateString?: string): string {
     return this.reimbursementService.formatDate(dateString);
   }
 
   getStatusBadgeClass(status: PaymentOrderStatus): string {
     switch (status) {
-      case PaymentOrderStatus.EN_ATTENTE:
-        return 'bg-warning';
-      case PaymentOrderStatus.PAYE:
-        return 'bg-success';
-      case PaymentOrderStatus.ANNULE:
-        return 'bg-danger';
-      default:
-        return 'bg-secondary';
+      case PaymentOrderStatus.EN_ATTENTE: return 'bg-warning';
+      case PaymentOrderStatus.PAYE: return 'bg-success';
+      case PaymentOrderStatus.ANNULE: return 'bg-danger';
+      default: return 'bg-secondary';
     }
   }
 
@@ -404,9 +381,7 @@ export class ReimbursementListComponent implements OnInit {
 
   openUserDetails(employeeId: string, event: Event): void {
     event.stopPropagation();
-
     this.loadingUserDetails = true;
-
     this.userService.getUserById(employeeId).subscribe({
       next: (user) => {
         this.selectedUserForModal = user;
@@ -417,7 +392,6 @@ export class ReimbursementListComponent implements OnInit {
       error: (err) => {
         console.error('❌ Erreur chargement détails utilisateur:', err);
         this.loadingUserDetails = false;
-
         const order = this.orders.find(o => o.employeeId === employeeId);
         this.selectedUserForModal = {
           id: employeeId,
@@ -443,11 +417,8 @@ export class ReimbursementListComponent implements OnInit {
 
   viewDepartmentDetails(departmentId: number | undefined): void {
     if (!departmentId) return;
-
     this.loadingDepartmentDetails = true;
-
     const existingDept = this.departments.find(d => d.id === departmentId);
-
     if (existingDept) {
       this.selectedDepartment = existingDept;
       this.showDepartmentDetailsPopup = true;
@@ -460,10 +431,7 @@ export class ReimbursementListComponent implements OnInit {
           this.showDepartmentDetailsPopup = true;
           this.loadingDepartmentDetails = false;
           document.body.style.overflow = 'hidden';
-
-          if (!this.departments.find(d => d.id === department.id)) {
-            this.departments.push(department);
-          }
+          if (!this.departments.find(d => d.id === department.id)) this.departments.push(department);
         },
         error: (err) => {
           console.error('❌ Erreur chargement détails département:', err);
@@ -481,10 +449,8 @@ export class ReimbursementListComponent implements OnInit {
 
   getInitials(fullName: string): string {
     if (!fullName) return 'U';
-
     const parts = fullName.split(' ');
     if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
@@ -492,9 +458,7 @@ export class ReimbursementListComponent implements OnInit {
     this.departmentService.getAllDepartments().subscribe({
       next: (departments) => {
         this.departments = departments;
-        departments.forEach(dept => {
-          this.departmentNameCache.set(dept.id, dept.name);
-        });
+        departments.forEach(dept => this.departmentNameCache.set(dept.id, dept.name));
       },
       error: (err) => console.error('❌ Erreur chargement départements:', err)
     });

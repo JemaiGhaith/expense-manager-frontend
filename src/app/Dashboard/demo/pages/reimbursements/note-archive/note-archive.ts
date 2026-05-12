@@ -27,7 +27,7 @@ interface ArchiveItem {
   reference: string;
   employeeId: string;
   employeeName: string;
-  expenseNoteId?: number;  // ✅ ID de la note originale
+  expenseNoteId?: number;
   projectId?: number;
   projectName?: string;
   amount: number;
@@ -44,6 +44,7 @@ interface ArchiveItem {
   originalItem: any;
   managerId?: string;
   managerName?: string;
+  overallReimbursementStatus?: 'FULL' | 'PARTIAL' | 'NONE';
 }
 
 interface RejectionDetails {
@@ -91,7 +92,8 @@ export class NoteArchiveComponent implements OnInit {
   archiveItems: ArchiveItem[] = [];
   filteredItems: ArchiveItem[] = [];
   paginatedItems: ArchiveItem[] = [];
-  
+  filterReimbursement: 'ALL' | 'FULL' | 'PARTIAL' = 'ALL';
+
   // ==================== STATISTIQUES ====================
   totalItems: number = 0;
   totalPaid: number = 0;
@@ -146,6 +148,11 @@ export class NoteArchiveComponent implements OnInit {
   public expenseApi: ExpenseApiService;
 
   private pendingRejections: Map<number, { reason: string, date: Date }> = new Map();
+  public reimbursedAmountsByNote: Map<number, number> = new Map();
+  public reimbursedAmountsLoaded: boolean = false;
+  
+  // ✅ Pour la restauration de la pagination
+  private requestedPage: number | null = null;
 
   constructor(
     private reimbursementService: ReimbursementService,
@@ -164,6 +171,16 @@ export class NoteArchiveComponent implements OnInit {
     this.initializeCurrency();
     this.loadDepartments();
     
+    // ✅ Lecture du paramètre page dans l'URL et suppression immédiate
+    this.route.queryParams.subscribe(params => {
+      const page = params['page'];
+      if (page && !isNaN(Number(page))) {
+        this.requestedPage = Number(page);
+        // Supprimer le paramètre 'page' de l'URL sans recharger la page
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    });
+
     this.route.queryParams.subscribe(params => {
       if (params['noteId'] && params['rejected'] === 'true') {
         const noteId = parseInt(params['noteId']);
@@ -416,93 +433,96 @@ export class NoteArchiveComponent implements OnInit {
   }
 
   // ==================== LOAD DATA ====================
-  loadArchiveData(): void {
+  async loadArchiveData(): Promise<void> {
     this.loading = true;
     this.error = null;
     this.archiveItems = [];
-    
-    Promise.all([
-      this.loadPaidAndCancelledOrders(),
-      this.loadRejectedNotes()
-    ]).then(() => {
+
+    try {
+      await Promise.all([
+        this.loadPaidAndCancelledOrders(),
+        this.loadRejectedNotes()
+      ]);
+
       this.combineAndSortArchive();
       this.calculateStats();
       this.loadEmployeeNames();
       this.loadProjectNames();
       this.applyFilters();
+
+      await this.loadReimbursedAmounts();
+
       this.loading = false;
-    }).catch(error => {
+    } catch (error) {
       console.error('❌ Erreur chargement archive:', error);
       this.error = 'Erreur lors du chargement des données d\'archive';
       this.loading = false;
+    }
+  }
+
+  private loadPaidAndCancelledOrders(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.reimbursementService.getAllOrders().subscribe({
+        next: (orders) => {
+          const filteredOrders = orders.filter(order => 
+            order.status === PaymentOrderStatus.PAYE || 
+            order.status === PaymentOrderStatus.ANNULE
+          );
+          
+          const loadPromises: Promise<void>[] = [];
+          
+          filteredOrders.forEach(order => {
+            const item: ArchiveItem = {
+              id: order.id,
+              type: 'ORDER',
+              reference: `ORD-${order.id}`,
+              employeeId: order.employeeId,
+              employeeName: order.employeeName || order.employeeId,
+              expenseNoteId: order.expenseNoteId,
+              amount: order.totalAmount || 0,
+              status: order.status,
+              statusLabel: this.getOrderStatusLabel(order.status),
+              statusClass: this.getOrderStatusClass(order.status),
+              createdAt: order.createdAt,
+              updatedAt: order.createdAt,
+              paymentDate: order.paymentDate,
+              paymentMethod: order.paymentMethod,
+              decisionBy: 'Admin',
+              decisionDate: order.createdAt,
+              originalItem: order
+            };
+            
+            this.archiveItems.push(item);
+            
+            if (order.expenseNoteId) {
+              const promise = firstValueFrom(this.expenseApiService.getExpenseNoteById(order.expenseNoteId))
+                .then(note => {
+                  const foundItem = this.archiveItems.find(i => i.id === order.id && i.type === 'ORDER');
+                  if (foundItem) {
+                    if (note.projectId) foundItem.projectId = note.projectId;
+                    const orderAmount = order.totalAmount || 0;
+                    const noteAmount = note.totalAmount || 0;
+                    if (orderAmount >= noteAmount) {
+                      foundItem.overallReimbursementStatus = 'FULL';
+                    } else if (orderAmount > 0) {
+                      foundItem.overallReimbursementStatus = 'PARTIAL';
+                    } else {
+                      foundItem.overallReimbursementStatus = 'NONE';
+                    }
+                  }
+                })
+                .catch(err => console.error(`❌ Erreur chargement note ${order.expenseNoteId}:`, err));
+              loadPromises.push(promise);
+            }
+          });
+          
+          Promise.all(loadPromises).then(() => resolve()).catch(() => resolve());
+        },
+        error: (err) => reject(err)
+      });
     });
   }
-  
- private loadPaidAndCancelledOrders(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    this.reimbursementService.getAllOrders().subscribe({
-      next: (orders) => {
-        const filteredOrders = orders.filter(order => 
-          order.status === PaymentOrderStatus.PAYE || 
-          order.status === PaymentOrderStatus.ANNULE
-        );
-        
-        // ✅ Tableau pour stocker les promesses de chargement des notes
-        const loadPromises: Promise<void>[] = [];
-        
-        filteredOrders.forEach(order => {
-          // ✅ Créer l'item de base sans projectId
-          const item: ArchiveItem = {
-            id: order.id,
-            type: 'ORDER',
-            reference: `ORD-${order.id}`,
-            employeeId: order.employeeId,
-            employeeName: order.employeeName || order.employeeId,
-            expenseNoteId: order.expenseNoteId,
-            amount: order.totalAmount || 0,
-            status: order.status,
-            statusLabel: this.getOrderStatusLabel(order.status),
-            statusClass: this.getOrderStatusClass(order.status),
-            createdAt: order.createdAt,
-            updatedAt: order.createdAt,
-            paymentDate: order.paymentDate,
-            paymentMethod: order.paymentMethod,
-            decisionBy: 'Admin',
-            decisionDate: order.createdAt,
-            originalItem: order
-          };
-          
-          // ✅ Ajouter l'item à la liste
-          this.archiveItems.push(item);
-          
-          // ✅ Si on a un expenseNoteId, charger la note pour récupérer le projectId
-          if (order.expenseNoteId) {
-            const promise = firstValueFrom(this.expenseApiService.getExpenseNoteById(order.expenseNoteId))
-              .then(note => {
-                // Mettre à jour l'item avec le projectId
-                const foundItem = this.archiveItems.find(i => i.id === order.id && i.type === 'ORDER');
-                if (foundItem && note.projectId) {
-                  foundItem.projectId = note.projectId;
-                }
-              })
-              .catch(err => {
-                console.error(`❌ Erreur chargement note ${order.expenseNoteId}:`, err);
-              });
-            loadPromises.push(promise);
-          }
-        });
-        
-        // ✅ Attendre que toutes les notes soient chargées
-        Promise.all(loadPromises).then(() => {
-          resolve();
-        }).catch(() => {
-          resolve(); // Résoudre même en cas d'erreur partielle
-        });
-      },
-      error: (err) => reject(err)
-    });
-  });
-}
+
   private async loadRejectedNotes(): Promise<void> {
     try {
       const notes = await firstValueFrom(this.expenseApiService.getNotesByStatus('REFUSEE'));
@@ -567,43 +587,19 @@ export class NoteArchiveComponent implements OnInit {
 
   parseDecidedBy(decidedBy: string): { role: string, name: string } {
     if (!decidedBy) return { role: 'Inconnu', name: '' };
-    
     if (decidedBy.startsWith('M:')) {
-      return { 
-        role: 'Manager', 
-        name: decidedBy.substring(2) 
-      };
+      return { role: 'Manager', name: decidedBy.substring(2) };
     } else if (decidedBy === 'Admin') {
-      return { 
-        role: 'Admin', 
-        name: 'Administrateur' 
-      };
+      return { role: 'Admin', name: 'Administrateur' };
     }
-    
     return { role: 'Inconnu', name: decidedBy };
   }
 
   private extractRejectionDetails(note: ExpenseNote): RejectionDetails {
     const noteAny = note as any;
-    
-    const reason = noteAny.rejectionComment || 
-                   noteAny.rejectionReason || 
-                   noteAny.comment || 
-                   noteAny.refusalReason ||
-                   'Non spécifié';
-    
-    const rejectedBy = noteAny.rejectedBy || 
-                       noteAny.rejectionBy || 
-                       noteAny.decisionBy || 
-                       'Administrateur';
-    
-    const rejectedAt = noteAny.rejectedAt || 
-                       noteAny.rejectionDate || 
-                       noteAny.decisionDate || 
-                       note.updatedAt || 
-                       note.createdAt || 
-                       new Date();
-    
+    const reason = noteAny.rejectionComment || noteAny.rejectionReason || noteAny.comment || noteAny.refusalReason || 'Non spécifié';
+    const rejectedBy = noteAny.rejectedBy || noteAny.rejectionBy || noteAny.decisionBy || 'Administrateur';
+    const rejectedAt = noteAny.rejectedAt || noteAny.rejectionDate || noteAny.decisionDate || note.updatedAt || note.createdAt || new Date();
     return { reason, rejectedBy, rejectedAt };
   }
 
@@ -640,14 +636,12 @@ export class NoteArchiveComponent implements OnInit {
   
   private loadEmployeeNames(): void {
     const uniqueEmployeeIds = [...new Set(this.archiveItems.map(item => item.employeeId))];
-    
     uniqueEmployeeIds.forEach(employeeId => {
       if (!this.employeeNames.has(employeeId)) {
         this.userService.getUserById(employeeId).subscribe({
           next: (user) => {
             const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
             this.employeeNames.set(employeeId, fullName || user.username || employeeId);
-            
             this.archiveItems.forEach(item => {
               if (item.employeeId === employeeId) {
                 item.employeeName = this.employeeNames.get(employeeId)!;
@@ -674,13 +668,11 @@ export class NoteArchiveComponent implements OnInit {
         this.projectService.getProjectById(projectId).subscribe({
           next: (project) => {
             this.projectNames.set(projectId, project.name);
-            
             this.archiveItems.forEach(item => {
               if (item.projectId === projectId) {
                 item.projectName = project.name;
               }
             });
-            
             this.applyFilters();
           },
           error: (err) => {
@@ -712,6 +704,8 @@ export class NoteArchiveComponent implements OnInit {
     this.totalAmount = this.archiveItems.reduce((sum, item) => sum + item.amount, 0);
   }
   
+  // ==================== FILTRES ET PAGINATION ====================
+
   applyFilters(): void {
     let filtered = [...this.archiveItems];
     
@@ -727,11 +721,17 @@ export class NoteArchiveComponent implements OnInit {
         );
       }
     }
-    
+    if (this.filterReimbursement !== 'ALL') {
+      filtered = filtered.filter(item => {
+        if (item.type === 'ORDER' && item.status === PaymentOrderStatus.PAYE) {
+          return item.overallReimbursementStatus === this.filterReimbursement;
+        }
+        return this.filterReimbursement === 'ALL';
+      });
+    }
     if (this.filterType !== 'ALL') {
       filtered = filtered.filter(item => item.type === this.filterType);
     }
-    
     if (this.searchTerm && this.searchTerm.trim() !== '') {
       const term = this.searchTerm.toLowerCase().trim();
       filtered = filtered.filter(item =>
@@ -742,40 +742,42 @@ export class NoteArchiveComponent implements OnInit {
         (item.projectName && item.projectName.toLowerCase().includes(term))
       );
     }
-    
     if (this.selectedEmployeeId) {
       filtered = filtered.filter(item => item.employeeId === this.selectedEmployeeId);
     }
-    
     if (this.selectedProjectId) {
       filtered = filtered.filter(item => item.projectId === this.selectedProjectId);
     }
-    
     if (this.dateRange.start || this.dateRange.end) {
       filtered = filtered.filter(item => {
         const itemDate = new Date(item.decisionDate || item.createdAt);
         itemDate.setHours(0, 0, 0, 0);
         const itemTime = itemDate.getTime();
-
         if (this.dateRange.start) {
           const startDate = new Date(this.dateRange.start);
           startDate.setHours(0, 0, 0, 0);
           if (itemTime < startDate.getTime()) return false;
         }
-
         if (this.dateRange.end) {
           const endDate = new Date(this.dateRange.end);
           endDate.setHours(23, 59, 59, 999);
           if (itemTime > endDate.getTime()) return false;
         }
-
         return true;
       });
     }
     
     this.filteredItems = filtered;
-    this.totalPages = Math.ceil(this.filteredItems.length / this.itemsPerPage);
-    this.currentPage = 1;
+    this.totalPages = Math.max(Math.ceil(this.filteredItems.length / this.itemsPerPage), 1);
+    
+    // ✅ Restaurer la page demandée si elle existe et est valide
+    if (this.requestedPage !== null && this.requestedPage >= 1 && this.requestedPage <= this.totalPages) {
+      this.currentPage = this.requestedPage;
+      this.requestedPage = null; // utilisé une seule fois
+    } else if (this.currentPage > this.totalPages) {
+      this.currentPage = 1;
+    }
+    
     this.updatePaginatedItems();
   }
   
@@ -783,9 +785,11 @@ export class NoteArchiveComponent implements OnInit {
     this.searchTerm = '';
     this.filterStatus = 'ALL';
     this.filterType = 'ALL';
+    this.filterReimbursement = 'ALL';
     this.selectedEmployeeId = null;
     this.selectedProjectId = null;
     this.dateRange = { start: null, end: null };
+    this.requestedPage = null;
     this.applyFilters();
   }
   
@@ -794,6 +798,7 @@ export class NoteArchiveComponent implements OnInit {
     if (this.searchTerm) count++;
     if (this.filterStatus !== 'ALL') count++;
     if (this.filterType !== 'ALL') count++;
+    if (this.filterReimbursement !== 'ALL') count++;
     if (this.selectedEmployeeId) count++;
     if (this.selectedProjectId) count++;
     if (this.dateRange.start) count++;
@@ -832,66 +837,55 @@ export class NoteArchiveComponent implements OnInit {
   
   viewItemDetails(item: ArchiveItem): void {
     if (item.type === 'ORDER') {
-      this.router.navigate(['/dashboard/reimbursements-order', item.id]);
+      this.router.navigate(['/dashboard/reimbursements-order', item.id], {
+        queryParams: { page: this.currentPage }
+      });
     } else {
       this.openNoteDetails(item);
     }
   }
 
-  // ✅ Voir les détails de la note originale depuis un ordre
-  // ✅ Voir les détails de la note originale depuis un ordre (ouvre le même popup que pour les notes)
-// ✅ Voir les détails - fonctionne pour les ORDRES et les NOTES
-viewOriginalNoteDetails(item: ArchiveItem, event: Event): void {
-  event.stopPropagation();
-  
-  // Pour les ORDRES : utiliser expenseNoteId
-  if (item.type === 'ORDER' && item.expenseNoteId) {
-    this.expenseApiService.getExpenseNoteById(item.expenseNoteId).subscribe({
-      next: (note) => {
-        this.selectedNoteForPopup = note;
-        this.showDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement note originale:', err);
-        this.showErrorNotification('Impossible de charger les détails de la note');
-      }
-    });
-  } 
-  // Pour les NOTES : utiliser l'id directement
-  else if (item.type === 'NOTE') {
-    this.expenseApiService.getExpenseNoteById(item.id).subscribe({
-      next: (note) => {
-        this.selectedNoteForPopup = note;
-        this.showDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement note:', err);
-        this.selectedNoteForPopup = item.originalItem as ExpenseNote;
-        this.showDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      }
-    });
-  } else {
-    this.showErrorNotification('Impossible de charger les détails');
+  viewOriginalNoteDetails(item: ArchiveItem, event: Event): void {
+    event.stopPropagation();
+    if (item.type === 'ORDER' && item.expenseNoteId) {
+      this.expenseApiService.getExpenseNoteById(item.expenseNoteId).subscribe({
+        next: (note) => {
+          this.selectedNoteForPopup = note;
+          this.showDetailsPopup = true;
+          document.body.style.overflow = 'hidden';
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement note originale:', err);
+          this.showErrorNotification('Impossible de charger les détails de la note');
+        }
+      });
+    } 
+    else if (item.type === 'NOTE') {
+      this.expenseApiService.getExpenseNoteById(item.id).subscribe({
+        next: (note) => {
+          this.selectedNoteForPopup = note;
+          this.showDetailsPopup = true;
+          document.body.style.overflow = 'hidden';
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement note:', err);
+          this.selectedNoteForPopup = item.originalItem as ExpenseNote;
+          this.showDetailsPopup = true;
+          document.body.style.overflow = 'hidden';
+        }
+      });
+    } else {
+      this.showErrorNotification('Impossible de charger les détails');
+    }
   }
-}
 
-// Ajoutez cette méthode pour les notifications d'erreur
-private showErrorNotification(message: string): void {
-  const notification = document.createElement('div');
-  notification.className = 'toast-notification error';
-  notification.innerHTML = `
-    <i class="feather icon-alert-circle"></i>
-    <span>${message}</span>
-  `;
-  document.body.appendChild(notification);
-  
-  setTimeout(() => {
-    notification.remove();
-  }, 3000);
-}
+  private showErrorNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification error';
+    notification.innerHTML = `<i class="feather icon-alert-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+  }
 
   openNoteDetails(item: ArchiveItem): void {
     this.expenseApiService.getExpenseNoteById(item.id).subscribe({
@@ -925,7 +919,6 @@ private showErrorNotification(message: string): void {
   
   downloadPdf(item: ArchiveItem, event: Event): void {
     event.stopPropagation();
-    
     if (item.type === 'ORDER') {
       this.reimbursementService.downloadPdf(item.id).subscribe({
         next: (blob) => {
@@ -938,9 +931,7 @@ private showErrorNotification(message: string): void {
           document.body.removeChild(a);
           window.URL.revokeObjectURL(url);
         },
-        error: (err) => {
-          console.error('❌ Erreur téléchargement PDF:', err);
-        }
+        error: (err) => console.error('❌ Erreur téléchargement PDF:', err)
       });
     }
   }
@@ -949,7 +940,7 @@ private showErrorNotification(message: string): void {
   
   private getOrderStatusLabel(status: PaymentOrderStatus): string {
     switch (status) {
-      case PaymentOrderStatus.PAYE: return 'Payé';
+      case PaymentOrderStatus.PAYE: return 'Traité';
       case PaymentOrderStatus.ANNULE: return 'Annulé';
       default: return status;
     }
@@ -963,16 +954,12 @@ private showErrorNotification(message: string): void {
     }
   }
   
-  // Dans note-archive.component.ts
-// In note-archive.component.ts
-formatCurrency(amount: number): string {
-  if (!this.currentCurrency) {
-    return new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 3 }).format(amount) + ' TND';
+  formatCurrency(amount: number): string {
+    if (!this.currentCurrency) {
+      return new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 3 }).format(amount) + ' TND';
+    }
+    return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
   }
-  // ✅ DON'T convert twice - just use formatAmount which handles conversion
-  return this.currencyService.formatAmount(amount, this.currentCurrency, 'TND');
-}
-
 
   formatDate(dateString?: string | Date): string {
     if (!dateString) return '-';
@@ -1010,18 +997,13 @@ formatCurrency(amount: number): string {
     this.loadArchiveData();
   }
 
-  // ==================== MÉTHODES POUR LES POPUPS MANAGER ====================
-  
   public openManagerDetails(item: ArchiveItem, event: Event): void {
     event.stopPropagation();
-    
     if (!item.managerId) {
       console.log('⚠️ Pas d\'ID disponible pour ce manager');
       return;
     }
-
     this.loadingUserDetails = true;
-
     this.userService.getUserById(item.managerId).subscribe({
       next: (user) => {
         this.selectedUserForModal = user;
@@ -1037,13 +1019,11 @@ formatCurrency(amount: number): string {
   }
 
   // ==================== HIGHLIGHT METHODS ====================
-
   private checkForHighlight(): void {
     this.route.queryParams.subscribe(params => {
       const noteId = params['highlight'];
       if (noteId) {
         this.highlightedItemId = Number(noteId);
-        
         setTimeout(() => {
           if (this.highlightedItemId !== null) {
             this.scrollToAndHighlightItem(this.highlightedItemId);
@@ -1055,7 +1035,6 @@ formatCurrency(amount: number): string {
 
   scrollToAndHighlightItem(itemId: number | null): void {
     if (itemId === null) return;
-    
     const itemIndex = this.filteredItems.findIndex(item => item.id === itemId);
     if (itemIndex !== -1) {
       const pageOfItem = Math.floor(itemIndex / this.itemsPerPage) + 1;
@@ -1064,17 +1043,13 @@ formatCurrency(amount: number): string {
         this.updatePaginatedItems();
       }
     }
-    
     setTimeout(() => {
       const targetRow = document.querySelector(`tr[data-item-id="${itemId}"]`);
       if (targetRow) {
         targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        
         targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
         targetRow.classList.add('note-highlight-persistent');
-        
         this.highlightedItemId = itemId;
-        
         const removeHighlightOnClick = (event: Event) => {
           const clickedRow = (event.target as HTMLElement).closest('tr');
           if (clickedRow === targetRow) {
@@ -1082,19 +1057,54 @@ formatCurrency(amount: number): string {
             targetRow.classList.add('note-highlight-visited');
             targetRow.removeEventListener('click', removeHighlightOnClick);
             const cells = targetRow.querySelectorAll('td');
-            cells.forEach(cell => {
-              cell.removeEventListener('click', removeHighlightOnClick);
-            });
+            cells.forEach(cell => cell.removeEventListener('click', removeHighlightOnClick));
           }
         };
-        
         targetRow.addEventListener('click', removeHighlightOnClick);
-        
         const cells = targetRow.querySelectorAll('td');
-        cells.forEach(cell => {
-          cell.addEventListener('click', removeHighlightOnClick);
-        });
+        cells.forEach(cell => cell.addEventListener('click', removeHighlightOnClick));
       }
     }, 150);
+  }
+
+  private loadReimbursedAmounts(): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.reimbursedAmountsLoaded) {
+        resolve();
+        return;
+      }
+      this.reimbursementService.getAllOrders().subscribe({
+        next: (orders) => {
+          orders.forEach(order => {
+            if (order.status === 'PAYE' && order.expenseNoteId) {
+              let totalReimbursedForNote = 0;
+              if (order.reimbursedLines && order.reimbursedLines.length > 0) {
+                order.reimbursedLines.forEach((line: any) => {
+                  totalReimbursedForNote += (line.reimbursedAmount || 0);
+                });
+              }
+              const currentTotal = this.reimbursedAmountsByNote.get(order.expenseNoteId) || 0;
+              this.reimbursedAmountsByNote.set(order.expenseNoteId, currentTotal + totalReimbursedForNote);
+            }
+          });
+          this.reimbursedAmountsLoaded = true;
+          console.log('💰 Montants remboursés chargés (admin) :', this.reimbursedAmountsByNote);
+          resolve();
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement montants remboursés:', err);
+          resolve();
+        }
+      });
+    });
+  }
+
+  getReimbursementTooltip(item: ArchiveItem): string {
+    if (item.overallReimbursementStatus === 'FULL') {
+      return 'Toutes les lignes de la note sont intégralement remboursées.';
+    } else if (item.overallReimbursementStatus === 'PARTIAL') {
+      return 'Certaines lignes ne sont que partiellement remboursées (ou pas du tout). Voir le détail.';
+    }
+    return '';
   }
 }

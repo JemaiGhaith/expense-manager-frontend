@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { catchError, Observable, of } from 'rxjs';
 import { ExpenseLine, Project } from '../app/add-note/add-note';
 import { Category, ExpenseNote } from '../app/model/expense-note.model';
@@ -343,13 +343,26 @@ export class ExpenseApiService {
   }
 
   // ========== ADMIN METHODS ==========
-  adminRejectExpenseNote(noteId: number, comment: string): Observable<ExpenseNote> {
+  adminRejectExpenseNote(
+    noteId: number,
+    comment: string,
+    displayCurrency?: string,
+    exchangeRate?: number
+): Observable<ExpenseNote> {
+    let params = new HttpParams()
+        .set('comment', comment);
+    if (displayCurrency) {
+        params = params.set('displayCurrency', displayCurrency);
+    }
+    if (exchangeRate !== undefined && exchangeRate !== null) {
+        params = params.set('exchangeRate', exchangeRate.toString());
+    }
     return this.http.put<ExpenseNote>(
-      `${this.BASE_URL}/expenses/admin/reject/${noteId}?comment=${encodeURIComponent(comment)}`,
-      {},
-      this.getHeaders()
+        `${this.BASE_URL}/expenses/admin/reject/${noteId}`,
+        {},
+        { params, ...this.getHeaders() }
     );
-  }
+}
 
   adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseNote> {
     let url = `${this.BASE_URL}/expenses/admin/reimburse/${noteId}`;
@@ -359,20 +372,64 @@ export class ExpenseApiService {
     return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
   }
 
-  // ========== MANAGER METHODS ==========
-  managerValidateExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+  // ========== MANAGER METHODS (MODIFIED) ==========
+  /**
+   * Validate an expense note as manager.
+   * @param displayCurrency Optional target currency code (e.g. 'EUR')
+   * @param exchangeRate Optional exchange rate from TND to displayCurrency
+   */
+  managerValidateExpenseNote(
+    noteId: number,
+    comment: string,
+    managerId: string,
+    managerName: string,
+    displayCurrency?: string,
+    exchangeRate?: number
+  ): Observable<ExpenseNote> {
+    let params = new HttpParams()
+      .set('comment', comment)
+      .set('managerId', managerId)
+      .set('managerName', managerName);
+    if (displayCurrency) {
+      params = params.set('displayCurrency', displayCurrency);
+    }
+    if (exchangeRate !== undefined && exchangeRate !== null) {
+      params = params.set('exchangeRate', exchangeRate.toString());
+    }
     return this.http.put<ExpenseNote>(
-      `${this.BASE_URL}/expenses/manager/validate/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+      `${this.BASE_URL}/expenses/manager/validate/${noteId}`,
       {},
-      this.getHeaders()
+      { params, ...this.getHeaders() }
     );
   }
 
-  managerRejectExpenseNote(noteId: number, comment: string, managerId: string, managerName: string): Observable<ExpenseNote> {
+  /**
+   * Reject an expense note as manager.
+   * @param displayCurrency Optional target currency code (e.g. 'EUR')
+   * @param exchangeRate Optional exchange rate from TND to displayCurrency
+   */
+  managerRejectExpenseNote(
+    noteId: number,
+    comment: string,
+    managerId: string,
+    managerName: string,
+    displayCurrency?: string,
+    exchangeRate?: number
+  ): Observable<ExpenseNote> {
+    let params = new HttpParams()
+      .set('comment', comment)
+      .set('managerId', managerId)
+      .set('managerName', managerName);
+    if (displayCurrency) {
+      params = params.set('displayCurrency', displayCurrency);
+    }
+    if (exchangeRate !== undefined && exchangeRate !== null) {
+      params = params.set('exchangeRate', exchangeRate.toString());
+    }
     return this.http.put<ExpenseNote>(
-      `${this.BASE_URL}/expenses/manager/reject/${noteId}?comment=${encodeURIComponent(comment)}&managerId=${encodeURIComponent(managerId)}&managerName=${encodeURIComponent(managerName)}`,
+      `${this.BASE_URL}/expenses/manager/reject/${noteId}`,
       {},
-      this.getHeaders()
+      { params, ...this.getHeaders() }
     );
   }
 
@@ -502,4 +559,24 @@ export class ExpenseApiService {
       { headers: headers }
     );
   }
+getInternalHistory(noteId: number): Observable<any[]> {
+  return this.http.get<any[]>(
+    `${this.BASE_URL}/expenses/${noteId}/internal-notes`,   // ← changer
+    this.getHeaders()
+  );
+}
+
+addInternalNote(noteId: number, payload: { content: string; authorName: string }): Observable<any> {
+  const token = this.getToken();
+  console.log('Token envoyé :', token ? 'présent' : 'ABSENT');
+  const headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  });
+  return this.http.post(
+    `${this.BASE_URL}/expenses/${noteId}/internal-notes`,   // ← changer
+    payload,
+    { headers }
+  );
+}
 }

@@ -196,54 +196,58 @@ allBudgetNotes: ExpenseNote[] = [];
    * Confirme le refus et appelle l'API
    */
  // Dans validated-notes-list.component.ts - Modifier confirmReject()
-
 confirmReject(): void {
-  if (!this.selectedNoteForReject) return;
+    if (!this.selectedNoteForReject) return;
 
-  // ✅ Commentaire obligatoire pour le refus admin
-  const comment = this.rejectComment.trim();
-  if (!comment) {
-    this.showErrorNotification('Le commentaire est obligatoire pour le refus');
-    return;
-  }
-
-  this.isRejecting = true;
-  const note = this.selectedNoteForReject;
-  const adminName = localStorage.getItem('username') || 'Administrateur';
-
-  // ✅ Utiliser le nouvel endpoint admin
-  this.expenseApiService.adminRejectExpenseNote(note.id!, comment).subscribe({
-    next: (updatedNote: ExpenseNote) => {
-      this.isRejecting = false;
-      this.closeRejectModal();
-      this.loadValidatedNotes();
-      
-      // ✅ Notification
-      this.notificationService.addDecisionNotification({
-        employeeId: note.employeeId,
-        noteId: note.id!,
-        noteReference: `NOT-${note.id}`,
-        amount: note.totalAmount || 0,
-        decisionType: 'rejected',
-        reason: comment,
-        decisionBy: 'Admin'
-      });
-      
-      // Redirection vers l'archive
-      this.router.navigate(['/dashboard/archive']);
-      
-      if (this.selectedNote?.id === note.id) {
-        this.closeDetails();
-      }
-
-      this.showSuccessNotification(`Note #${note.id} refusée avec succès`);
-    },
-    error: (err) => {
-      console.error('❌ Erreur rejet:', err);
-      this.isRejecting = false;
-      this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+    const comment = this.rejectComment.trim();
+    if (!comment) {
+        this.showErrorNotification('Le commentaire est obligatoire pour le refus');
+        return;
     }
-  });
+
+    this.isRejecting = true;
+    const note = this.selectedNoteForReject;
+
+    // ✅ Get current currency and correct exchange rate (TND → target)
+    const displayCurrency = this.currentCurrency?.code || 'TND';
+    const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency);
+
+    this.expenseApiService.adminRejectExpenseNote(
+        note.id!,
+        comment,
+        displayCurrency,
+        exchangeRate
+    ).subscribe({
+        next: (updatedNote: ExpenseNote) => {
+            this.isRejecting = false;
+            this.closeRejectModal();
+            this.loadValidatedNotes();
+
+            // Notification
+            this.notificationService.addDecisionNotification({
+                employeeId: note.employeeId,
+                noteId: note.id!,
+                noteReference: `NOT-${note.id}`,
+                amount: note.totalAmount || 0,
+                decisionType: 'rejected',
+                reason: comment,
+                decisionBy: 'Admin'
+            });
+
+            this.router.navigate(['/dashboard/archive']);
+
+            if (this.selectedNote?.id === note.id) {
+                this.closeDetails();
+            }
+
+            this.showSuccessNotification(`Note #${note.id} refusée avec succès`);
+        },
+        error: (err) => {
+            console.error('❌ Erreur rejet:', err);
+            this.isRejecting = false;
+            this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+        }
+    });
 }
 
 // ✅ Nouvelle méthode pour le remboursement

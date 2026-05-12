@@ -482,29 +482,34 @@ noteHasBudgetAlert(note: ExpenseNote): boolean {
     this.validateComment = '';
     this.validationPrediction = null;
   }
-
- validateNoteWithComment(): void {
+validateNoteWithComment(): void {
   if (!this.selectedNote) return;
 
-  this.isValidating = true;   // ← DÉMARRER LE LOADING
+  this.isValidating = true;
 
   const managerId = this.authService.getUserId() || '';
   const managerName = this.authService.getFullName() || 'Manager';
-  
+
+  // ✅ Get the currency and rate from the current selection
+  const displayCurrency = this.currentCurrency?.code || 'TND';
+  // If the current currency is TND, rate = 1.0; otherwise use the stored rate.
+const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency);
   this.expenseApi.managerValidateExpenseNote(
     this.selectedNote.id!,
     this.validateComment || '',
     managerId,
-    managerName
+    managerName,
+    displayCurrency,
+    exchangeRate
   ).subscribe({
     next: (updatedNote) => {
       this.handleValidationSuccess(updatedNote);
-      this.isValidating = false;   // ← ARRÊTER
+      this.isValidating = false;
     },
     error: (err) => {
       console.error('Erreur validation:', err);
       this.showError('Erreur lors de la validation');
-      this.isValidating = false;   // ← ARRÊTER EN CAS D'ERREUR
+      this.isValidating = false;
     }
   });
 }
@@ -1313,38 +1318,42 @@ recalculateProjectTotals(): void {
     this.showRejectModal = false;
     this.rejectComment = '';
   }
+rejectNote(): void {
+  if (!this.selectedNote || !this.rejectComment.trim()) return;
+  this.isRejecting = true;
 
-  rejectNote(): void {
-    if (!this.selectedNote || !this.rejectComment.trim()) return;
-      this.isRejecting = true;
+  const managerId = this.authService.getUserId() || '';
+  const managerName = this.authService.getFullName() || 'Manager';
+  const displayCurrency = this.currentCurrency?.code || 'TND';
+  const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency);
 
-    const managerId = this.authService.getUserId() || '';
-    const managerName = this.authService.getFullName() || 'Manager';
-    this.expenseApi.managerRejectExpenseNote(
-      this.selectedNote.id!,
-      this.rejectComment,
-      managerId,
-      managerName
-    ).subscribe({
-      next: (updatedNote) => {
-        const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
-        if (index !== -1) {
-          this.allNotes[index] = updatedNote;
-          this.expenseNotes[index] = updatedNote;
-        }
-        this.selectedNote = updatedNote;
-        this.showSuccess('Note refusée avec succès');
-        this.closeRejectModal();
-        this.applyFilters();
-        this.isRejecting = false;
-      },
-      error: (err) => {
-        console.error('Erreur refus:', err);
-        this.showError('Erreur lors du refus');
-        this.isRejecting = false;
+  this.expenseApi.managerRejectExpenseNote(
+    this.selectedNote.id!,
+    this.rejectComment,
+    managerId,
+    managerName,
+    displayCurrency,
+    exchangeRate
+  ).subscribe({
+    next: (updatedNote) => {
+      const index = this.allNotes.findIndex(n => n.id === updatedNote.id);
+      if (index !== -1) {
+        this.allNotes[index] = updatedNote;
+        this.expenseNotes[index] = updatedNote;
       }
-    });
-  }
+      this.selectedNote = updatedNote;
+      this.showSuccess('Note refusée avec succès');
+      this.closeRejectModal();
+      this.applyFilters();
+      this.isRejecting = false;
+    },
+    error: (err) => {
+      console.error('Erreur refus:', err);
+      this.showError('Erreur lors du refus');
+      this.isRejecting = false;
+    }
+  });
+}
 
   async previewFile(filename: string): Promise<void> {
     if (!filename) {

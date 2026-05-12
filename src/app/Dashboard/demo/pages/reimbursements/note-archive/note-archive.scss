@@ -1558,3 +1558,32 @@ select {
     border-left: 3px solid #de511a !important;
   }
 }
+.reimbursement-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  margin-left: 8px;
+
+  i {
+    font-size: 12px;
+  }
+}
+
+.badge-full {
+  background: #d4edda;
+  color: #155724;
+}
+
+.badge-partial {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.badge-none {
+  background: #f8d7da;
+  color: #721c24;
+}

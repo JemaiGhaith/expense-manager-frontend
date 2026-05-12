@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 
 // ✅ AMÉLIORER L'INTERFACE pour inclure departmentId
 export interface UserDto {
@@ -100,5 +100,23 @@ export class UserApiService {
     }
     
     return null;
+  }
+    // ✅ Get user's preferred currency from backend
+  getUserPreferredCurrency(userId: string): Observable<string> {
+    const headers = this.getAuthHeaders();
+    const url = `${this.baseUrl}/${userId}/preferred-currency`;
+    return this.http.get(url, { headers, responseType: 'text' });
+  }
+
+  // ✅ Update user's preferred currency
+  updatePreferredCurrency(userId: string, currencyCode: string): Observable<any> {
+    const token = localStorage.getItem('kc_token');
+    if (!token) {
+      console.error('❌ No token found – cannot update currency');
+      return throwError(() => new Error('Not authenticated'));
+    }
+    const headers = this.getAuthHeaders();
+    const url = `${this.baseUrl}/${userId}/preferred-currency?currency=${currencyCode}`;
+    return this.http.put(url, {}, { headers });
   }
 }
