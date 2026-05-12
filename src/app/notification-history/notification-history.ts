@@ -531,6 +531,7 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
           </div>
         </div>
       </div>
+      <app-notification-bell></app-notification-bell>
     </header>
 
     <!-- LAYOUT MANAGER AVEC SIDEBAR ET CONTENU -->
@@ -928,18 +929,18 @@ export class NotificationHistoryComponent implements OnInit, OnDestroy {
   }
 
   async loadUserInfo(): Promise<void> {
-  // Au lieu de getUserProfile(), utilisez getFullName() comme dans rules
-  this.employeeName = this.authService.getFullName() || 'Utilisateur';
-  
-  // Récupérer le rôle
-  if (this.authService.isAdmin()) {
-    this.userRole = 'ADMIN';
-  } else if (this.authService.hasRole('MANAGER')) {
-    this.userRole = 'MANAGER';
-  } else {
-    this.userRole = 'EMPLOYEE';
+    // Au lieu de getUserProfile(), utilisez getFullName() comme dans rules
+    this.employeeName = this.authService.getFullName() || 'Utilisateur';
+
+    // Récupérer le rôle
+    if (this.authService.isAdmin()) {
+      this.userRole = 'ADMIN';
+    } else if (this.authService.hasRole('MANAGER')) {
+      this.userRole = 'MANAGER';
+    } else {
+      this.userRole = 'EMPLOYEE';
+    }
   }
-}
 
   loadCurrencies(): void {
     this.currencies = this.currencyService.getCurrencies();
@@ -959,7 +960,7 @@ export class NotificationHistoryComponent implements OnInit, OnDestroy {
   }
 
   getProfileRoute(): string[] {
-    switch(this.userRole) {
+    switch (this.userRole) {
       case 'MANAGER': return ['/manager-profile'];
       case 'ADMIN': return ['/admin/profile'];
       default: return ['/employee-profile'];
@@ -967,7 +968,7 @@ export class NotificationHistoryComponent implements OnInit, OnDestroy {
   }
 
   getSettingsRoute(): string[] {
-    switch(this.userRole) {
+    switch (this.userRole) {
       case 'MANAGER': return ['/manager/settings'];
       case 'ADMIN': return ['/admin/settings'];
       default: return ['/employee/settings'];
