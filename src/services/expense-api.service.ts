@@ -313,7 +313,7 @@ export class ExpenseApiService {
   }
 
   // =====================
-  // AI DUPLICATE CHECK
+  // AI DUPLICATE CHECK (standard)
   // =====================
   checkDuplicateWithAI(file: File): Observable<any> {
     const token = this.getToken();
@@ -342,27 +342,27 @@ export class ExpenseApiService {
     );
   }
 
-  // ========== ADMIN METHODS ==========
+  // ========== ADMIN METHODS (WITH CURRENCY PARAMETERS) ==========
   adminRejectExpenseNote(
     noteId: number,
     comment: string,
     displayCurrency?: string,
     exchangeRate?: number
-): Observable<ExpenseNote> {
+  ): Observable<ExpenseNote> {
     let params = new HttpParams()
-        .set('comment', comment);
+      .set('comment', comment);
     if (displayCurrency) {
-        params = params.set('displayCurrency', displayCurrency);
+      params = params.set('displayCurrency', displayCurrency);
     }
     if (exchangeRate !== undefined && exchangeRate !== null) {
-        params = params.set('exchangeRate', exchangeRate.toString());
+      params = params.set('exchangeRate', exchangeRate.toString());
     }
     return this.http.put<ExpenseNote>(
-        `${this.BASE_URL}/expenses/admin/reject/${noteId}`,
-        {},
-        { params, ...this.getHeaders() }
+      `${this.BASE_URL}/expenses/admin/reject/${noteId}`,
+      {},
+      { params, ...this.getHeaders() }
     );
-}
+  }
 
   adminReimburseExpenseNote(noteId: number, comment?: string): Observable<ExpenseNote> {
     let url = `${this.BASE_URL}/expenses/admin/reimburse/${noteId}`;
@@ -372,12 +372,7 @@ export class ExpenseApiService {
     return this.http.put<ExpenseNote>(url, {}, this.getHeaders());
   }
 
-  // ========== MANAGER METHODS (MODIFIED) ==========
-  /**
-   * Validate an expense note as manager.
-   * @param displayCurrency Optional target currency code (e.g. 'EUR')
-   * @param exchangeRate Optional exchange rate from TND to displayCurrency
-   */
+  // ========== MANAGER METHODS (WITH CURRENCY PARAMETERS) ==========
   managerValidateExpenseNote(
     noteId: number,
     comment: string,
@@ -403,11 +398,6 @@ export class ExpenseApiService {
     );
   }
 
-  /**
-   * Reject an expense note as manager.
-   * @param displayCurrency Optional target currency code (e.g. 'EUR')
-   * @param exchangeRate Optional exchange rate from TND to displayCurrency
-   */
   managerRejectExpenseNote(
     noteId: number,
     comment: string,
@@ -497,7 +487,7 @@ export class ExpenseApiService {
   }
 
   // =====================
-  // ACCORD ANALYSIS (port 8000 via backend) – merged from friend's version
+  // ACCORD ANALYSIS (port 8000 via backend)
   // =====================
   analyzeAccord(file: File): Observable<any> {
     const formData = new FormData();
@@ -559,24 +549,111 @@ export class ExpenseApiService {
       { headers: headers }
     );
   }
-getInternalHistory(noteId: number): Observable<any[]> {
-  return this.http.get<any[]>(
-    `${this.BASE_URL}/expenses/${noteId}/internal-notes`,   // ← changer
-    this.getHeaders()
-  );
-}
 
-addInternalNote(noteId: number, payload: { content: string; authorName: string }): Observable<any> {
-  const token = this.getToken();
-  console.log('Token envoyé :', token ? 'présent' : 'ABSENT');
-  const headers = new HttpHeaders({
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  });
-  return this.http.post(
-    `${this.BASE_URL}/expenses/${noteId}/internal-notes`,   // ← changer
-    payload,
-    { headers }
-  );
-}
+  // =====================
+  // INTERNAL NOTES (from first version)
+  // =====================
+  getInternalHistory(noteId: number): Observable<any[]> {
+    return this.http.get<any[]>(
+      `${this.BASE_URL}/expenses/${noteId}/internal-notes`,
+      this.getHeaders()
+    );
+  }
+
+  addInternalNote(noteId: number, payload: { content: string; authorName: string }): Observable<any> {
+    const token = this.getToken();
+    console.log('Token envoyé :', token ? 'présent' : 'ABSENT');
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+    return this.http.post(
+      `${this.BASE_URL}/expenses/${noteId}/internal-notes`,
+      payload,
+      { headers }
+    );
+  }
+
+  // =====================
+  // ACCORD DUPLICATE DETECTION (from second version)
+  // =====================
+  /**
+   * Check duplicate for an accord file, optionally providing a known accord reference.
+   * Uses endpoint /ai/check-duplicate-accord
+   */
+  checkDuplicateAccordWithRef(file: File, accordReference?: string): Observable<any> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+
+    let headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+    if (employeeId) {
+      headers = headers.set('X-Employee-Id', employeeId);
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (accordReference) {
+      formData.append('accord_reference', accordReference);
+    }
+
+    return this.http.post<any>(
+      `${this.BASE_URL}/ai/check-duplicate-accord`,
+      formData,
+      { headers: headers }
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ Service de détection accord indisponible:', err);
+        return of({ duplicate: false, reason: 'Service IA indisponible' });
+      })
+    );
+  }
+
+  /**
+   * Extract accord reference from a file using AI.
+   * Uses endpoint /ai/extract-accord-ref
+   */
+  extractAccordReference(file: File): Observable<{ accord_reference: string | null }> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+    const formData = new FormData();
+    formData.append('file', file);
+    let headers = new HttpHeaders({ 'Authorization': `Bearer ${token}` });
+    if (employeeId) headers = headers.set('X-Employee-Id', employeeId);
+
+    return this.http.post<{ accord_reference: string | null }>(
+      `${this.BASE_URL}/ai/extract-accord-ref`,
+      formData,
+      { headers }
+    ).pipe(
+      catchError(() => of({ accord_reference: null }))
+    );
+  }
+
+  /**
+   * Dedicated accord duplicate check that can return reason (exact_match, same_reference, etc.)
+   * Uses endpoint /ai/check-accord-duplicate
+   */
+  checkDuplicateAccordWithAI(file: File): Observable<any> {
+    const token = this.getToken();
+    const employeeId = this.getEmployeeId();
+
+    let headers = new HttpHeaders({ 'Authorization': `Bearer ${token}` });
+    if (employeeId) headers = headers.set('X-Employee-Id', employeeId);
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    return this.http.post<any>(
+      `${this.BASE_URL}/ai/check-accord-duplicate`,
+      formData,
+      { headers }
+    ).pipe(
+      catchError(err => {
+        console.warn('⚠️ AI accord duplicate service unavailable:', err);
+        return of({ isDuplicate: false, reason: 'Service IA indisponible' });
+      })
+    );
+  }
 }

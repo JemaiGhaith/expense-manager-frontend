@@ -1,4 +1,4 @@
-<!-- ===== DÉTAILS NOTE (Version fusionnée corrigée) ===== -->
+<!-- ===== DÉTAILS NOTE (Version fusionnée corrigée + alerte doublon accord) ===== -->
 <div class="modal fade" [class.show]="show" [style.display]="show ? 'block' : 'none'">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content border-0 shadow-lg">
@@ -93,6 +93,16 @@
                 </div>
               </div>
             </div>
+            <!-- ===== NOTE INFORMATIVE - DOUBLON ACCORD (AJOUTÉE) ===== -->
+            <div class="alert alert-info border-info mt-3 py-2">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle-fill text-info"></i>
+                <span class="small">
+                  Un accord est marqué comme <strong>doublon</strong> s'il possède la 
+                  <strong>même référence</strong> ou s'il s'agit du <strong>même fichier</strong> qu'un accord déjà soumis.
+                </span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="row mb-4" *ngIf="note && !note?.accordPath">
@@ -144,7 +154,6 @@
 
         <!-- ========== BLOC CONTRÔLES AUTOMATIQUES (IA + Doublons) ========== -->
         <div class="mb-4">
-          <!-- Condition corrigée : vérification explicite de note et de ses propriétés -->
           <div class="d-flex align-items-center gap-2 mb-3"
                *ngIf="hasAiAnalysis() || duplicateAlerts.length > 0 || (note && note.totalAmount != null && note.projectId != null && note.totalAmount > getProjectBudget(Number(note.projectId))) || getAnomalyLines().length > 0">
             <i class="feather icon-zap text-muted"></i>
@@ -511,7 +520,7 @@
           </div>
         </div>
 
-        <!-- Tableau des lignes (inchangé) -->
+        <!-- Tableau des lignes -->
         <div *ngIf="loading" class="text-center py-3">
           <div class="spinner-border text-primary" role="status"></div>
           <p class="text-muted mt-2">Chargement des détails...</p>

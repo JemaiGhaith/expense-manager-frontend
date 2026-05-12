@@ -438,7 +438,7 @@
     [class.table-warning]="hasPlafondDepassement(note)"
     [class.table-danger]="note.status === ExpenseStatus.VALIDEE && noteHasBudgetAlert(note)"
     [class.table-ai-duplicate]="hasDuplicateAlert(note) && !hasPlafondDepassement(note) && !noteHasBudgetAlert(note)">
-    <td class="fw-semibold">#{{ note.id }}</td>
+    <td class="fw-semibold">{{ note.id }}</td>
     <td>{{ formatUserId(note.employeeId) }}</td>
     <td>
       <span class="employee-name-link"

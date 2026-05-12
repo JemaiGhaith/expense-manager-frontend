@@ -824,24 +824,41 @@ export class AddNote implements OnInit {
     this.checkDuplicateAccordIA(file);
   }
 
+  // ========== ENHANCED ACCORD DUPLICATE CHECK (with reason & reference) ==========
   private checkDuplicateAccordIA(file: File): void {
     this.isCheckingAccordDuplicate = true;
     this.duplicateAccordWarning = null;
-    this.expenseApi.checkDuplicateWithAI(file).subscribe({
+
+    // Utilise l'endpoint dédié aux accords
+    this.expenseApi.checkDuplicateAccordWithAI(file).subscribe({
       next: (result: any) => {
         this.isCheckingAccordDuplicate = false;
         const isDuplicate = result?.duplicate === true || result?.isDuplicate === true;
         const score = typeof result?.score === 'number' && !isNaN(result.score) ? result.score : 0.0;
         const matchedFile = result?.matchedFile || result?.file || 'fichier inconnu';
         const matchedPath = result?.matchedPath || result?.path || matchedFile;
+        const reason = result?.reason;
+        const accordRef = result?.accord_reference;
+
         if (isDuplicate) {
+          let reasonText = '';
+          if (reason === 'exact_match') {
+            reasonText = 'Fichier identique — déjà soumis précédemment';
+          } else if (reason === 'same_reference') {
+            reasonText = `Même référence d'accord détectée : ${accordRef}`;
+          } else {
+            reasonText = `Score de similarité: ${(score * 100).toFixed(1)}%`;
+          }
           this.duplicateAccordWarning = {
-            filename: file.name, matchedFile, matchedPath, confidence: score, score,
-            reason: score >= 1 ? 'Fichier identique — déjà soumis précédemment' : `Score de similarité: ${(score * 100).toFixed(1)}%`
+            filename: file.name, matchedFile, matchedPath,
+            confidence: score, score, reason: reasonText
           };
         }
       },
-      error: (err) => { this.isCheckingAccordDuplicate = false; console.warn('Service IA indisponible accord:', err.message); }
+      error: (err) => {
+        this.isCheckingAccordDuplicate = false;
+        console.warn('Service IA indisponible pour accord:', err.message);
+      }
     });
   }
 
@@ -966,226 +983,226 @@ export class AddNote implements OnInit {
   }
 
   private applyExtractedFields(lineIndex: number, fields: Record<string, string>): void {
-  const line = this.expenseLines.at(lineIndex) as FormGroup;
-  if (!line) return;
+    const line = this.expenseLines.at(lineIndex) as FormGroup;
+    if (!line) return;
 
-  let filledCount = 0;
-  const filledFields: Record<string, string> = {};
+    let filledCount = 0;
+    const filledFields: Record<string, string> = {};
 
-  // Helper de normalisation (supprime accents, met en minuscule, enlève caractères spéciaux)
-  const normalize = (str: string) =>
-    str.toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '');
+    // Helper de normalisation (supprime accents, met en minuscule, enlève caractères spéciaux)
+    const normalize = (str: string) =>
+      str.toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
 
-  // --- 1. Récupération des champs SELECT de la catégorie ---
-  const categoryId = line.get('categoryId')?.value;
-  let selectFieldsMap = new Map<string, string[]>();
-  if (categoryId) {
-    const categoryFields = this.getCategoryFields(categoryId);
-    categoryFields.forEach(f => {
-      if (f.fieldType === 'SELECT' && f.fieldOptions) {
-        const options = this.categoryService.parseFieldOptions(f.fieldOptions);
-        selectFieldsMap.set(f.fieldName, options);
-      }
-    });
-  }
-
-  // --- 2. Détection de la devise ---
-  let extractedCurrencyCode: string | null = null;
-  for (const [key, val] of Object.entries(fields)) {
-    const lowerKey = key.toLowerCase();
-    if (lowerKey === 'currency' || lowerKey === 'devise' || lowerKey === 'monnaie') {
-      extractedCurrencyCode = val.toString().trim().toUpperCase();
-      delete fields[key];
-      break;
+    // --- 1. Récupération des champs SELECT de la catégorie ---
+    const categoryId = line.get('categoryId')?.value;
+    let selectFieldsMap = new Map<string, string[]>();
+    if (categoryId) {
+      const categoryFields = this.getCategoryFields(categoryId);
+      categoryFields.forEach(f => {
+        if (f.fieldType === 'SELECT' && f.fieldOptions) {
+          const options = this.categoryService.parseFieldOptions(f.fieldOptions);
+          selectFieldsMap.set(f.fieldName, options);
+        }
+      });
     }
-    const match = val.toString().match(/[\$€£¥]|TND|USD|EUR/);
-    if (match) {
-      const symbol = match[0];
-      if (symbol === '€') extractedCurrencyCode = 'EUR';
-      else if (symbol === '$') extractedCurrencyCode = 'USD';
-      else if (symbol === '£') extractedCurrencyCode = 'GBP';
-      else if (symbol === 'TND') extractedCurrencyCode = 'TND';
-      else if (symbol === 'USD') extractedCurrencyCode = 'USD';
-      else if (symbol === 'EUR') extractedCurrencyCode = 'EUR';
-      if (extractedCurrencyCode) {
+
+    // --- 2. Détection de la devise ---
+    let extractedCurrencyCode: string | null = null;
+    for (const [key, val] of Object.entries(fields)) {
+      const lowerKey = key.toLowerCase();
+      if (lowerKey === 'currency' || lowerKey === 'devise' || lowerKey === 'monnaie') {
+        extractedCurrencyCode = val.toString().trim().toUpperCase();
         delete fields[key];
         break;
       }
-    }
-  }
-
-  // --- 3. Traitement du montant ---
-  if (fields['amount']) {
-    const amountRaw = fields['amount'];
-    const cleaned = amountRaw.toString().replace(',', '.').replace(/[^\d.]/g, '');
-    const extractedAmount = parseFloat(cleaned);
-    if (!isNaN(extractedAmount) && extractedAmount > 0) {
-      let displayAmount: number, amountInTND: number;
-      if (extractedCurrencyCode && extractedCurrencyCode !== 'TND') {
-        amountInTND = this.currencyService.convertAmount(extractedAmount, extractedCurrencyCode, 'TND');
-        displayAmount = this.convertFromTNDToCurrent(amountInTND);
-      } else if (extractedCurrencyCode === 'TND') {
-        amountInTND = extractedAmount;
-        displayAmount = this.convertFromTNDToCurrent(amountInTND);
-      } else {
-        displayAmount = extractedAmount;
-        amountInTND = this.convertFromCurrentToTND(displayAmount);
-      }
-      const amountControl = line.get('amount');
-      if (amountControl) {
-        amountControl.setValue(displayAmount, { emitEvent: false });
-        this.originalAmountsInTND.set(lineIndex, amountInTND);
-        filledFields['amount'] = `${displayAmount} (${this.currentCurrency?.code})`;
-        filledCount++;
-      }
-    }
-    delete fields['amount'];
-  }
-
-  // --- 4. Traitement des autres champs ---
-  for (const [fieldName, value] of Object.entries(fields)) {
-    if (!value || value.toString().trim() === '') continue;
-
-    // Trouver le contrôle correspondant (par correspondance exacte ou normalisée)
-    let targetControl: AbstractControl | null = null;
-    let actualControlName: string | null = null;
-    const exactMatch = Object.keys(line.controls).find(key => key.toLowerCase() === fieldName.toLowerCase());
-    if (exactMatch) {
-      targetControl = line.get(exactMatch);
-      actualControlName = exactMatch;
-    } else {
-      const normTarget = normalize(fieldName);
-      for (const key of Object.keys(line.controls)) {
-        if (normalize(key) === normTarget) {
-          targetControl = line.get(key);
-          actualControlName = key;
+      const match = val.toString().match(/[\$€£¥]|TND|USD|EUR/);
+      if (match) {
+        const symbol = match[0];
+        if (symbol === '€') extractedCurrencyCode = 'EUR';
+        else if (symbol === '$') extractedCurrencyCode = 'USD';
+        else if (symbol === '£') extractedCurrencyCode = 'GBP';
+        else if (symbol === 'TND') extractedCurrencyCode = 'TND';
+        else if (symbol === 'USD') extractedCurrencyCode = 'USD';
+        else if (symbol === 'EUR') extractedCurrencyCode = 'EUR';
+        if (extractedCurrencyCode) {
+          delete fields[key];
           break;
         }
       }
-      if (!targetControl) {
+    }
+
+    // --- 3. Traitement du montant ---
+    if (fields['amount']) {
+      const amountRaw = fields['amount'];
+      const cleaned = amountRaw.toString().replace(',', '.').replace(/[^\d.]/g, '');
+      const extractedAmount = parseFloat(cleaned);
+      if (!isNaN(extractedAmount) && extractedAmount > 0) {
+        let displayAmount: number, amountInTND: number;
+        if (extractedCurrencyCode && extractedCurrencyCode !== 'TND') {
+          amountInTND = this.currencyService.convertAmount(extractedAmount, extractedCurrencyCode, 'TND');
+          displayAmount = this.convertFromTNDToCurrent(amountInTND);
+        } else if (extractedCurrencyCode === 'TND') {
+          amountInTND = extractedAmount;
+          displayAmount = this.convertFromTNDToCurrent(amountInTND);
+        } else {
+          displayAmount = extractedAmount;
+          amountInTND = this.convertFromCurrentToTND(displayAmount);
+        }
+        const amountControl = line.get('amount');
+        if (amountControl) {
+          amountControl.setValue(displayAmount, { emitEvent: false });
+          this.originalAmountsInTND.set(lineIndex, amountInTND);
+          filledFields['amount'] = `${displayAmount} (${this.currentCurrency?.code})`;
+          filledCount++;
+        }
+      }
+      delete fields['amount'];
+    }
+
+    // --- 4. Traitement des autres champs ---
+    for (const [fieldName, value] of Object.entries(fields)) {
+      if (!value || value.toString().trim() === '') continue;
+
+      // Trouver le contrôle correspondant (par correspondance exacte ou normalisée)
+      let targetControl: AbstractControl | null = null;
+      let actualControlName: string | null = null;
+      const exactMatch = Object.keys(line.controls).find(key => key.toLowerCase() === fieldName.toLowerCase());
+      if (exactMatch) {
+        targetControl = line.get(exactMatch);
+        actualControlName = exactMatch;
+      } else {
+        const normTarget = normalize(fieldName);
         for (const key of Object.keys(line.controls)) {
-          if (normalize(key).includes(normTarget) || normTarget.includes(normalize(key))) {
+          if (normalize(key) === normTarget) {
             targetControl = line.get(key);
             actualControlName = key;
             break;
           }
         }
-      }
-    }
-    if (!targetControl || !actualControlName) continue;
-
-    const currentValue = targetControl.value;
-    const rawValue = value.toString().trim();
-
-    // --- Gestion spécifique des SELECT ---
-if (selectFieldsMap.has(actualControlName)) {
-  const allowedOptions = selectFieldsMap.get(actualControlName)!;
-  let matchedOption: string | null = null;
-
-  // 1. Correspondance exacte (y compris casse)
-  matchedOption = allowedOptions.find(opt => opt === rawValue) || null;
-
-  // 2. Correspondance insensible à la casse
-  if (!matchedOption) {
-    matchedOption = allowedOptions.find(opt => opt.toLowerCase() === rawValue.toLowerCase()) || null;
-  }
-
-  // 3. Correspondance via dictionnaire de synonymes
-  if (!matchedOption) {
-    for (const [iaValue, synonyms] of Object.entries(this.selectSynonyms)) {
-      if (iaValue.toLowerCase() === rawValue.toLowerCase() ||
-          synonyms.some(syn => syn.toLowerCase() === rawValue.toLowerCase())) {
-        matchedOption = allowedOptions.find(opt =>
-          opt.toLowerCase() === iaValue.toLowerCase() ||
-          synonyms.some(syn => syn.toLowerCase() === opt.toLowerCase())
-        ) || null;
-        if (matchedOption) break;
-      }
-    }
-  }
-
-  // 4. Correspondance floue (contient)
-  if (!matchedOption) {
-    matchedOption = allowedOptions.find(opt =>
-      opt.toLowerCase().includes(rawValue.toLowerCase()) ||
-      rawValue.toLowerCase().includes(opt.toLowerCase())
-    ) || null;
-  }
-
-  if (matchedOption) {
-    targetControl.setValue(matchedOption, { emitEvent: false });
-    filledFields[actualControlName] = matchedOption;
-    filledCount++;
-  } else {
-    console.warn(`[Line ${lineIndex}] Aucune option trouvée pour "${rawValue}" (champ ${actualControlName}) parmi :`, allowedOptions);
-  }
-  continue;
-}
-
-    // --- Gestion des dates ---
-    if (actualControlName.toLowerCase().includes('date')) {
-      let d = rawValue;
-      d = d.split(' ')[0];
-      let isoDate: string | null = null;
-      const slashMatch = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-      if (slashMatch) {
-        let month = parseInt(slashMatch[1], 10);
-        let day = parseInt(slashMatch[2], 10);
-        let year = parseInt(slashMatch[3], 10);
-        if (month > 12) { month = parseInt(slashMatch[2], 10); day = parseInt(slashMatch[1], 10); }
-        isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      } else if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
-        isoDate = d;
-      } else {
-        const dashMatch = d.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-        if (dashMatch) {
-          let day = parseInt(dashMatch[1], 10);
-          let month = parseInt(dashMatch[2], 10);
-          let year = parseInt(dashMatch[3], 10);
-          if (month > 12) { month = parseInt(dashMatch[2], 10); day = parseInt(dashMatch[1], 10); }
-          isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        } else {
-          const parsed = new Date(d);
-          if (!isNaN(parsed.getTime())) isoDate = parsed.toISOString().split('T')[0];
+        if (!targetControl) {
+          for (const key of Object.keys(line.controls)) {
+            if (normalize(key).includes(normTarget) || normTarget.includes(normalize(key))) {
+              targetControl = line.get(key);
+              actualControlName = key;
+              break;
+            }
+          }
         }
       }
-      if (isoDate && (!currentValue || currentValue === this.today)) {
-        targetControl.setValue(isoDate, { emitEvent: false });
-        filledFields[actualControlName] = isoDate;
+      if (!targetControl || !actualControlName) continue;
+
+      const currentValue = targetControl.value;
+      const rawValue = value.toString().trim();
+
+      // --- Gestion spécifique des SELECT ---
+      if (selectFieldsMap.has(actualControlName)) {
+        const allowedOptions = selectFieldsMap.get(actualControlName)!;
+        let matchedOption: string | null = null;
+
+        // 1. Correspondance exacte (y compris casse)
+        matchedOption = allowedOptions.find(opt => opt === rawValue) || null;
+
+        // 2. Correspondance insensible à la casse
+        if (!matchedOption) {
+          matchedOption = allowedOptions.find(opt => opt.toLowerCase() === rawValue.toLowerCase()) || null;
+        }
+
+        // 3. Correspondance via dictionnaire de synonymes
+        if (!matchedOption) {
+          for (const [iaValue, synonyms] of Object.entries(this.selectSynonyms)) {
+            if (iaValue.toLowerCase() === rawValue.toLowerCase() ||
+                synonyms.some(syn => syn.toLowerCase() === rawValue.toLowerCase())) {
+              matchedOption = allowedOptions.find(opt =>
+                opt.toLowerCase() === iaValue.toLowerCase() ||
+                synonyms.some(syn => syn.toLowerCase() === opt.toLowerCase())
+              ) || null;
+              if (matchedOption) break;
+            }
+          }
+        }
+
+        // 4. Correspondance floue (contient)
+        if (!matchedOption) {
+          matchedOption = allowedOptions.find(opt =>
+            opt.toLowerCase().includes(rawValue.toLowerCase()) ||
+            rawValue.toLowerCase().includes(opt.toLowerCase())
+          ) || null;
+        }
+
+        if (matchedOption) {
+          targetControl.setValue(matchedOption, { emitEvent: false });
+          filledFields[actualControlName] = matchedOption;
+          filledCount++;
+        } else {
+          console.warn(`[Line ${lineIndex}] Aucune option trouvée pour "${rawValue}" (champ ${actualControlName}) parmi :`, allowedOptions);
+        }
+        continue;
+      }
+
+      // --- Gestion des dates ---
+      if (actualControlName.toLowerCase().includes('date')) {
+        let d = rawValue;
+        d = d.split(' ')[0];
+        let isoDate: string | null = null;
+        const slashMatch = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (slashMatch) {
+          let month = parseInt(slashMatch[1], 10);
+          let day = parseInt(slashMatch[2], 10);
+          let year = parseInt(slashMatch[3], 10);
+          if (month > 12) { month = parseInt(slashMatch[2], 10); day = parseInt(slashMatch[1], 10); }
+          isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          isoDate = d;
+        } else {
+          const dashMatch = d.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+          if (dashMatch) {
+            let day = parseInt(dashMatch[1], 10);
+            let month = parseInt(dashMatch[2], 10);
+            let year = parseInt(dashMatch[3], 10);
+            if (month > 12) { month = parseInt(dashMatch[2], 10); day = parseInt(dashMatch[1], 10); }
+            isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          } else {
+            const parsed = new Date(d);
+            if (!isNaN(parsed.getTime())) isoDate = parsed.toISOString().split('T')[0];
+          }
+        }
+        if (isoDate && (!currentValue || currentValue === this.today)) {
+          targetControl.setValue(isoDate, { emitEvent: false });
+          filledFields[actualControlName] = isoDate;
+          filledCount++;
+        }
+        continue;
+      }
+
+      // --- Gestion des champs NUMBER (nuit, personne, km, etc.) ---
+      if (actualControlName.toLowerCase().includes('nuit') ||
+          actualControlName.toLowerCase().includes('personne') ||
+          actualControlName.toLowerCase().includes('km')) {
+        const numVal = parseInt(rawValue.replace(/[^\d]/g, ''), 10);
+        if (!isNaN(numVal)) {
+          targetControl.setValue(numVal, { emitEvent: false });
+          filledFields[actualControlName] = String(numVal);
+          filledCount++;
+        }
+        continue;
+      }
+
+      // --- Gestion des champs TEXT (par défaut) ---
+      if (rawValue.length >= 1) {
+        targetControl.setValue(rawValue, { emitEvent: false });
+        filledFields[actualControlName] = rawValue;
         filledCount++;
       }
-      continue;
     }
 
-    // --- Gestion des champs NUMBER (nuit, personne, km, etc.) ---
-    if (actualControlName.toLowerCase().includes('nuit') ||
-        actualControlName.toLowerCase().includes('personne') ||
-        actualControlName.toLowerCase().includes('km')) {
-      const numVal = parseInt(rawValue.replace(/[^\d]/g, ''), 10);
-      if (!isNaN(numVal)) {
-        targetControl.setValue(numVal, { emitEvent: false });
-        filledFields[actualControlName] = String(numVal);
-        filledCount++;
-      }
-      continue;
-    }
-
-    // --- Gestion des champs TEXT (par défaut) ---
-    if (rawValue.length >= 1) {
-      targetControl.setValue(rawValue, { emitEvent: false });
-      filledFields[actualControlName] = rawValue;
-      filledCount++;
+    if (filledCount > 0) {
+      this.extractionResults.set(lineIndex, filledFields);
+      line.markAsTouched();
     }
   }
-
-  if (filledCount > 0) {
-    this.extractionResults.set(lineIndex, filledFields);
-    line.markAsTouched();
-  }
-}
 
   getExtractionResult(lineIndex: number): Record<string, string> | null {
     return this.extractionResults.get(lineIndex) || null;
@@ -1504,52 +1521,53 @@ if (selectFieldsMap.has(actualControlName)) {
   }
 
   private prepareFormDataForBackend(): FormData {
-  const formData = new FormData();
-  const note: ExpenseNote = {
-    employeeId: this.currentEmployeeId,
-    projectId: +this.expenseNoteForm.get('projectId')?.value,
-    status: ExpenseStatus.EN_ATTENTE,
-    totalAmount: this.calculateTotalAmountInTND(),
-    noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
-    aiAnalysisResult: this.iaAnalysis ? JSON.stringify(this.iaAnalysis) : undefined
-  };
-  const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
-    const line = l as FormGroup;
-    const categoryId = +line.get('categoryId')?.value;
-    const fields = this.getCategoryFields(categoryId);
-    let amountInTND = this.originalAmountsInTND.get(index);
-    if (!amountInTND) {
-      amountInTND = this.convertFromCurrentToTND(line.get('amount')?.value);
-      this.originalAmountsInTND.set(index, amountInTND);
-    }
-    const lineData: any = {
-      id: line.get('id')?.value,
-      categoryId,
-      amount: amountInTND,
-      expenseDate: line.get('expenseDate')?.value,
-      description: line.get('description')?.value || '',
-      originalCurrency: this.currentCurrency?.code || 'TND'
+    const formData = new FormData();
+    const note: ExpenseNote = {
+      employeeId: this.currentEmployeeId,
+      projectId: +this.expenseNoteForm.get('projectId')?.value,
+      status: ExpenseStatus.EN_ATTENTE,
+      totalAmount: this.calculateTotalAmountInTND(),
+      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
+      aiAnalysisResult: this.iaAnalysis ? JSON.stringify(this.iaAnalysis) : undefined
     };
-    const extracted = this.extractedDataPerLine.get(index);
-    if (extracted) { lineData.ocrText = extracted.ocrText; lineData.extractedJson = extracted.structuredJson; }
-    fields.forEach(field => { lineData[field.fieldName] = line.get(field.fieldName)?.value || null; });
-    return lineData;
-  });
-  formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
-  formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
-  if (this.accordFile) formData.append('accordFile', this.accordFile);
-  if (!this.editingNoteId) this.lineFiles.forEach(f => formData.append('factureFiles', f));
-  else this.lineFiles.forEach((f, idx) => formData.append('factureFile_' + idx, f));
+    const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
+      const line = l as FormGroup;
+      const categoryId = +line.get('categoryId')?.value;
+      const fields = this.getCategoryFields(categoryId);
+      let amountInTND = this.originalAmountsInTND.get(index);
+      if (!amountInTND) {
+        amountInTND = this.convertFromCurrentToTND(line.get('amount')?.value);
+        this.originalAmountsInTND.set(index, amountInTND);
+      }
+      const lineData: any = {
+        id: line.get('id')?.value,
+        categoryId,
+        amount: amountInTND,
+        expenseDate: line.get('expenseDate')?.value,
+        description: line.get('description')?.value || '',
+        originalCurrency: this.currentCurrency?.code || 'TND'
+      };
+      const extracted = this.extractedDataPerLine.get(index);
+      if (extracted) { lineData.ocrText = extracted.ocrText; lineData.extractedJson = extracted.structuredJson; }
+      fields.forEach(field => { lineData[field.fieldName] = line.get(field.fieldName)?.value || null; });
+      return lineData;
+    });
+    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
+    if (this.accordFile) formData.append('accordFile', this.accordFile);
+    if (!this.editingNoteId) this.lineFiles.forEach(f => formData.append('factureFiles', f));
+    else this.lineFiles.forEach((f, idx) => formData.append('factureFile_' + idx, f));
 
-  // *** ADD CURRENCY INFO ***
-  if (this.currentCurrency) {
-    formData.append('displayCurrency', this.currentCurrency.code);
-    const exchangeRate = this.currencyService.getExchangeRate('TND', this.currentCurrency.code);
-    formData.append('exchangeRate', exchangeRate.toString());
+    // *** AJOUT DES INFOS DE CHANGE ***
+    if (this.currentCurrency) {
+      formData.append('displayCurrency', this.currentCurrency.code);
+      const exchangeRate = this.currencyService.getExchangeRate('TND', this.currentCurrency.code);
+      formData.append('exchangeRate', exchangeRate.toString());
+    }
+
+    return formData;
   }
 
-  return formData;
-}
   private getEmployeeId(): string {
     return localStorage.getItem('employeeId') || this.currentEmployeeId.toString();
   }
