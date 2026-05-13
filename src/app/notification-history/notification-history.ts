@@ -472,7 +472,8 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
 
           <!-- Right: User Menu avec sélecteur de devise -->
           <div class="d-flex align-items-center">
-            
+                  <app-notification-bell></app-notification-bell>
+
             <!-- CURRENCY SELECTOR avec icône Bootstrap -->
             <div class="dropdown me-3">
               <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
@@ -531,7 +532,6 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
           </div>
         </div>
       </div>
-      <app-notification-bell></app-notification-bell>
     </header>
 
     <!-- LAYOUT MANAGER AVEC SIDEBAR ET CONTENU -->
