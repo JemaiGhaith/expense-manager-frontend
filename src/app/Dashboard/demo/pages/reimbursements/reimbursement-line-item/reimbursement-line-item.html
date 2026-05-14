@@ -23,9 +23,10 @@
         </div>
 
         <!-- CHAMPS DYNAMIQUES -->
-        <div *ngFor="let field of dynamicFields" class="mt-2 p-2 bg-light rounded small">
+         
+        <!-- <div *ngFor="let field of dynamicFields" class="mt-2 p-2 bg-light rounded small">
           <strong>{{ field.key }}:</strong> {{ field.value }}
-        </div>
+        </div> -->
 
         <!-- WARNING SI DÉPASSEMENT -->
         <div *ngIf="limit.exceedsCeiling" class="mt-2 alert alert-warning py-2 small">
