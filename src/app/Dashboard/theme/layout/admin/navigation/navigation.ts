@@ -36,7 +36,23 @@ export const NavigationItems: NavigationItem[] = [
       }
     ]
   },
-
+{
+    id: 'dashboard',
+    title: 'Dashboard',
+    type: 'group',
+    icon: 'icon-group',
+    children: [
+      {
+        id: 'dashboard',
+        title: 'Dashboard',
+        type: 'item',
+        url: '/dashboard/dashboard',
+        icon: 'feather icon-home',
+        classes: 'nav-item',
+        breadcrumbs: true
+      }
+    ]
+  },
   // ===== GESTION DES REMBOURSEMENTS (COMME CATÉGORIES ET PROJETS) =====
   {
     id: 'reimbursements-management',

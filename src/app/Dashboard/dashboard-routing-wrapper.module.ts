@@ -36,7 +36,10 @@ const routes: Routes = [
         path: 'sample-page',
         loadComponent: () => import('./demo/other/sample-page/sample-page.component').then(c => c.SamplePageComponent)
       },
-
+{
+        path: 'dashboard',
+        loadComponent: () => import('./demo/pages/admin-dashboard/admin-dashboard').then(c => c.AdminDashboard)
+      },
       // ✅ GESTION DES REMBOURSEMENTS
       {
         path: 'validated-notes',

@@ -39,7 +39,7 @@
     "@ng-select/ng-select": "^21.1.4",
     "angular-calendar": "^0.32.0",
     "angular-hotkeys": "^1.7.0",
-    "apexcharts": "^5.3.6",
+    "apexcharts": "^5.11.0",
     "bootstrap": "^5.3.8",
     "chart.js": "^4.5.1",
     "date-fns": "^4.1.0",

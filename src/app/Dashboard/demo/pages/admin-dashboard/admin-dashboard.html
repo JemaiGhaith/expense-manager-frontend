@@ -1,0 +1,351 @@
+<div class="admin-dashboard">
+
+    <!-- HEADER -->
+    <div class="dashboard-header">
+        <div>
+            <h1>Dashboard Administrateur</h1>
+            <p>Analyse intelligente des notes de frais</p>
+        </div>
+
+        <div class="export-buttons">
+            <button class="export-btn pdf" (click)="exportPdf()">
+                PDF
+            </button>
+
+            <button class="export-btn excel" (click)="exportExcel()">
+                Excel
+            </button>
+
+            <button class="export-btn csv" (click)="exportCsv()">
+                CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+
+        <div class="kpi-card">
+            <div class="kpi-top blue"></div>
+            <div class="kpi-content">
+                <h2>{{ monthlyNotes }}</h2>
+                <p>Notes du mois</p>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top green"></div>
+            <div class="kpi-content">
+                <h2>{{ totalReimbursed | number:'1.0-0' }} €</h2>
+                <p>Total remboursé</p>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top orange"></div>
+            <div class="kpi-content">
+                <h2>{{ validationRate }}%</h2>
+                <p>Taux validation</p>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top purple"></div>
+            <div class="kpi-content">
+                <h2>{{ activeEmployees }}</h2>
+                <p>Employés actifs</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- GRID -->
+    <div class="dashboard-grid">
+
+        <!-- EVOLUTION -->
+        <div class="dashboard-card span-8">
+            <div class="card-header">
+                <div>
+                    <h3>Évolution mensuelle</h3>
+                    <span>Montants soumis et remboursés</span>
+                </div>
+            </div>
+
+            <div class="chart-wrapper medium-chart">
+                <canvas
+                    baseChart
+                    [data]="monthlyChartData"
+                    [options]="monthlyChartOptions"
+                    [type]="monthlyChartType">
+                </canvas>
+            </div>
+        </div>
+
+        <!-- WORKFLOW -->
+        <div class="dashboard-card span-4">
+            <div class="card-header">
+                <h3>Workflow</h3>
+            </div>
+
+            <div class="workflow-grid">
+
+                <div class="workflow-box">
+                    <h2>{{ pendingManager }}</h2>
+                    <span>Manager</span>
+                </div>
+
+                <div class="workflow-box">
+                    <h2>{{ pendingAdmin }}</h2>
+                    <span>Admin</span>
+                </div>
+
+                <div class="workflow-box">
+                    <h2>{{ pendingReimbursement }}</h2>
+                    <span>À rembourser</span>
+                </div>
+
+                <div class="workflow-box success">
+                    <h2>{{ paidOrders }}</h2>
+                    <span>Payées</span>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- DEPARTMENTS -->
+        <div class="dashboard-card span-5">
+            <div class="card-header">
+                <h3>Top départements</h3>
+            </div>
+
+            <div class="table-container">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Département</th>
+                            <th>Notes</th>
+                            <th>Montant</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr *ngFor="let dep of departmentRanking">
+
+                            <td>{{ dep.department }}</td>
+
+                            <td>{{ dep.totalNotes }}</td>
+
+                            <td>
+                                {{ dep.totalAmount | number:'1.0-0' }} €
+                            </td>
+
+                        </tr>
+                    </tbody>
+                </table>
+
+            </div>
+        </div>
+
+        <!-- CATEGORIES -->
+        <div class="dashboard-card span-3">
+            <div class="card-header">
+                <h3>Catégories</h3>
+            </div>
+
+            <div class="chart-wrapper small-chart">
+                <canvas
+                    baseChart
+                    [data]="categoryChartData"
+                    [type]="categoryChartType">
+                </canvas>
+            </div>
+        </div>
+
+        <!-- FRAUD -->
+        <div class="dashboard-card span-4">
+            <div class="card-header">
+                <h3>Fraudes détectées</h3>
+            </div>
+
+            <div class="fraud-grid">
+
+                <div class="fraud-item">
+                    <h2>{{ suspiciousDuplicates }}</h2>
+                    <span>Doublons</span>
+                </div>
+
+                <div class="fraud-item">
+                    <h2>{{ plafondExceeded }}</h2>
+                    <span>Hors plafond</span>
+                </div>
+
+                <div class="fraud-item">
+                    <h2>{{ missingReceipts }}</h2>
+                    <span>Sans justificatif</span>
+                </div>
+
+                <div class="fraud-item danger">
+                    <h2>{{ riskyUsers }}</h2>
+                    <span>Utilisateurs à risque</span>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- MANAGERS -->
+        <div class="dashboard-card span-6">
+            <div class="card-header">
+                <h3>Performance managers</h3>
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Manager</th>
+                            <th>Acceptation</th>
+                            <th>Refus</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr *ngFor="let manager of managerPerformance">
+
+                            <td>{{ manager.manager }}</td>
+
+                            <td>
+                                <div class="progress-line">
+                                    <div
+                                        class="progress-value success"
+                                        [style.width.%]="manager.approvalRate">
+                                    </div>
+                                </div>
+
+                                {{ manager.approvalRate }}%
+                            </td>
+
+                            <td>
+                                {{ manager.refusalRate }}%
+                            </td>
+
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        </div>
+
+        <!-- ALERTS -->
+        <div class="dashboard-card span-6">
+            <div class="card-header">
+                <h3>Alertes système</h3>
+            </div>
+
+            <div
+                class="alert-card"
+                *ngFor="let alert of alerts"
+                [ngClass]="alert.type">
+
+                {{ alert.message }}
+
+            </div>
+        </div>
+
+        <!-- CALENDAR -->
+        <div class="dashboard-card span-12">
+
+            <div class="card-header">
+                <h3>Calendrier remboursements</h3>
+            </div>
+
+            <div class="calendar-list">
+
+                <div
+                    class="calendar-item"
+                    *ngFor="let order of reimbursementCalendar">
+
+                    <div>
+                        <h4>{{ order.title }}</h4>
+                        <span>
+                            {{ order.date | date:'dd/MM/yyyy' }}
+                        </span>
+                    </div>
+
+                    <div class="calendar-right">
+
+                        <strong>
+                            {{ order.amount | number:'1.0-0' }} €
+                        </strong>
+
+                        <button
+                            class="pdf-btn"
+                            (click)="openPaymentPdf(order.orderId)">
+
+                            Télécharger PDF
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- AUDIT -->
+        <div class="dashboard-card span-12">
+
+            <div class="card-header">
+                <h3>Audit managers</h3>
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Manager</th>
+                            <th>Action</th>
+                            <th>Note</th>
+                            <th>Commentaire</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr *ngFor="let log of auditLogs">
+
+                            <td>
+                                {{ log.date | date:'dd/MM/yyyy HH:mm' }}
+                            </td>
+
+                            <td>{{ log.manager }}</td>
+
+                            <td>{{ log.action }}</td>
+
+                            <td>#{{ log.noteId }}</td>
+
+                            <td>{{ log.comment }}</td>
+
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
