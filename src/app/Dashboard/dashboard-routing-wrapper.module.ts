@@ -9,13 +9,13 @@ const routes: Routes = [
     path: '',
     component: AdminComponent,
     children: [
-      { path: '', redirectTo: 'analytics', pathMatch: 'full' },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       
       // Dashboard
-      {
+     /*  {
         path: 'analytics',
         loadComponent: () => import('./demo/dashboard/dash-analytics.component').then(c => c.DashAnalyticsComponent)
-      },
+      }, */
       {
         path: 'component',
         loadChildren: () => import('./demo/ui-element/ui-basic.module').then(m => m.UiBasicModule)

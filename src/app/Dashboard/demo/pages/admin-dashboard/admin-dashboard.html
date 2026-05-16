@@ -1,351 +1,281 @@
 <div class="admin-dashboard">
 
-    <!-- HEADER -->
-    <div class="dashboard-header">
-        <div>
+    <!-- HEADER & FILTRES GLOBAUX -->
+    <div class="topbar">
+        <div class="title">
             <h1>Dashboard Administrateur</h1>
-            <p>Analyse intelligente des notes de frais</p>
+            <p>Bienvenue sur votre tableau de bord administrateur</p>
         </div>
-
-        <div class="export-buttons">
-            <button class="export-btn pdf" (click)="exportPdf()">
-                PDF
-            </button>
-
-            <button class="export-btn excel" (click)="exportExcel()">
-                Excel
-            </button>
-
-            <button class="export-btn csv" (click)="exportCsv()">
-                CSV
-            </button>
+        <div class="global-filters">
+            <div class="filter-group">
+                <label>Année</label>
+                <select [(ngModel)]="globalYear" (change)="onGlobalYearChange()">
+                    <option *ngFor="let y of availableYears" [value]="y">{{ y }}</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Mois</label>
+                <select [(ngModel)]="globalMonth" (change)="onGlobalMonthChange()">
+                    <option value="0">Année complète</option>
+                    <option *ngFor="let m of months" [value]="m.value">{{ m.label }}</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Semaine</label>
+                <select [(ngModel)]="globalWeek" (change)="onGlobalWeekChange()">
+                    <option value="0">Pas de filtre</option>
+                    <option *ngFor="let w of weeks" [value]="w">Semaine {{ w }}</option>
+                </select>
+            </div>
         </div>
     </div>
 
-    <!-- KPI -->
-    <div class="kpi-grid">
+    <!-- LOADING -->
+    <div class="loading-wrapper" *ngIf="loading"><div class="loader"></div></div>
 
-        <div class="kpi-card">
-            <div class="kpi-top blue"></div>
-            <div class="kpi-content">
-                <h2>{{ monthlyNotes }}</h2>
-                <p>Notes du mois</p>
+    <ng-container *ngIf="!loading">
+
+        <!-- LIGNE KPI (4 cartes) -->
+        <div class="kpi-grid">
+            <div class="kpi-card blue">
+                <div class="kpi-top"><span>En attente de votre traitement </span></div>
+                <h2>{{ pendingAdminValidation }}</h2>
+                <p>Notes validées par manager</p>
+            </div>
+            <div class="kpi-card green">
+                <div class="kpi-top"><span>Montant remboursé</span></div>
+                <h2>{{ getConvertedAmount(totalReimbursed) | number:'1.0-0' }} {{ currentCurrency?.symbol }}</h2>
+                <p>Ordres payés</p>
+            </div>
+            <div class="kpi-card orange">
+                <div class="kpi-top"><span>En attente de paiement</span></div>
+                <h2>{{ pendingPaymentOrders }}</h2>
+                <p>Ordres à payer</p>
+            </div>
+            <div class="kpi-card purple gauge-card">
+                <div class="kpi-top"><span>Taux validation admin</span></div>
+                <div class="gauge-container">
+                    <svg viewBox="0 0 200 110" class="radial-gauge">
+                        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round"/>
+                        <path id="gauge-progress" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#7c3aed" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 251.2" />
+                        <line id="gauge-needle" x1="100" y1="100" x2="100" y2="100" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="100" cy="100" r="6" fill="#1e293b"/>
+                        <text x="100" y="76" text-anchor="middle" font-size="18" font-weight="bold" fill="#172b4d" id="gauge-value">0%</text>
+                    </svg>
+                </div>
             </div>
         </div>
 
-        <div class="kpi-card">
-            <div class="kpi-top green"></div>
-            <div class="kpi-content">
-                <h2>{{ totalReimbursed | number:'1.0-0' }} €</h2>
-                <p>Total remboursé</p>
+        <!-- GRILLE PRINCIPALE (compacte) -->
+        <div class="dashboard-grid">
+
+            <!-- Évolution financière -->
+            <div class="dashboard-card span-8">
+                <div class="card-header">
+                    <div><h3>Évolution financière</h3><p>Montants soumis vs remboursés</p></div>
+                    <select class="card-filter" [(ngModel)]="evolutionYear" (change)="updateEvolutionChart()">
+                        <option *ngFor="let y of availableYears" [value]="y">{{ y }}</option>
+                    </select>
+                </div>
+                <div class="chart-sm"><canvas baseChart [data]="monthlyChartData" [options]="monthlyChartOptions" [type]="'bar'"></canvas></div>
             </div>
-        </div>
 
-        <div class="kpi-card">
-            <div class="kpi-top orange"></div>
-            <div class="kpi-content">
-                <h2>{{ validationRate }}%</h2>
-                <p>Taux validation</p>
-            </div>
-        </div>
-
-        <div class="kpi-card">
-            <div class="kpi-top purple"></div>
-            <div class="kpi-content">
-                <h2>{{ activeEmployees }}</h2>
-                <p>Employés actifs</p>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- GRID -->
-    <div class="dashboard-grid">
-
-        <!-- EVOLUTION -->
-        <div class="dashboard-card span-8">
-            <div class="card-header">
-                <div>
-                    <h3>Évolution mensuelle</h3>
-                    <span>Montants soumis et remboursés</span>
+            <!-- Top 5 dépensiers (remboursés) -->
+            <div class="dashboard-card span-4">
+                <div class="card-header">
+                    <div><h3>Top 5 dépensiers</h3><p>Montants remboursés par employé</p></div>
+                    <select class="card-filter" [(ngModel)]="topSpendersPeriod" (change)="updateTopSpendersList()">
+                        <option value="30d">30 jours</option>
+                        <option value="90d">90 jours</option>
+                        <option value="year">Année</option>
+                    </select>
+                </div>
+                <div class="top-spenders-list">
+                    <div *ngFor="let emp of topSpendersList; let i = index" class="spender-item-compact">
+                        <div class="spender-rank">{{ i+1 }}</div>
+                        <div class="spender-name clickable" [title]="emp.name" (click)="openUserDetails(emp.userId)">{{ emp.name }}</div>
+                        <div class="spender-amount">{{ getConvertedAmount(emp.totalAmount) | number:'1.0-0' }} {{ currentCurrency?.symbol }}</div>
+                        <div class="spender-bar-wrapper"><div class="spender-bar" [style.width.%]="(emp.totalAmount / maxSpenderAmount) * 100"></div></div>
+                    </div>
+                    <div *ngIf="topSpendersList.length === 0" class="text-muted small text-center py-3">Aucune donnée sur la période</div>
                 </div>
             </div>
 
-            <div class="chart-wrapper medium-chart">
-                <canvas
-                    baseChart
-                    [data]="monthlyChartData"
-                    [options]="monthlyChartOptions"
-                    [type]="monthlyChartType">
-                </canvas>
-            </div>
-        </div>
-
-        <!-- WORKFLOW -->
-        <div class="dashboard-card span-4">
-            <div class="card-header">
-                <h3>Workflow</h3>
-            </div>
-
-            <div class="workflow-grid">
-
-                <div class="workflow-box">
-                    <h2>{{ pendingManager }}</h2>
-                    <span>Manager</span>
+            <!-- Catégories -->
+            <div class="dashboard-card span-4">
+                <div class="card-header">
+                    <div><h3>Catégories</h3><p>Dépenses dominantes</p></div>
+                    <select class="card-filter" [(ngModel)]="categoryPeriod" (change)="updateCategoryChart()">
+                        <option value="30d">30 jours</option><option value="90d">90 jours</option><option value="year">Année</option>
+                    </select>
                 </div>
+                <div class="chart-donut"><canvas baseChart [data]="categoryChartData" [options]="categoryChartOptions" [type]="'doughnut'"></canvas></div>
+            </div>
 
-                <div class="workflow-box">
-                    <h2>{{ pendingAdmin }}</h2>
-                    <span>Admin</span>
+            <!-- Top départements (barres horizontales) -->
+            <div class="dashboard-card span-8">
+                <div class="card-header">
+                    <div><h3>Top départements</h3><p>Montant total par département</p></div>
+                    <select class="card-filter" [(ngModel)]="deptPeriod" (change)="updateDepartmentsChart()">
+                        <option value="30d">30 jours</option><option value="90d">90 jours</option><option value="year">Année</option>
+                    </select>
                 </div>
-
-                <div class="workflow-box">
-                    <h2>{{ pendingReimbursement }}</h2>
-                    <span>À rembourser</span>
+                <div class="chart-sm">
+                    <canvas baseChart 
+                        [data]="deptChartData" 
+                        [options]="deptChartOptions" 
+                        [type]="'bar'"
+                        (chartClick)="onDepartmentChartClick($event)">
+                    </canvas>
                 </div>
-
-                <div class="workflow-box success">
-                    <h2>{{ paidOrders }}</h2>
-                    <span>Payées</span>
+                <div class="dept-legend" *ngIf="deptChartData.labels?.length">
+                    <span *ngFor="let label of deptChartData.labels" class="clickable" (click)="openDepartmentDetailsByName(label)">{{ label }}</span>
                 </div>
-
-            </div>
-        </div>
-
-        <!-- DEPARTMENTS -->
-        <div class="dashboard-card span-5">
-            <div class="card-header">
-                <h3>Top départements</h3>
             </div>
 
-            <div class="table-container">
-
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Département</th>
-                            <th>Notes</th>
-                            <th>Montant</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        <tr *ngFor="let dep of departmentRanking">
-
-                            <td>{{ dep.department }}</td>
-
-                            <td>{{ dep.totalNotes }}</td>
-
-                            <td>
-                                {{ dep.totalAmount | number:'1.0-0' }} €
-                            </td>
-
-                        </tr>
-                    </tbody>
-                </table>
-
-            </div>
-        </div>
-
-        <!-- CATEGORIES -->
-        <div class="dashboard-card span-3">
-            <div class="card-header">
-                <h3>Catégories</h3>
-            </div>
-
-            <div class="chart-wrapper small-chart">
-                <canvas
-                    baseChart
-                    [data]="categoryChartData"
-                    [type]="categoryChartType">
-                </canvas>
-            </div>
-        </div>
-
-        <!-- FRAUD -->
-        <div class="dashboard-card span-4">
-            <div class="card-header">
-                <h3>Fraudes détectées</h3>
-            </div>
-
-            <div class="fraud-grid">
-
-                <div class="fraud-item">
-                    <h2>{{ suspiciousDuplicates }}</h2>
-                    <span>Doublons</span>
+            <!-- Évolution des fraudes -->
+            <div class="dashboard-card span-6">
+                <div class="card-header">
+                    <div><h3>Évolution des fraudes</h3><p>Nombre d'anomalies par mois</p></div>
+                    <div class="fraud-filters">
+                        <label><input type="checkbox" [(ngModel)]="showDuplicates" (change)="updateFraudTrendChart()"> Doublons</label>
+                        <label><input type="checkbox" [(ngModel)]="showOverBudget" (change)="updateFraudTrendChart()"> Dépassement budget</label>
+                        <label><input type="checkbox" [(ngModel)]="showAiAnomaly" (change)="updateFraudTrendChart()"> Anomalies IA</label>
+                    </div>
                 </div>
-
-                <div class="fraud-item">
-                    <h2>{{ plafondExceeded }}</h2>
-                    <span>Hors plafond</span>
-                </div>
-
-                <div class="fraud-item">
-                    <h2>{{ missingReceipts }}</h2>
-                    <span>Sans justificatif</span>
-                </div>
-
-                <div class="fraud-item danger">
-                    <h2>{{ riskyUsers }}</h2>
-                    <span>Utilisateurs à risque</span>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- MANAGERS -->
-        <div class="dashboard-card span-6">
-            <div class="card-header">
-                <h3>Performance managers</h3>
+                <div class="chart-sm"><canvas baseChart [data]="fraudTrendChartData" [options]="fraudLineOptions" [type]="'line'"></canvas></div>
             </div>
 
-            <div class="table-container">
+            <!-- Types d'anomalies -->
+            <div class="dashboard-card span-6">
+                <div class="card-header"><div><h3>Types d'anomalies</h3><p>Répartition des fraudes</p></div></div>
+                <div class="chart-sm"><canvas baseChart [data]="fraudStackChartData" [options]="fraudStackOptions" [type]="'bar'"></canvas></div>
+            </div>
 
-                <table>
+            <!-- Performance managers -->
+            <div class="dashboard-card span-6">
+                <div class="card-header">
+                    <div><h3>Performance managers</h3><p>Acceptation vs refus (30 jours)</p></div>
+                    <select class="card-filter" [(ngModel)]="managerPeriod" (change)="updateManagerChart()">
+                        <option value="30d">30 jours</option><option value="90d">90 jours</option><option value="year">Année</option>
+                    </select>
+                </div>
+                <div class="chart-horizontal">
+                    <canvas baseChart 
+                        [data]="managerChartData" 
+                        [options]="managerChartOptions" 
+                        [type]="'bar'"
+                        (chartClick)="onManagerChartClick($event)">
+                    </canvas>
+                </div>
+                <div class="manager-legend" *ngIf="managerChartData.labels?.length">
+                    <span *ngFor="let label of managerChartData.labels" class="clickable" (click)="openManagerDetailsByName(label)">{{ label }}</span>
+                </div>
+            </div>
 
-                    <thead>
-                        <tr>
-                            <th>Manager</th>
-                            <th>Acceptation</th>
-                            <th>Refus</th>
-                        </tr>
-                    </thead>
+            <!-- Budget consommé par projet -->
+            <div class="dashboard-card span-6">
+                <div class="card-header"><div><h3>Budget consommé par projet</h3><p>Consommation vs budget alloué</p></div></div>
+                <div class="chart-sm">
+                    <canvas baseChart 
+                        [data]="budgetChartData" 
+                        [options]="budgetChartOptions" 
+                        [type]="'bar'"
+                        (chartClick)="onProjectChartClick($event)">
+                    </canvas>
+                </div>
+                <div class="project-legend" *ngIf="budgetChartData.labels?.length">
+                    <span *ngFor="let label of budgetChartData.labels" class="clickable" (click)="openProjectDetailsByName(label)">{{ label }}</span>
+                </div>
+            </div>
 
-                    <tbody>
+            <!-- Alertes système -->
+            <div class="dashboard-card span-4">
+                <div class="card-header"><div><h3>Alertes système</h3><p>Configuration & règles</p></div></div>
+                <div class="alerts-compact">
+                    <div class="alert-item" *ngFor="let alert of alerts" [ngClass]="alert.severity">
+                        <i class="alert-icon" [ngClass]="{'warning-icon': alert.severity === 'warning', 'danger-icon': alert.severity === 'danger'}">⚠️</i>
+                        <span>{{ alert.message }}</span>
+                    </div>
+                </div>
+            </div>
 
-                        <tr *ngFor="let manager of managerPerformance">
-
-                            <td>{{ manager.manager }}</td>
-
-                            <td>
-                                <div class="progress-line">
-                                    <div
-                                        class="progress-value success"
-                                        [style.width.%]="manager.approvalRate">
-                                    </div>
+            <!-- Calendrier des remboursements -->
+            <div class="dashboard-card span-8">
+                <div class="card-header">
+                    <div><h3>Calendrier des remboursements</h3><p>Ordres de paiement</p></div>
+                    <div class="calendar-nav">
+                        <button (click)="prevMonth()"><</button>
+                        <span>{{ calendarMonth }} {{ calendarYear }}</span>
+                        <button (click)="nextMonth()">></button>
+                    </div>
+                </div>
+                <div class="calendar-grid">
+                    <div class="calendar-weekdays"><div *ngFor="let day of weekDays">{{ day }}</div></div>
+                    <div class="calendar-days">
+                        <div *ngFor="let day of calendarDays" class="calendar-day" [class.other-month]="day.otherMonth" [class.has-event]="day.events.length > 0">
+                            <span class="day-number">{{ day.date.getDate() }}</span>
+                            <div class="day-events" *ngIf="day.events.length">
+                                <div *ngFor="let ev of day.events" class="event-badge" [style.backgroundColor]="ev.color" (click)="openPaymentPdf(ev.orderId)">
+                                    <span class="event-amount">{{ ev.amount }}</span>
+                                    <span class="event-name">{{ ev.employeeName }}</span>
                                 </div>
-
-                                {{ manager.approvalRate }}%
-                            </td>
-
-                            <td>
-                                {{ manager.refusalRate }}%
-                            </td>
-
-                        </tr>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-        </div>
-
-        <!-- ALERTS -->
-        <div class="dashboard-card span-6">
-            <div class="card-header">
-                <h3>Alertes système</h3>
-            </div>
-
-            <div
-                class="alert-card"
-                *ngFor="let alert of alerts"
-                [ngClass]="alert.type">
-
-                {{ alert.message }}
-
-            </div>
-        </div>
-
-        <!-- CALENDAR -->
-        <div class="dashboard-card span-12">
-
-            <div class="card-header">
-                <h3>Calendrier remboursements</h3>
-            </div>
-
-            <div class="calendar-list">
-
-                <div
-                    class="calendar-item"
-                    *ngFor="let order of reimbursementCalendar">
-
-                    <div>
-                        <h4>{{ order.title }}</h4>
-                        <span>
-                            {{ order.date | date:'dd/MM/yyyy' }}
-                        </span>
+                            </div>
+                        </div>
                     </div>
-
-                    <div class="calendar-right">
-
-                        <strong>
-                            {{ order.amount | number:'1.0-0' }} €
-                        </strong>
-
-                        <button
-                            class="pdf-btn"
-                            (click)="openPaymentPdf(order.orderId)">
-
-                            Télécharger PDF
-
-                        </button>
-
-                    </div>
-
                 </div>
-
             </div>
 
-        </div>
-
-        <!-- AUDIT -->
-        <div class="dashboard-card span-12">
-
-            <div class="card-header">
-                <h3>Audit managers</h3>
-            </div>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Manager</th>
-                            <th>Action</th>
-                            <th>Note</th>
-                            <th>Commentaire</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        <tr *ngFor="let log of auditLogs">
-
-                            <td>
-                                {{ log.date | date:'dd/MM/yyyy HH:mm' }}
-                            </td>
-
-                            <td>{{ log.manager }}</td>
-
-                            <td>{{ log.action }}</td>
-
-                            <td>#{{ log.noteId }}</td>
-
-                            <td>{{ log.comment }}</td>
-
-                        </tr>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
+           <!-- Audit managers avec pagination -->
+<div class="dashboard-card span-12">
+    <div class="card-header">
+        <div><h3>Audit managers</h3><p>Dernières actions</p></div>
+    </div>
+    <div class="audit-scroll">
+        <table class="custom-table">
+            <thead><tr><th>Date</th><th>Manager</th><th>Action</th><th>Note</th><th>Commentaire</th></tr></thead>
+            <tbody>
+                <tr *ngFor="let log of paginatedAuditLogs">
+                    <td>{{ log.date | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="clickable" (click)="openManagerDetailsByName(log.manager)">{{ log.manager }}</td>
+                    <td><span class="status-badge" [ngClass]="log.action === 'Validation' ? 'accept' : 'reject'">{{ log.action }}</span></td>
+<td class="clickable" (click)="openNoteDetails(log.noteId)">Note #{{ log.noteId }}</td>                    <td>{{ log.comment }}</td>
+                </tr>
+                <tr *ngIf="paginatedAuditLogs.length === 0">
+                    <td colspan="5" class="text-muted text-center">Aucune action récente</td>
+                </tr>
+            </tbody>
+        </table>
     </div>
 
+    <!-- Pagination -->
+    <div class="pagination-container" *ngIf="auditLogs.length > auditPageSize">
+        <button class="pagination-btn" (click)="goToAuditPage(auditPage - 1)" [disabled]="auditPage === 1">
+            <i class="feather icon-chevron-left"></i> Précédent
+        </button>
+        <span class="pagination-info">Page {{ auditPage }} / {{ auditTotalPages }}</span>
+        <button class="pagination-btn" (click)="goToAuditPage(auditPage + 1)" [disabled]="auditPage === auditTotalPages">
+            Suivant <i class="feather icon-chevron-right"></i>
+        </button>
+    </div>
+</div>
+        </div>
+    </ng-container>
+
+    <!-- MODALS -->
+    <app-user-details-modal *ngIf="showUserModal" [user]="selectedUser" (close)="closeUserModal()" (viewDepartment)="openDepartmentDetails($event)"></app-user-details-modal>
+    <app-department-details-modal *ngIf="showDepartmentModal" [department]="selectedDepartment" (close)="closeDepartmentModal()"></app-department-details-modal>
+    <app-project-details-popup *ngIf="showProjectModal" [project]="selectedProject" [show]="showProjectModal" [currencySymbol]="currentCurrency?.symbol || 'TND'" [departmentName]="selectedProjectDepartmentName" (close)="closeProjectModal()" (viewDepartment)="openDepartmentDetails($event)"></app-project-details-popup>
+    <!-- MODAL DÉTAILS NOTE -->
+<app-details-popup
+    *ngIf="showNoteDetailsPopup"
+    [note]="selectedNoteForPopup"
+    [show]="showNoteDetailsPopup"
+    [projects]="projects"
+    [users]="usersMapObj"
+    [expenseApi]="expenseService"
+    [isManager]="false"
+    [isAdmin]="true"
+    (close)="closeNoteDetailsPopup()">
+</app-details-popup>
 </div>
