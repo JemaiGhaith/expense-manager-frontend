@@ -30,19 +30,71 @@ export class ReimbursementLineItemComponent implements OnInit {
     comment: string;
   }>();
 
+  @Output() openReceiptRequest = new EventEmitter<{ line: ExpenseLine; filePath: string }>();
+
   form!: FormGroup;
   type: ReimbursementType = 'none';
-  dynamicFields: { key: string; value: any }[] = [];
+
+  // Raccourci pour validationValid (supporte les deux casse)
+  get validationValid(): boolean | undefined {
+    return this.line['validationValid'] ?? this.line['validation_valid'];
+  }
 
   constructor(private fb: FormBuilder, private currencyService: CurrencyService) {}
 
   ngOnInit() {
     this.initForm();
-    this.extractDynamicFields();
     this.initializeType();
   }
 
-  // ✅ Conversion UNIQUE : du TND vers la devise courante
+  // Tooltip pour le badge validation
+  getValidationTooltip(): string {
+    if (this.validationValid === true) {
+      // Message par défaut ou message personnalisé si fourni
+      return this.line['anomaly_expense_message']?.replace(/\*\*/g, '') || '✅ Dépense validée';
+    } else if (this.validationValid === false) {
+      const issues = this.line['validation_issues'] || this.line['validationIssues'];
+      return issues || '❌ Dépense non validée';
+    }
+    return '';
+  }
+
+  // Tooltip pour le badge doublon
+  getDuplicateTooltip(): string {
+    const matchedFile = this.line['duplicate_matched_file'];
+    if (matchedFile) {
+      const fileName = matchedFile.split(/[\\/]/).pop();
+      return `Doublon détecté avec : ${fileName || matchedFile}`;
+    }
+    return 'Dépense en doublon';
+  }
+
+  // Tooltip pour le badge anomalie
+  getAnomalyTooltip(): string {
+    const msg = this.line['anomaly_expense_message'];
+    if (msg) {
+      // Supprimer les éventuels ** markdown
+      return msg.replace(/\*\*/g, '');
+    }
+    return 'Anomalie détectée par l’IA';
+  }
+
+  hasJustificatif(): boolean {
+    return !!(this.line.justificatifPath ||
+              this.line['duplicate_matched_file'] ||
+              this.line['receiptUrl']);
+  }
+
+  openReceipt(): void {
+    let filePath = this.line.justificatifPath;
+    if (this.line['duplicate_matched_file']) filePath = this.line['duplicate_matched_file'];
+    else if (this.line['receiptUrl']) filePath = this.line['receiptUrl'];
+
+    if (filePath) {
+      this.openReceiptRequest.emit({ line: this.line, filePath: filePath });
+    }
+  }
+
   convertAmount(amountInTND: number): number {
     if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
       return amountInTND;
@@ -50,10 +102,8 @@ export class ReimbursementLineItemComponent implements OnInit {
     return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
   }
 
-  // ✅ Formatage SANS reconversion
   formatCurrency(amountInTND: number): string {
     const converted = this.convertAmount(amountInTND);
-    // Ne pas reconvertir ! Juste formater
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
       style: 'currency',
       currency: this.currentCurrency?.code || 'TND',
@@ -62,7 +112,6 @@ export class ReimbursementLineItemComponent implements OnInit {
     }).format(converted);
   }
 
-  // ✅ Pour les montants déjà convertis (comme partialAmount)
   formatConvertedAmount(amount: number): string {
     return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
       style: 'currency',
@@ -72,7 +121,6 @@ export class ReimbursementLineItemComponent implements OnInit {
     }).format(amount);
   }
 
-  // ✅ Récupérer le plafond converti
   getConvertedMaxPartialAmount(): number {
     return this.convertAmount(this.limit?.maxPartialAmount || 0);
   }
@@ -101,8 +149,7 @@ export class ReimbursementLineItemComponent implements OnInit {
       if (this.initialAmount === this.line.amount) {
         this.form.patchValue({ type: 'full' });
       } else if (this.initialAmount > 0) {
-        // initialAmount est en TND, le convertir pour l'affichage
-        this.form.patchValue({ 
+        this.form.patchValue({
           type: 'partial',
           partialAmount: this.convertAmount(this.initialAmount)
         });
@@ -111,15 +158,6 @@ export class ReimbursementLineItemComponent implements OnInit {
     if (this.initialComment) {
       this.form.patchValue({ comment: this.initialComment });
     }
-  }
-
-  private extractDynamicFields() {
-    this.dynamicFields = Object.entries(this.line)
-      .filter(([key]) => ![
-        'id', 'expenseNoteId', 'categoryId', 'amount', 
-        'expenseDate', 'description', 'justificatifPath', 'categoryName'
-      ].includes(key))
-      .map(([key, value]) => ({ key, value }));
   }
 
   private initializeType() {
@@ -137,11 +175,10 @@ export class ReimbursementLineItemComponent implements OnInit {
     let amount: number | null = null;
 
     if (type === 'full') {
-      amount = this.line.amount; // En TND
+      amount = this.line.amount;
     } else if (type === 'partial') {
       const partialAmountInCurrent = this.form.get('partialAmount')?.value;
       if (partialAmountInCurrent) {
-        // Convertir de la devise courante vers TND pour l'envoi
         if (this.currentCurrency && this.currentCurrency.code !== 'TND') {
           amount = this.currencyService.convertAmount(partialAmountInCurrent, this.currentCurrency.code, 'TND');
         } else {
@@ -183,7 +220,7 @@ export class ReimbursementLineItemComponent implements OnInit {
   getButtonClass(type: ReimbursementType): string {
     const currentType = this.form.get('type')?.value;
     const baseClass = 'btn flex-1 py-2 px-3 rounded-md text-sm font-medium';
-    
+
     if (currentType === type) {
       switch (type) {
         case 'full': return `${baseClass} btn-success`;

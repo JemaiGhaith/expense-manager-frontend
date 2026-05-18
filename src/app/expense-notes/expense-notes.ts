@@ -3,7 +3,7 @@ import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Category, ExpenseNote, ExpenseStatus } from '../model/expense-note.model';
 import { AuthService } from '../../services/auth.service';
 import { NavGroupComponent } from '../Dashboard/theme/layout/admin/navigation/nav-content/nav-group/nav-group.component';
@@ -61,6 +61,8 @@ export class ExpenseNotes implements OnInit {
   constructor(
     private keycloak: KeycloakService,
     private userService: UserApiService,
+    private router: Router,   // ← Ajoutez cette ligne
+
   ) { }
   
   private authService = inject(AuthService);
@@ -109,7 +111,7 @@ export class ExpenseNotes implements OnInit {
   loading = true;
   error = false;
   Math = Math;
-
+budgetsLoaded = false;
   statusFilter: string = 'ALL';
   searchTerm: string = '';
   startDate: string = '';
@@ -153,8 +155,12 @@ export class ExpenseNotes implements OnInit {
   isRejecting = false;
   pendingHighlightId: number | null = null;
 
+    // À côté des autres filtres
+  filteredEmployeeId: string | null = null;
+  filteredEmployeeName: string | null = null;
   // ==================== BUDGET PREDICTIF (NOUVELLES MÉTHODES) ====================
-
+  employeeProjectStats: ProjectBudgetUsage[] = [];
+  globalCriticalProjectsList: ProjectBudgetUsage[] = [];
   /**
    * Vérifie si la note individuelle dépasse le budget du projet (Expensify style)
    */
@@ -260,7 +266,7 @@ getBudgetAlertLevel(projectId: number): 'OK' | 'WARNING' | 'CRITICAL' | 'EXCEEDE
    * Tooltip pour le niveau d'alerte
    */
   getBudgetLevelTooltip(note: ExpenseNote): string {
-    const usage = this.getProjectBudgetUsage(note.projectId);
+    const usage = this.getBudgetUsagePercentage(note.projectId);
     const budget = this.projectBudgets.get(Number(note.projectId)) || 0;
     const total = this.projectExpenseTotals.get(Number(note.projectId)) || 0;
     const remaining = budget - total;
@@ -378,49 +384,6 @@ noteHasBudgetAlert(note: ExpenseNote): boolean {
     return plafondAlerts + budgetAlert;
   }
 
-  getCriticalProjects(): ProjectBudgetUsage[] {
-  const criticalProjects: ProjectBudgetUsage[] = [];
-  const SEUIL_CRITIQUE = 70;
-  
-  this.projects.forEach(project => {
-    const budget = project.budget;
-    if (!budget || budget <= 0) return;
-    
-    // ⭐ Calculer le total consommé (VALIDEE + REMBOURSEE avec montant réel)
-    let consumedTotal = 0;
-    this.allNotes.forEach(note => {
-      if (Number(note.projectId) !== project.id) return;
-      
-      if (note.status === ExpenseStatus.VALIDEE) {
-        consumedTotal += (note.totalAmount || 0);
-      } else if (note.status === ExpenseStatus.REMBOURSEE) {
-        // ⭐ Utiliser le montant réellement remboursé
-        const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
-        consumedTotal += reimbursedAmount > 0 ? reimbursedAmount : (note.totalAmount || 0);
-      }
-    });
-    
-    const usage = Math.round((consumedTotal / budget) * 100);
-    
-    if (usage >= SEUIL_CRITIQUE) {
-      const remaining = budget - consumedTotal;
-      criticalProjects.push({
-        id: project.id,
-        name: project.name,
-        code: project.code,
-        status: project.status,
-        budget: budget,
-        totalExpenses: consumedTotal,
-        usage: usage,
-        remaining: remaining
-      });
-    }
-  });
-  
-  this.criticalProjectsList = criticalProjects.sort((a, b) => b.usage - a.usage);
-  return this.criticalProjectsList;
-}
-
   getProjectsAboveThreshold(threshold: number = 70): ProjectBudgetUsage[] {
     const filteredProjects: ProjectBudgetUsage[] = [];
     this.projects.forEach(project => {
@@ -445,7 +408,7 @@ noteHasBudgetAlert(note: ExpenseNote): boolean {
   }
 
   isProjectCritical(projectId: number): boolean {
-    const usage = this.getProjectBudgetUsage(projectId);
+    const usage = this.getBudgetUsagePercentage(projectId);
     return usage >= 70;
   }
 
@@ -532,7 +495,17 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
     await this.loadDepartments();
     await this.loadProjects();
     this.loadNotes();
+    this.loadFilteredProjectBudgets()
     this.checkForHighlight();
+     this.route.queryParams.subscribe(params => {
+    if (params['employeeId']) {
+      this.filteredEmployeeId = params['employeeId'];
+      this.filteredEmployeeName = params['employeeName'] || null;
+      // Appliquer le filtre dans la recherche
+      this.searchTerm = (this.filteredEmployeeName || this.filteredEmployeeId) ?? '';
+      this.onFilterChange();
+    }
+  });
   }
 
   private async loadDepartments(): Promise<void> {
@@ -717,6 +690,7 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
       next: (user) => {
         this.users[id] = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username || `#${id}`;
         this.userDetails[id] = user;
+        this.applyFilters();
       },
       error: (err) => {
         console.error('Erreur fetching user:', err);
@@ -916,28 +890,6 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
     ).length;
   }
 
-  getProjectsWithBudgetUsage(): ProjectBudgetUsage[] {
-    const projectsWithBudget: ProjectBudgetUsage[] = [];
-    this.projects.forEach(project => {
-      const budget = project.budget;
-      if (!budget || budget <= 0) return;
-      const totalExpenses = this.projectExpenseTotals.get(project.id) || 0;
-      const usage = Math.round((totalExpenses / budget) * 100);
-      const remaining = budget - totalExpenses;
-      projectsWithBudget.push({
-        id: project.id,
-        name: project.name,
-        code: project.code,
-        status: project.status,
-        budget: budget,
-        totalExpenses: totalExpenses,
-        usage: usage,
-        remaining: remaining
-      });
-    });
-    return projectsWithBudget.sort((a, b) => b.usage - a.usage);
-  }
-
   getProjectStatusBadgeClass(status: string): string {
     switch (status) {
       case 'ACTIF': return 'bg-success';
@@ -948,21 +900,43 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
   }
 
   isBudgetCritical(projectId: number): boolean {
-    const usage = this.getProjectBudgetUsage(projectId);
+    const usage = this.getBudgetUsagePercentage(projectId);
     return usage >= 80;
   }
 
   isBudgetExceeded(projectId: number): boolean {
-    const usage = this.getProjectBudgetUsage(projectId);
+    const usage = this.getBudgetUsagePercentage(projectId);
     return usage >= 100;
   }
 
-  getProjectBudgetUsage(projectId: number): number {
-    const budget = this.projectBudgets.get(projectId);
-    const total = this.projectExpenseTotals.get(projectId) || 0;
-    if (!budget || budget === 0) return 0;
-    return Math.round((total / budget) * 100);
-  }
+  getProjectsWithBudgetUsage(): ProjectBudgetUsage[] {
+  const projectsWithBudget: ProjectBudgetUsage[] = [];
+  const relevantProjectIds = this.filteredEmployeeId
+    ? [...new Set(this.allNotes
+        .filter(n => n.employeeId === this.filteredEmployeeId && n.projectId)
+        .map(n => Number(n.projectId)))]
+    : this.projects.map(p => p.id);
+  
+  this.projects.forEach(project => {
+    if (!relevantProjectIds.includes(project.id)) return;
+    const budget = project.budget;
+    if (!budget || budget <= 0) return;
+    const totalExpenses = this.projectExpenseTotals.get(project.id) || 0;
+    const usage = Math.round((totalExpenses / budget) * 100);
+    const remaining = budget - totalExpenses;
+    projectsWithBudget.push({
+      id: project.id,
+      name: project.name,
+      code: project.code,
+      status: project.status,
+      budget: budget,
+      totalExpenses: totalExpenses,
+      usage: usage,
+      remaining: remaining
+    });
+  });
+  return projectsWithBudget.sort((a, b) => b.usage - a.usage);
+}
 
   private async initializeUserData(): Promise<void> {
     const employeeId = localStorage.getItem('employeeId');
@@ -1044,7 +1018,7 @@ loadNotes(): void {
 
       if (this.allNotes.length === 0) {
         this.expenseNotes = [];
-        this.loadProjectBudgetsAndTotals();
+        this.loadFilteredProjectBudgets();   // <-- Remplacer loadProjectBudgetsAndTotals()
         setTimeout(() => this.getCriticalProjects(), 1000);
         this.applyFilters();
         this.loading = false;
@@ -1074,15 +1048,12 @@ loadNotes(): void {
           
           // ⭐ CHARGER LES MONTANTS REMBOURSÉS
           this.loadReimbursedAmounts().then(() => {
-            this.loadProjectBudgetsAndTotals();
-            setTimeout(() => {
-              this.getCriticalProjects();
-            }, 1000);
-            this.applyFilters();
-            this.loading = false;
-            this.applyHighlightAfterLoad();   // ← AJOUTER ICI
-            this.loadDuplicateCountsForNotes();
-          });
+          this.loadFilteredProjectBudgets();   // charge budgets une fois
+          this.applyFilters();
+          this.loading = false;
+          this.applyHighlightAfterLoad();
+          this.loadDuplicateCountsForNotes();
+        });
         },
         error: (err) => {
           console.error('Erreur chargement lignes:', err);
@@ -1161,15 +1132,17 @@ loadNotes(): void {
     }
 
     if (this.searchTerm) {
-      const term = this.searchTerm.toLowerCase();
-      filtered = filtered.filter(note =>
-        note.id?.toString().includes(term) ||
-        note.employeeId?.toString().toLowerCase().includes(term) ||
-        this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
-        note.noteDescription?.toLowerCase().includes(term) ||
-        (note.totalAmount?.toString() || '').includes(term)
-      );
-    }
+  const term = this.searchTerm.toLowerCase();
+  filtered = filtered.filter(note => {
+    const employeeName = this.users[note.employeeId] || '';
+    return note.id?.toString().includes(term) ||
+           note.employeeId?.toString().toLowerCase().includes(term) ||
+           employeeName.toLowerCase().includes(term) ||
+           this.getProjectName(note.projectId)?.toLowerCase().includes(term) ||
+           note.noteDescription?.toLowerCase().includes(term) ||
+           (note.totalAmount?.toString() || '').includes(term);
+  });
+}
 
     if (this.startDate) {
       const start = new Date(this.startDate);
@@ -1199,53 +1172,77 @@ loadNotes(): void {
     this.endDate = '';
     this.onFilterChange();
   }
+  clearEmployeeFilter(): void {
+  this.filteredEmployeeId = null;
+  this.filteredEmployeeName = null;
+  this.searchTerm = '';
+  this.onFilterChange();   // déclenche le recalcul
+  this.router.navigate([], { queryParams: {}, replaceUrl: true });
+}
 
   applyFilters(): void {
-    this.filteredNotes = this.filteredNotesGetter;
-    this.recalculateProjectTotals();
-    this.applyPagination();
-  }
-
+  this.filteredNotes = this.filteredNotesGetter;
+  // Ne pas appeler recalculateProjectTotals ici (déjà fait dans onFilterChange)
+  this.applyPagination();
+}
 recalculateProjectTotals(): void {
-  this.projectExpenseTotals.clear();
-  this.projectValidatedTotals.clear();
+  const notesToUse = this.filteredEmployeeId 
+    ? this.allNotes.filter(n => n.employeeId === this.filteredEmployeeId)
+    : this.allNotes;
   
-  this.allNotes.forEach(note => {
-    if (note.projectId) {
+  this.projectExpenseTotals.clear();
+  
+  notesToUse.forEach(note => {
+    if (note.projectId && (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.REMBOURSEE)) {
       const projectId = Number(note.projectId);
-      
-      // ✅ Total consommé (VALIDEE + REMBOURSEE avec montant réel)
-      if (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.REMBOURSEE) {
-        const currentTotal = this.projectExpenseTotals.get(projectId) || 0;
-        let amountToAdd = note.totalAmount || 0;
-        
-        // ⭐ Pour les remboursées, utiliser le montant réellement remboursé
-        if (note.status === ExpenseStatus.REMBOURSEE) {
-          const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
-          amountToAdd = reimbursedAmount > 0 ? reimbursedAmount : amountToAdd;
-        }
-        
-        this.projectExpenseTotals.set(projectId, currentTotal + amountToAdd);
+      let amount = note.totalAmount || 0;
+      if (note.status === ExpenseStatus.REMBOURSEE) {
+        const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
+        amount = reimbursedAmount > 0 ? reimbursedAmount : amount;
       }
-      
-      // ✅ Total VALIDEES uniquement (pour suivi)
-      if (note.status === ExpenseStatus.VALIDEE) {
-        const currentValidated = this.projectValidatedTotals.get(projectId) || 0;
-        this.projectValidatedTotals.set(projectId, currentValidated + (note.totalAmount || 0));
-      }
+      const current = this.projectExpenseTotals.get(projectId) || 0;
+      this.projectExpenseTotals.set(projectId, current + amount);
+    }
+  });
+}
+  getCriticalProjects(): ProjectBudgetUsage[] {
+  const criticalProjects: ProjectBudgetUsage[] = [];
+  const SEUIL_CRITIQUE = 70;
+  
+  // Projets pertinents : ceux où l'employé a des notes (si filtré)
+  const relevantProjectIds = this.filteredEmployeeId
+    ? [...new Set(this.allNotes
+        .filter(n => n.employeeId === this.filteredEmployeeId && n.projectId)
+        .map(n => Number(n.projectId)))]
+    : this.projects.map(p => p.id);
+  
+  this.projects.forEach(project => {
+    if (!relevantProjectIds.includes(project.id)) return;
+    
+    const budget = project.budget;
+    if (!budget || budget <= 0) return;
+    
+    const consumedTotal = this.projectExpenseTotals.get(project.id) || 0;
+    const usage = Math.round((consumedTotal / budget) * 100);
+    
+    if (usage >= SEUIL_CRITIQUE) {
+      const remaining = budget - consumedTotal;
+      criticalProjects.push({
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        status: project.status,
+        budget: budget,
+        totalExpenses: consumedTotal,
+        usage: usage,
+        remaining: remaining
+      });
     }
   });
   
-  this.getCriticalProjects();
-  console.log('📊 Totaux des projets après recalcul:');
-  this.projectExpenseTotals.forEach((total, projectId) => {
-    const validated = this.projectValidatedTotals.get(projectId) || 0;
-    console.log(`  Projet ${projectId}: Consommé=${total} TND, Validées=${validated} TND`);
-  });
+  this.criticalProjectsList = criticalProjects.sort((a, b) => b.usage - a.usage);
+  return this.criticalProjectsList;
 }
-  get criticalProjects(): ProjectBudgetUsage[] {
-    return this.criticalProjectsList;
-  }
 
   applyPagination(): void {
     this.totalPages = Math.max(
@@ -1257,10 +1254,56 @@ recalculateProjectTotals(): void {
   }
 
   onFilterChange(): void {
-    this.currentPage = 1;
-    this.applyFilters();
+  this.currentPage = 1;
+  this.applyFilters();          // met à jour filteredNotes
+  this.recalculateProjectTotals(); // recalcule les totaux selon le filtre employé
+  this.computeEmployeeProjectStats();
+  this.getCriticalProjects();    // met à jour les alertes
+}
+loadFilteredProjectBudgets(): void {
+  if (this.budgetsLoaded) {
+    this.recalculateProjectTotals();
+    this.getCriticalProjects();
+    this.computeEmployeeProjectStats();   // ✅
+    this.computeGlobalCriticalProjects(); // si vous voulez aussi les globaux
+    return;
   }
 
+  const projectIds = [...new Set(this.allNotes.map(n => Number(n.projectId)).filter(id => id && !isNaN(id)))];
+  if (projectIds.length === 0) {
+    this.budgetsLoaded = true;
+    this.computeEmployeeProjectStats();   // ✅
+    return;
+  }
+
+  let completed = 0;
+  projectIds.forEach(projectId => {
+    this.projectService.getProjectById(projectId).subscribe({
+      next: (project) => {
+        if (project.budget) this.projectBudgets.set(projectId, project.budget);
+        completed++;
+        if (completed === projectIds.length) {
+          this.budgetsLoaded = true;
+          this.recalculateProjectTotals();
+          this.getCriticalProjects();
+          this.computeEmployeeProjectStats();   // ✅
+          this.computeGlobalCriticalProjects();
+        }
+      },
+      error: (err) => {
+        console.error(`Erreur budget projet ${projectId}:`, err);
+        completed++;
+        if (completed === projectIds.length) {
+          this.budgetsLoaded = true;
+          this.recalculateProjectTotals();
+          this.getCriticalProjects();
+          this.computeEmployeeProjectStats();   // ✅
+          this.computeGlobalCriticalProjects();
+        }
+      }
+    });
+  });
+}
   selectNote(note: ExpenseNote): void {
     this.selectedNote = note;
     this.showDetailsPopup = true;
@@ -1698,27 +1741,100 @@ getReimbursedAmountForNote(expenseNoteId: number): number {
  * = VALIDEE (totalAmount) + REMBOURSEE (reimbursedAmount réel)
  */
 getTotalConsumedAmountForProject(projectId: number): number {
-  let total = 0;
+  const notesToUse = this.filteredEmployeeId 
+    ? this.allNotes.filter(n => n.employeeId === this.filteredEmployeeId && Number(n.projectId) === projectId)
+    : this.allNotes.filter(n => Number(n.projectId) === projectId);
   
-  this.allNotes.forEach(note => {
-    if (Number(note.projectId) !== projectId) return;
+  let total = 0;
+  notesToUse.forEach(note => {
+    if (note.status === ExpenseStatus.VALIDEE) {
+      total += (note.totalAmount || 0);
+    } else if (note.status === ExpenseStatus.REMBOURSEE) {
+      const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
+      total += reimbursedAmount > 0 ? reimbursedAmount : (note.totalAmount || 0);
+    }
+  });
+  return total;
+}
+computeEmployeeProjectStats(): void {
+  // Déterminer les projets à afficher
+  let relevantProjectIds: number[] = [];
+  
+  if (this.filteredEmployeeId) {
+    // Projets où l'employé a des notes
+    relevantProjectIds = [...new Set(this.allNotes
+      .filter(n => n.employeeId === this.filteredEmployeeId && n.projectId)
+      .map(n => Number(n.projectId)))];
+  } else {
+    // Tous les projets du département (ou disponibles)
+    relevantProjectIds = this.projects.map(p => p.id);
+  }
+  
+  const stats: ProjectBudgetUsage[] = [];
+  
+  relevantProjectIds.forEach(projectId => {
+    const project = this.projects.find(p => p.id === projectId);
+    if (!project) return;
     
-    switch (note.status) {
-      case ExpenseStatus.VALIDEE:
-        total += (note.totalAmount || 0);
-        break;
-        
-      case ExpenseStatus.REMBOURSEE:
-        // ⭐ Utiliser le montant réellement remboursé
-        const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
-        total += reimbursedAmount > 0 ? reimbursedAmount : (note.totalAmount || 0);
-        break;
-        
-      default:
-        break;
+    const budget = project.budget || 0;
+    const consumedTotal = this.projectExpenseTotals.get(projectId) || 0;
+    const usage = budget > 0 ? Math.round((consumedTotal / budget) * 100) : 0;
+    const remaining = budget - consumedTotal;
+    
+    stats.push({
+      id: project.id,
+      name: project.name,
+      code: project.code,
+      status: project.status,
+      budget: budget,
+      totalExpenses: consumedTotal,
+      usage: usage,
+      remaining: remaining
+    });
+  });
+  
+  // Trier par usage décroissant (optionnel)
+  this.employeeProjectStats = stats.sort((a, b) => b.usage - a.usage);
+}
+computeGlobalCriticalProjects(): void {
+  const criticalProjects: ProjectBudgetUsage[] = [];
+  const SEUIL_CRITIQUE = 70;
+  
+  this.projects.forEach(project => {
+    const budget = project.budget;
+    if (!budget || budget <= 0) return;
+    
+    // Calculer le total consommé TOUS EMPLOYÉS
+    let consumedTotal = 0;
+    this.allNotes.forEach(note => {
+      if (Number(note.projectId) !== project.id) return;
+      if (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.REMBOURSEE) {
+        let amount = note.totalAmount || 0;
+        if (note.status === ExpenseStatus.REMBOURSEE) {
+          const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
+          amount = reimbursedAmount > 0 ? reimbursedAmount : amount;
+        }
+        consumedTotal += amount;
+      }
+    });
+    
+    const usage = budget > 0 ? Math.round((consumedTotal / budget) * 100) : 0;
+    
+    if (usage >= SEUIL_CRITIQUE) {
+      const remaining = budget - consumedTotal;
+      criticalProjects.push({
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        status: project.status,
+        budget: budget,
+        totalExpenses: consumedTotal,
+        usage: usage,
+        remaining: remaining
+      });
     }
   });
   
-  return total;
+  this.globalCriticalProjectsList = criticalProjects.sort((a, b) => b.usage - a.usage);
 }
 }

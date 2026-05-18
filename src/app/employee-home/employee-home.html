@@ -1,236 +1,140 @@
-<!-- ===== HEADER WITH USER PROFILE ===== -->
+<!-- ===== HEADER (inchangé) ===== -->
 <header id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
   <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
-    
-    <!-- Logo -->
     <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
       <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
     </a>
-
-    <!-- Navigation -->
     <nav id="navmenu" class="navmenu">
       <ul>
         <li><a [routerLink]="['/employee-home']" class="active">Accueil</a></li>
         <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
-                <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
-
+        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
         <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
     </nav>
-
-    <!-- User Profile & Notifications -->
     <div class="user-profile d-flex align-items-center gap-3">
-        <app-notification-bell></app-notification-bell>
-
-
-      <!-- User Profile Dropdown - NOW INCLUDES CURRENCY SELECTOR -->
+      <app-notification-bell></app-notification-bell>
       <div class="dropdown">
-        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
-                type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" type="button" id="userDropdown" data-bs-toggle="dropdown">
           <div class="avatar position-relative">
-            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
-                 style="width: 40px; height: 40px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%);">
+            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center" style="width:40px; height:40px; background: linear-gradient(135deg,#de511a 0%,#fcc58b 100%);">
               <span class="text-white fw-semibold">{{ getInitials() }}</span>
             </div>
-            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
-                  style="width: 10px; height: 10px;"></span>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white" style="width:10px; height:10px;"></span>
           </div>
           <div class="user-info d-none d-md-block text-start">
-            <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
-            <div class="d-flex align-items-center gap-1">
-              <small class="text-muted" style="font-size: 0.7rem;">{{ currentCurrency.code }} {{ currentCurrency.symbol }}</small>
-            </div>
+            <div class="fw-semibold">{{ employeeName }}</div>
+            <small class="text-muted">{{ currentCurrency.code }} {{ currentCurrency.symbol }}</small>
           </div>
           <i class="feather icon-chevron-down small"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown" style="min-width: 240px;">
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0">
           <li class="dropdown-header bg-light py-3 px-4">
-            <div class="d-flex align-items-center">
-              <div class="me-3">
-                <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
-                     style="width: 48px; height: 48px;">
-                  <span class="text-white fw-semibold fs-5">{{ getInitials() }}</span>
-                </div>
-              </div>
-              <div>
-                <h6 class="mb-0 fw-semibold">{{ employeeName }}</h6>
-                <small class="text-muted">Employé</small>
-              </div>
-            </div>
+            <div class="d-flex align-items-center"><div class="me-3"><div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center" style="width:48px; height:48px;"><span class="text-white fw-semibold fs-5">{{ getInitials() }}</span></div></div><div><h6 class="mb-0 fw-semibold">{{ employeeName }}</h6><small class="text-muted">Employé</small></div></div>
           </li>
           <li><hr class="dropdown-divider"></li>
-          
-          <!-- CURRENCY SELECTOR SECTION - MOVED INSIDE PROFILE DROPDOWN -->
           <li class="px-3 py-2">
             <h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6>
             <div class="currency-list">
               <div *ngFor="let currency of currencies" class="mb-1">
-                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" 
-                   (click)="changeCurrency(currency.code)" 
-                   [class.active]="currency.code === currentCurrency.code"
-                   style="cursor: pointer; padding: 0.5rem 0.75rem;">
-                  <div class="d-flex align-items-center">
-                    <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
-                    <span>{{ currency.name }}</span>
-                  </div>
-                  <span class="badge" 
-                        [ngClass]="currency.code === currentCurrency.code ? 'bg-primary' : 'bg-light text-dark'">
-                    {{ currency.code }}
-                  </span>
+                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" (click)="changeCurrency(currency.code)" [class.active]="currency.code === currentCurrency.code" style="cursor:pointer; padding:0.5rem 0.75rem;">
+                  <div class="d-flex align-items-center"><span class="me-2 fw-bold" style="width:30px;">{{ currency.symbol }}</span><span>{{ currency.name }}</span></div>
+                  <span class="badge" [ngClass]="currency.code === currentCurrency.code ? 'bg-primary' : 'bg-light text-dark'">{{ currency.code }}</span>
                 </a>
               </div>
             </div>
           </li>
-          
           <li><hr class="dropdown-divider"></li>
-          <li>
-            <a class="dropdown-item d-flex align-items-center" routerLink="/employee-profile">
-              <i class="feather icon-user me-2"></i>
-              Mon profil
-            </a>
-          </li>
-          <li>
-            <a class="dropdown-item d-flex align-items-center" href="#">
-              <i class="feather icon-settings me-2"></i>
-              Paramètres
-            </a>
-          </li>
-          <li>
-            <a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']" >
-              <i class="feather icon-info me-2"></i> Règles de remboursement
-            </a>
-          </li>
+          <li><a class="dropdown-item d-flex align-items-center" routerLink="/employee-profile"><i class="feather icon-user me-2"></i>Mon profil</a></li>
+          <li><a class="dropdown-item d-flex align-items-center" href="#"><i class="feather icon-settings me-2"></i>Paramètres</a></li>
+          <li><a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']"><i class="feather icon-info me-2"></i>Règles de remboursement</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li>
-            <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
-              <i class="feather icon-log-out me-2"></i>
-              Déconnexion
-            </a>
-          </li>
+          <li><a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i>Déconnexion</a></li>
         </ul>
       </div>
-
     </div>
-
   </div>
 </header>
-<!-- ===== MAIN CONTENT ===== -->
+
 <main class="main-content">
   <div class="container-lg py-5 mt-5">
 
-    <!-- USER WELCOME SECTION -->
-    <div class="row mb-4">
-      <div class="col-12">
-        <div class="card border-0 shadow-sm bg-gradient-primary text-white overflow-hidden">
-          <div class="card-body p-4">
-            <div class="row align-items-center">
-              <div class="col-md-8">
-                <h1 class="fw-bold mb-2">Bonjour, {{ employeeName.split(' ')[0] }} ! 👋</h1>
-                <p class="mb-3 opacity-75">Bienvenue sur votre espace de gestion des notes de frais</p>
-                
-                <!-- Quick Stats -->
-                <div class="row g-3">
-                  <div class="col-auto">
-                    <div class="bg-white bg-opacity-25 rounded-pill px-3 py-1 d-inline-flex align-items-center">
-                      <i class="feather icon-calendar me-2"></i>
-                      <span>Aujourd'hui, {{ currentDate | date:'dd MMMM yyyy' }}</span>
-                    </div>
-                  </div>
-                  <div class="col-auto">
-                    <div class="bg-white bg-opacity-25 rounded-pill px-3 py-1 d-inline-flex align-items-center">
-                      <i class="feather icon-file-text me-2"></i>
-                      <span>{{ expenseNotes.length }} note(s) au total</span>
-                    </div>
-                  </div>
-                </div>
+    <!-- Bannière de bienvenue avec filtre période intégré -->
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm bg-gradient-primary text-white overflow-hidden">
+      <div class="card-body p-4">
+        <!-- Première ligne : Bonjour + avatar -->
+        <div class="row align-items-center mb-3">
+          <div class="col-md-8">
+            <h1 class="fw-bold mb-2">Bonjour, {{ employeeName.split(' ')[0] }} ! 👋</h1>
+            <p class="mb-3 opacity-75">Bienvenue sur votre espace de gestion des notes de frais</p>
+            <div class="row g-3">
+              <div class="col-auto"><div class="bg-white bg-opacity-25 rounded-pill px-3 py-1"><i class="feather icon-calendar me-2"></i>{{ currentDate | date:'dd MMMM yyyy' }}</div></div>
+              <div class="col-auto"><div class="bg-white bg-opacity-25 rounded-pill px-3 py-1"><i class="feather icon-file-text me-2"></i>{{ expenseNotes.length }} note(s) au total</div></div>
+            </div>
+          </div>
+          <div class="col-md-4 text-end">
+            <div class="avatar-img bg-white rounded-circle d-flex align-items-center justify-content-center mx-auto" style="width:100px; height:100px; border:4px solid rgba(255,255,255,0.2);">
+              <span class="text-primary fw-bold fs-3">{{ getInitials() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Deuxième ligne : Filtre période (intégré dans la bannière orange) -->
+        <div class="row mt-2 pt-2">
+          <div class="col-12">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 bg-white bg-opacity-10 rounded-3 p-2 p-md-3">
+              <div class="d-flex align-items-center gap-2 text-white">
+                <i class="feather icon-calendar fs-5"></i>
+                <span class="fw-semibold">Période :</span>
               </div>
-              <div class="col-md-4 text-end">
-                <div class="avatar-lg mx-auto">
-                  <div class="avatar-img bg-white rounded-circle d-flex align-items-center justify-content-center mx-auto"
-                       style="width: 100px; height: 100px; border: 4px solid rgba(255,255,255,0.2);">
-                    <span class="text-primary fw-bold fs-3">{{ getInitials() }}</span>
-                  </div>
-                </div>
+              <div class="btn-group btn-group-sm flex-wrap gap-2" role="group">
+                <button type="button" class="btn btn-sm rounded-pill px-4" [class.btn-light]="selectedPeriod === 'today'" [class.btn-outline-light]="selectedPeriod !== 'today'" (click)="selectedPeriod='today'; applyAllFiltersAndUpdate()">Aujourd'hui</button>
+                <button type="button" class="btn btn-sm rounded-pill px-4" [class.btn-light]="selectedPeriod === 'week'" [class.btn-outline-light]="selectedPeriod !== 'week'" (click)="selectedPeriod='week'; applyAllFiltersAndUpdate()">Cette semaine</button>
+                <button type="button" class="btn btn-sm rounded-pill px-4" [class.btn-light]="selectedPeriod === 'month'" [class.btn-outline-light]="selectedPeriod !== 'month'" (click)="selectedPeriod='month'; applyAllFiltersAndUpdate()">Ce mois</button>
+                <button type="button" class="btn btn-sm rounded-pill px-4" [class.btn-light]="selectedPeriod === 'custom'" [class.btn-outline-light]="selectedPeriod !== 'custom'" (click)="selectedPeriod='custom'">Personnalisé</button>
+              </div>
+              <div *ngIf="selectedPeriod === 'custom'" class="d-flex gap-2 align-items-center bg-white bg-opacity-25 rounded-pill p-1 px-3">
+                <input type="date" class="form-control form-control-sm border-0 bg-transparent text-white" [(ngModel)]="customStartDate" (change)="applyAllFiltersAndUpdate()" placeholder="Date début" style="color: white;">
+                <span class="text-white-50">—</span>
+                <input type="date" class="form-control form-control-sm border-0 bg-transparent text-white" [(ngModel)]="customEndDate" (change)="applyAllFiltersAndUpdate()" placeholder="Date fin" style="color: white;">
+              </div>
+              <div class="text-white-50 small bg-white bg-opacity-25 px-3 py-2 rounded-pill">
+                <i class="feather icon-layers me-1"></i> 
+                <span class="fw-semibold">{{ getThisMonthSubmissions() }}</span> note(s) sur la période
               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
+  </div>
+</div>
 
-    <!-- ALERTS & NOTIFICATIONS -->
+    <!-- ===== ALERTES (inchangées) ===== -->
     <div class="row mb-4">
       <div class="col-12">
         <div class="card border-0 shadow-sm">
           <div class="card-header bg-white border-0 py-3">
-            <h5 class="mb-0 fw-semibold">
-              <i class="feather icon-alert-triangle me-2 text-warning"></i>
-              Alertes et actions requises
-            </h5>
+            <h5 class="mb-0 fw-semibold"><i class="feather icon-alert-triangle me-2 text-warning"></i>Alertes et actions requises</h5>
           </div>
           <div class="card-body">
             <div class="row g-3">
-              <!-- Rejected Notes Alert -->
-              <div *ngIf="getRejectedCount() > 0" class="col-md-6 col-lg-3">
-                <div class="alert alert-danger border-0 h-100 d-flex align-items-center">
-                  <div class="flex-shrink-0 me-3">
-                    <i class="feather icon-x-circle fs-4"></i>
-                  </div>
-                  <div>
-                    <h6 class="alert-heading mb-1">{{ getRejectedCount() }} note(s) rejetée(s)</h6>
-                    <p class="mb-0 small">Vérifiez les commentaires et corrigez</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Pending Validation Alert -->
-              <div *ngIf="getPendingCount() > 0" class="col-md-6 col-lg-3">
-                <div class="alert alert-warning border-0 h-100 d-flex align-items-center">
-                  <div class="flex-shrink-0 me-3">
-                    <i class="feather icon-clock fs-4"></i>
-                  </div>
-                  <div>
-                    <h6 class="alert-heading mb-1">{{ getPendingCount() }} note(s) en attente</h6>
-                    <p class="mb-0 small">En attente de validation par votre manager</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Missing Documents Alert -->
-              <div *ngIf="hasMissingDocuments()" class="col-md-6 col-lg-3">
-                <div class="alert alert-info border-0 h-100 d-flex align-items-center">
-                  <div class="flex-shrink-0 me-3">
-                    <i class="feather icon-paperclip fs-4"></i>
-                  </div>
-                  <div>
-                    <h6 class="alert-heading mb-1">Justificatifs manquants</h6>
-                    <p class="mb-0 small">Des documents sont attendus</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- This Month Submissions -->
-              <div class="col-md-6 col-lg-3">
-                <div class="alert alert-success border-0 h-100 d-flex align-items-center">
-                  <div class="flex-shrink-0 me-3">
-                    <i class="feather icon-file-plus fs-4"></i>
-                  </div>
-                  <div>
-                    <h6 class="alert-heading mb-1">{{ getThisMonthSubmissions() }} soumise(s) ce mois</h6>
-                    <p class="mb-0 small">Vos notes soumises ce mois-ci</p>
-                  </div>
-                </div>
-              </div>
+              <div *ngIf="getRejectedCount() > 0" class="col-md-6 col-lg-3"><div class="alert alert-danger border-0 h-100 d-flex align-items-center"><div class="flex-shrink-0 me-3"><i class="feather icon-x-circle fs-4"></i></div><div><h6 class="alert-heading mb-1">{{ getRejectedCount() }} note(s) rejetée(s)</h6><p class="mb-0 small">Vérifiez les commentaires</p></div></div></div>
+              <div *ngIf="getBlockedNotesCount() > 0" class="col-md-6 col-lg-3"><div class="alert alert-danger border-0 h-100 d-flex align-items-center"><div class="flex-shrink-0 me-3"><i class="feather icon-clock fs-4"></i></div><div><h6 class="alert-heading mb-1">{{ getBlockedNotesCount() }} note(s) bloquée(s)</h6><p class="mb-0 small">En attente depuis +7 jours</p></div></div></div>
+              <div *ngIf="plafondOverrunsCount > 0" class="col-md-6 col-lg-3"><div class="alert alert-danger border-0 h-100 d-flex align-items-center" data-bs-toggle="tooltip" [attr.title]="plafondOverrunsDetails.join('\n')"><div class="flex-shrink-0 me-3"><i class="feather icon-alert-triangle fs-4"></i></div><div><h6 class="alert-heading mb-1">{{ plafondOverrunsCount }} dépassement(s) de plafond</h6><p class="mb-0 small">Certaines dépenses dépassent les limites</p></div></div></div>
+              <div *ngIf="plafondOverrunsCount === 0 && getBlockedNotesCount() === 0 && getRejectedCount() === 0 && !hasMissingDocuments()" class="col-12"><div class="alert alert-success text-center mb-0"><i class="feather icon-check-circle me-2"></i>Aucune alerte - tout est en ordre !</div></div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- ENHANCED STATISTICS DASHBOARD -->
+    <!-- KPI Dashboard (inchangé, structure identique) -->
     <div class="row mb-4">
       <div class="col-12">
         <div class="card border-0 shadow-sm">
@@ -239,37 +143,11 @@
               <i class="feather icon-bar-chart-2 me-2"></i>
               Tableau de bord des notes de frais
             </h5>
-            <p class="text-muted small mb-0 mt-1">Vos indicateurs clés (KPI) du mois</p>
+            <p class="text-muted small mb-0 mt-1">Vos indicateurs clés (KPI) de la période sélectionnée</p>
           </div>
           <div class="card-body">
             <div class="row g-4">
-              
-              <!-- This Month Submissions -->
-              <div class="col-md-6 col-xl-3">
-                <div class="stat-card card border-0 h-100" style="border-left: 4px solid #4BC0C0 !important;">
-                  <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                      <div>
-                        <h6 class="text-muted mb-1">Soumises ce mois</h6>
-                        <h2 class="fw-bold mb-0" style="color: #4BC0C0;">{{ getThisMonthSubmissions() }}</h2>
-                      </div>
-                      <div class="icon-wrapper bg-primary-soft rounded-circle p-2">
-                        <i class="feather icon-file-plus fs-4" style="color: #4BC0C0;"></i>
-                      </div>
-                    </div>
-                    <div class="progress" style="height: 6px;">
-                      <div class="progress-bar" role="progressbar" 
-                           [style.width.%]="getMonthlyProgress()"
-                           style="background-color: #4BC0C0;"></div>
-                    </div>
-                    <small class="text-muted mt-2 d-block">
-                      {{ getMonthlyProgress() }}% de l'objectif mensuel
-                    </small>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Pending Notes -->
+              <!-- En attente -->
               <div class="col-md-6 col-xl-3">
                 <div class="stat-card card border-0 h-100" style="border-left: 4px solid #FFCE56 !important;">
                   <div class="card-body">
@@ -287,14 +165,11 @@
                            [style.width.%]="getPendingPercentage()"
                            style="background-color: #FFCE56;"></div>
                     </div>
-                    <small class="text-muted mt-2 d-block">
-                      En attente de validation
-                    </small>
+                    <small class="text-muted mt-2 d-block">En attente de validation</small>
                   </div>
                 </div>
               </div>
-
-              <!-- Approved Notes -->
+              <!-- Approuvées -->
               <div class="col-md-6 col-xl-3">
                 <div class="stat-card card border-0 h-100" style="border-left: 4px solid #36A2EB !important;">
                   <div class="card-body">
@@ -312,14 +187,11 @@
                            [style.width.%]="getApprovedPercentage()"
                            style="background-color: #36A2EB;"></div>
                     </div>
-                    <small class="text-muted mt-2 d-block">
-                      {{ getReimbursedCount() }} déjà remboursées
-                    </small>
+                    <small class="text-muted mt-2 d-block">{{ getReimbursedCount() }} déjà remboursées</small>
                   </div>
                 </div>
               </div>
-
-              <!-- Rejected Notes -->
+              <!-- Rejetées -->
               <div class="col-md-6 col-xl-3">
                 <div class="stat-card card border-0 h-100" style="border-left: 4px solid #FF6384 !important;">
                   <div class="card-body">
@@ -337,9 +209,24 @@
                            [style.width.%]="getRejectedPercentage()"
                            style="background-color: #FF6384;"></div>
                     </div>
-                    <small class="text-muted mt-2 d-block">
-                      Nécessitent votre attention
-                    </small>
+                    <small class="text-muted mt-2 d-block">Nécessitent votre attention</small>
+                  </div>
+                </div>
+              </div>
+              <!-- Montant remboursé sur la période -->
+              <div class="col-md-6 col-xl-3">
+                <div class="stat-card card border-0 h-100" style="border-left: 4px solid #0dcaf0 !important;">
+                  <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                      <div>
+                        <h6 class="text-muted mb-1">Remboursé (période)</h6>
+                        <h2 class="fw-bold mb-0" style="color: #0dcaf0;">{{ getReimbursedAmountForPeriod() | currencyConvert:'TND' }}</h2>
+                      </div>
+                      <div class="icon-wrapper bg-info-soft rounded-circle p-2">
+                        <i class="feather icon-cash fs-4" style="color: #0dcaf0;"></i>
+                      </div>
+                    </div>
+                    <small class="text-muted">Montant remboursé sur la période sélectionnée</small>
                   </div>
                 </div>
               </div>
@@ -349,228 +236,235 @@
       </div>
     </div>
 
-    <!-- VISUAL STATISTICS ROW -->
+    <!-- DOUBLE GRAPHIQUE : NOMBRE DE NOTES + MONTANT TOTAL -->
     <div class="row mb-4">
-      <!-- Status Distribution Chart -->
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-header bg-white border-0 py-3">
-            <h5 class="mb-0 fw-semibold">
-              <i class="feather icon-pie-chart me-2" style="color: #de511a;"></i>
-              Répartition des statuts
-            </h5>
-            <p class="text-muted small mb-0 mt-1">Distribution de vos notes par statut</p>
-          </div>
-          <div class="card-body">
-            <div class="row align-items-center">
-              <div class="col-md-5">
-                <div class="chart-container" style="position: relative; height: 220px;">
-                  <canvas baseChart
-                          [data]="doughnutChartData"
-                          [options]="doughnutChartOptions"
-                          [type]="doughnutChartType">
-                  </canvas>
-                </div>
-              </div>
-              <div class="col-md-7">
-                <div class="status-legend">
-                  <div *ngFor="let status of statusDistribution" class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <div class="d-flex align-items-center">
-                        <span class="status-indicator me-3" 
-                              [style.background-color]="status.color"></span>
-                        <span class="fw-medium">{{ status.label }}</span>
-                      </div>
-                      <div class="text-end">
-                        <div class="fw-bold">{{ status.count }}</div>
-                        <small class="text-muted">{{ status.percentage }}%</small>
-                      </div>
-                    </div>
-                    <div class="progress mt-1" style="height: 4px;">
-                      <div class="progress-bar" 
-                           [style.background-color]="status.color"
-                           [style.width.%]="status.percentage"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Monthly Trend -->
-      <div class="col-lg-4">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-header bg-white border-0 py-3">
-            <h5 class="mb-0 fw-semibold">
-              <i class="feather icon-trending-up me-2" style="color: #de511a;"></i>
-              Tendance mensuelle
-            </h5>
-            <p class="text-muted small mb-0 mt-1">Évolution des soumissions</p>
-          </div>
-          <div class="card-body">
-            <div class="text-center py-4">
-              <div class="monthly-trend">
-                <h1 class="display-5 fw-bold mb-3" style="color: #de511a;">
-                  {{ getThisMonthSubmissions() }}
-                </h1>
-                <p class="text-muted mb-2">Notes soumises ce mois</p>
-                <div class="trend-indicator" [class.text-success]="getTrendDirection() === 'up'"
-                     [class.text-danger]="getTrendDirection() === 'down'">
-                  <i class="feather" 
-                     [ngClass]="getTrendDirection() === 'up' ? 'icon-trending-up' : 'icon-trending-down'">
-                  </i>
-                  <span class="ms-1">{{ getTrendPercentage() }}% vs mois dernier</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- CATEGORY ANALYSIS & RECENT NOTES -->
-    <div class="row mb-4">
-      <!-- Category Analysis -->
       <div class="col-lg-6 mb-4 mb-lg-0">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-header bg-white border-0 py-3">
-            <h5 class="mb-0 fw-semibold">
-              <i class="feather icon-bar-chart me-2" style="color: #de511a;"></i>
-              Dépenses par catégorie
-            </h5>
-            <p class="text-muted small mb-0 mt-1">Analyse de vos dépenses mensuelles</p>
-          </div>
-          <div class="card-body">
-            <div *ngIf="hasExpenseData()">
-              <div class="chart-container mb-4" style="position: relative; height: 200px;">
-                <canvas baseChart
-                        [data]="barChartData"
-                        [options]="barChartOptions"
-                        [type]="barChartType">
-                </canvas>
-              </div>
-              <div class="category-summary">
-                <div *ngFor="let category of getSortedCategories().slice(0, 3)" class="mb-2">
-                  <div class="d-flex justify-content-between align-items-center">
-                    <span class="fw-medium">{{ category.name }}</span>
-                    <span class="fw-bold">{{ category.totalAmount | currencyConvert:'TND' }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div *ngIf="!hasExpenseData()" class="text-center py-4">
-              <i class="feather icon-bar-chart-2 display-1 text-muted opacity-25 mb-3"></i>
-              <p class="text-muted mb-0">Aucune dépense catégorisée ce mois-ci</p>
-            </div>
-          </div>
+  <div class="card border-0 shadow-sm h-100">
+    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap">
+      <div>
+        <h5 class="mb-0 fw-semibold">
+          <i class="feather icon-trending-up me-2" style="color:#de511a"></i>
+          Évolution du nombre de notes
+        </h5>
+        <small class="text-muted">Tendance des soumissions sur la période</small>
+      </div>
+      <!-- Badge avec le total et la tendance -->
+      <div class="mt-2 mt-sm-0">
+        <div class="bg-light rounded-pill px-3 py-1 text-center">
+          <span class="fw-bold fs-5" style="color: #de511a;">{{ getThisMonthSubmissions() }}</span>
+          <span class="text-muted mx-1">notes</span>
+          <span class="trend-indicator ms-2" 
+                [class.text-success]="getTrendDirection() === 'up'"
+                [class.text-danger]="getTrendDirection() === 'down'">
+            <i class="feather" 
+               [ngClass]="getTrendDirection() === 'up' ? 'icon-trending-up' : 'icon-trending-down'">
+            </i>
+            <span class="ms-1">{{ getTrendPercentage() }}%</span>
+          </span>
         </div>
       </div>
-
-      <!-- Quick Actions & Recent Notes -->
-      <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-header bg-white border-0 py-3">
-            <div class="d-flex justify-content-between align-items-center">
-              <h5 class="mb-0 fw-semibold">
-                <i class="feather icon-zap me-2" style="color: #de511a;"></i>
-                Actions rapides
-              </h5>
-              <a [routerLink]="['/Myexpense-notes']" class="btn btn-sm btn-outline-primary">
-                Voir toutes
-              </a>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="quick-actions mb-4">
-              <div class="row g-2">
-                <div class="col-6">
-                  <a [routerLink]="['/add-note']" class="btn btn-primary w-100 d-flex align-items-center justify-content-center py-3">
-                    <i class="feather icon-plus-circle me-2"></i>
-                    Nouvelle note
-                  </a>
-                </div>
-                <div class="col-6">
-                  <a [routerLink]="['/rules']"  class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center py-3">
-                    <i class="feather icon-book me-2"></i>
-                    Règles
-                  </a>
-                </div>
-              </div>
-            </div>
-            
-            <h6 class="fw-semibold mb-3">Dernières notes</h6>
-            <div class="recent-notes-list">
-              <div *ngFor="let note of getRecentNotes()" class="recent-note-item mb-3 p-3 border rounded">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <div>
-                    <span class="fw-medium">Note #{{ note.id }}</span>
-                    <span class="badge ms-2"
-                          [ngClass]="{
-                            'bg-warning': note.status === ExpenseStatus.EN_ATTENTE,
-                            'bg-success': note.status === ExpenseStatus.VALIDEE,
-                            'bg-danger': note.status === ExpenseStatus.REFUSEE,
-                            'bg-info': note.status === ExpenseStatus.REMBOURSEE
-                          }">
-                      {{ getStatusText(note.status) }}
-                    </span>
-                  </div>
-                  <span class="fw-bold">{{ note.totalAmount | currencyConvert:'TND' }}</span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center">
-                  <small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small>
-                  <button (click)="openNoteDetails(note.id!)" class="btn btn-sm btn-outline-primary">
-                    <i class="feather icon-eye me-1"></i> Voir
-                  </button>
-                </div>
-              </div>
-              <div *ngIf="expenseNotes.length === 0" class="text-center py-4">
-                <i class="feather icon-file-text display-1 text-muted opacity-25 mb-3"></i>
-                <p class="text-muted mb-0">Aucune note de frais</p>
-              </div>
-            </div>
-          </div>
-        </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:280px">
+        <canvas #baseChart baseChart [data]="lineChartData" [options]="lineChartOptions" type="line"></canvas>
       </div>
     </div>
   </div>
-</main>
+</div>
+      <div class="col-lg-6">
+  <div class="card border-0 shadow-sm h-100">
+    <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center flex-wrap">
+      <div>
+        <h5 class="mb-0 fw-semibold">
+          <i class="feather icon-dollar-sign me-2" style="color:#198754"></i>
+          Évolution des dépenses (montant)
+        </h5>
+        <small class="text-muted">Montant total par intervalle</small>
+      </div>
+      <!-- Badge avec le montant total et la tendance -->
+      <div class="mt-2 mt-sm-0">
+        <div class="bg-light rounded-pill px-3 py-1 text-center">
+          <span class="fw-bold fs-5" style="color: #198754;">{{ getTotalExpensesForPeriod() | currencyConvert:'TND' }}</span>
+          <span class="text-muted mx-1">dépensé</span>
+          <span class="trend-indicator ms-2" 
+                [class.text-success]="getExpenseTrendDirection() === 'up'"
+                [class.text-danger]="getExpenseTrendDirection() === 'down'">
+            <i class="feather" 
+               [ngClass]="getExpenseTrendDirection() === 'up' ? 'icon-trending-up' : 'icon-trending-down'">
+            </i>
+            <span class="ms-1">{{ getExpenseTrendPercentage() }}%</span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:280px">
+        <canvas baseChart #amountChart [data]="amountChartData" [options]="amountChartOptions" type="line"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+    </div>
 
-<!-- GLOBAL LOGOUT POPUP -->
-<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
-  <div class="logout-popup">
-    <p>Voulez-vous vraiment vous déconnecter ?</p>
-    <div class="popup-actions">
-      <button class="ghost" (click)="cancelLogout()">Annuler</button>
-      <button (click)="confirmLogout()">Oui</button>
+    <!-- STATUTS & CATÉGORIES -->
+    <!-- STATUTS & CATÉGORIES (version améliorée) -->
+<div class="row mb-4">
+  <!-- Répartition des statuts : uniquement le camembert avec légende intégrée -->
+  <!-- Répartition des statuts : camembert agrandi -->
+<!-- Répartition des statuts : graphique agrandi + légende texte -->
+<div class="col-lg-5 mb-4 mb-lg-0">
+  <div class="card border-0 shadow-sm h-100">
+    <div class="card-header bg-white border-0 py-3">
+      <h5 class="mb-0 fw-semibold">
+        <i class="feather icon-pie-chart me-2" style="color:#de511a"></i>
+        Répartition des statuts
+      </h5>
+      <small class="text-muted">Proportion par statut de validation</small>
+    </div>
+    <div class="card-body">
+      <!-- Graphique bien plus grand -->
+      <div class="chart-container" style="height: 220px; margin-bottom: 1rem;">
+        <canvas baseChart 
+                [data]="doughnutChartData" 
+                [options]="doughnutChartOptions" 
+                [type]="doughnutChartType">
+        </canvas>
+      </div>
+      <!-- Légende textuelle simple (format : En attente 17 (61%)) -->
+      <div class="status-text-legend mt-2">
+        <div *ngFor="let status of statusDistribution" 
+             class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="fw-semibold">{{ status.label }}</span>
+          <span>{{ status.count }} ({{ status.percentage | number:'1.0-0' }}%)</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- ===== DETAILS POPUP ===== -->
-<app-details-popup 
-  [note]="selectedNoteForPopup"
-  [show]="showDetailsPopup"
-  [projects]="projects"
-  [expenseApi]="expenseService"
-  [isManager]="false"
-  (close)="onPopupClose()"
-  (previewFile)="onPreviewFile($event)">
-</app-details-popup>
-<!-- ... votre code existant ... -->
+  <!-- Dépenses par catégorie (montant) - amélioré -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 py-3">
+        <h5 class="mb-0 fw-semibold">
+          <i class="feather icon-bar-chart me-2" style="color:#de511a"></i>
+          Dépenses par catégorie (montant)
+        </h5>
+        <small class="text-muted">Top catégories par montant dépensé</small>
+      </div>
+      <div class="card-body">
+        <div *ngIf="hasExpenseData()">
+          <div class="chart-container" style="height:200px">
+            <canvas baseChart 
+                    [data]="barChartData" 
+                    [options]="barChartOptions" 
+                    [type]="barChartType">
+            </canvas>
+          </div>
+          <div class="category-summary mt-3">
+            <div *ngFor="let cat of getSortedCategories().slice(0,3)" class="d-flex justify-content-between align-items-center py-1 border-bottom">
+              <span class="small">{{ cat.name }}</span>
+              <strong class="text-primary">{{ cat.totalAmount | currencyConvert:'TND' }}</strong>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="!hasExpenseData()" class="text-center py-4">
+          <i class="feather icon-bar-chart-2 display-1 text-muted opacity-25"></i>
+          <p class="text-muted">Aucune dépense catégorisée</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-<!-- Modal de changement de mot de passe -->
-<app-password-modal 
-  *ngIf="showPasswordModal"
-  [error]="passwordError"
-  (confirm)="onPasswordChange($event)"
-  (close)="closePasswordModal()">
-</app-password-modal>
-<app-chatbot 
-  *ngIf="showChatbot"
-  position="bottom-right"
-  [autoOpen]="false"
-  (messageSent)="onChatMessageSent($event)"
-  (chatbotClosed)="onChatbotClosed()">
-</app-chatbot>
+    <!-- PROJETS ACTIFS (TOP 3) -->
+    <div class="row mb-4" *ngIf="topActiveProjects.length > 0">
+      <div class="col-12">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-0 py-3">
+            <h5 class="mb-0 fw-semibold">
+              <i class="feather icon-briefcase me-2" style="color: #de511a;"></i>
+              Projets actifs
+            </h5>
+            <p class="text-muted small mb-0 mt-1">Top 3 projets par montant dépensé (période sélectionnée)</p>
+          </div>
+          <div class="card-body">
+            <div class="row g-4">
+              <div class="col-md-4" *ngFor="let project of topActiveProjects">
+                <div class="border rounded p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-start mb-3">
+                    <h6 class="fw-semibold mb-0">{{ project.name }}</h6>
+                    <span class="badge bg-primary">{{ project.noteCount }} note(s)</span>
+                  </div>
+                  <div class="text-end">
+                    <span class="h5 fw-bold text-primary">{{ project.totalAmount | currencyConvert:'TND' }}</span>
+                    <div class="small text-muted">dépensé</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIONS RAPIDES + GRAPHIQUE DES TAUX -->
+    <div class="row mb-4">
+      <!-- Actions rapides -->
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-semibold"><i class="feather icon-zap me-2" style="color:#de511a"></i>Actions rapides</h5>
+            <a [routerLink]="['/Myexpense-notes']" class="btn btn-sm btn-outline-primary">Voir toutes</a>
+          </div>
+          <div class="card-body">
+            <div class="quick-actions mb-4">
+              <div class="row g-2">
+                <div class="col-6"><a [routerLink]="['/add-note']" class="btn btn-primary w-100 py-3"><i class="feather icon-plus-circle me-2"></i>Nouvelle note</a></div>
+                <div class="col-6"><a [routerLink]="['/rules']" class="btn btn-outline-primary w-100 py-3"><i class="feather icon-book me-2"></i>Règles</a></div>
+              </div>
+            </div>
+            <h6 class="fw-semibold mb-3">Dernières notes</h6>
+            <div *ngFor="let note of getRecentNotes()" class="border rounded p-3 mb-2">
+              <div class="d-flex justify-content-between">
+                <div><span class="fw-medium">Note #{{ note.id }}</span><span class="badge ms-2" [ngClass]="{'bg-warning': note.status===ExpenseStatus.EN_ATTENTE,'bg-success': note.status===ExpenseStatus.VALIDEE,'bg-danger': note.status===ExpenseStatus.REFUSEE,'bg-info': note.status===ExpenseStatus.REMBOURSEE}">{{ getStatusText(note.status) }}</span></div>
+                <strong>{{ note.totalAmount | currencyConvert:'TND' }}</strong>
+              </div>
+              <div class="d-flex justify-content-between mt-2"><small class="text-muted">{{ note.createdAt | date:'dd/MM/yyyy' }}</small><button class="btn btn-sm btn-outline-primary" (click)="openNoteDetails(note.id!)"><i class="feather icon-eye me-1"></i>Voir</button></div>
+            </div>
+            <div *ngIf="expenseNotes.length===0" class="text-center py-4"><i class="feather icon-file-text display-1 text-muted opacity-25"></i><p class="text-muted">Aucune note</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Graphique en aires empilées : Évolution des montants par statut -->
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white border-0 py-3">
+            <h5 class="mb-0 fw-semibold">
+              <i class="feather icon-trending-up me-2" style="color: #de511a;"></i>
+              Évolution des montants par statut
+            </h5>
+            <p class="text-muted small mb-0">Répartition des montants dans le temps selon le statut</p>
+          </div>
+          <div class="card-body">
+            <div class="chart-container" style="height: 380px;">
+              <canvas baseChart
+                      [data]="stackedAreaChartData"
+                      [options]="stackedAreaChartOptions"
+                      type="line">
+              </canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- POPUPS (inchangés) -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm"><div class="logout-popup"><p>Déconnexion ?</p><div class="popup-actions"><button class="ghost" (click)="cancelLogout()">Annuler</button><button (click)="confirmLogout()">Oui</button></div></div></div>
+<app-details-popup [note]="selectedNoteForPopup" [show]="showDetailsPopup" [projects]="projects" [expenseApi]="expenseService" [isManager]="false" (close)="onPopupClose()" (previewFile)="onPreviewFile($event)"></app-details-popup>
+<app-password-modal *ngIf="showPasswordModal" [error]="passwordError" (confirm)="onPasswordChange($event)" (close)="closePasswordModal()"></app-password-modal>
+<app-chatbot *ngIf="showChatbot" position="bottom-right" [autoOpen]="false" (messageSent)="onChatMessageSent($event)" (chatbotClosed)="onChatbotClosed()"></app-chatbot>
