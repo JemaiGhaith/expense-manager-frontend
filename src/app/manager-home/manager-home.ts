@@ -359,11 +359,11 @@ ngAfterViewInit() {
       endDate = new Date(now.setHours(23, 59, 59, 999));
       break;
     case 'week':
-      const firstDay = new Date(now);
-      firstDay.setDate(now.getDate() - now.getDay());
-      startDate = new Date(firstDay.setHours(0, 0, 0, 0));
-      endDate = new Date(now.setHours(23, 59, 59, 999));
-      break;
+  const firstDay = new Date(now);
+  firstDay.setDate(now.getDate() - now.getDay()); // dimanche de la semaine
+  startDate = new Date(firstDay.setHours(0,0,0,0));
+  endDate = new Date(now.setHours(23,59,59,999));
+  break;
     case 'month':
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
@@ -392,6 +392,22 @@ ngAfterViewInit() {
   }
 
   this.filteredExpenseNotes = filteredNotes;
+  
+  // AFFICHEZ LES NOTES FILTRÉES AVEC LEURS STATUTS ET DATES
+  console.log('🔍 FILTERED NOTES:', this.filteredExpenseNotes.map(n => ({
+    id: n.id,
+    status: n.status,
+    createdAt: n.createdAt,
+    updatedAt: n.updatedAt
+  })));
+  
+  console.log(`📊 Stats avant updateKPIs: Pending=${this.filteredExpenseNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE).length}, Validated=${this.filteredExpenseNotes.filter(n => n.status === ExpenseStatus.VALIDEE).length}, Rejected=${this.filteredExpenseNotes.filter(n => n.status === ExpenseStatus.REFUSEE).length}`);
+  
+  // ... le reste (computeTopSpenders, etc.)
+  this.updateKPIs(filteredNotes);  // <-- c'est ici qu'on appelle updateKPIs
+  
+  // après updateKPIs, loggez le résultat
+  console.log(`✅ Après updateKPIs: avgProcessingTime = ${this.avgProcessingTime}`);
   this.pendingNotes = filteredNotes.filter(n => n.status === ExpenseStatus.EN_ATTENTE);
 
   // 3. Anomalies : on prend TOUTES les notes dont la date ≤ endDate (et filtre statut)
@@ -634,23 +650,29 @@ analyzeExpensesByCategory(notes?: ExpenseNote[]): void {
       }
     }),
     switchMap(notes => {
-      const noteObservables = notes.map(note =>
-        forkJoin({
-          user: this.userService.getUserById(note.employeeId).pipe(
-            catchError(() => of({ firstName: 'Inconnu', lastName: 'Utilisateur' }))
-          ),
-          lines: this.expenseService.getExpenseLines(note.id!).pipe(catchError(() => of([])))
-        }).pipe(
-          map(({ user, lines }) => {
-            note.employeeName = `${user.firstName} ${user.lastName}`;
-            this.users[note.employeeId] = note.employeeName;
-            (note as any).expenseLines = lines;
-            return note;
-          })
-        )
-      );
-      return forkJoin(noteObservables);
-    }),
+  const noteObservables = notes.map(note =>
+    forkJoin({
+      user: this.userService.getUserById(note.employeeId).pipe(
+        catchError(() => of({ firstName: 'Inconnu', lastName: 'Utilisateur' }))
+      ),
+      lines: this.expenseService.getExpenseLines(note.id!).pipe(catchError(() => of([]))),
+      // ⭐ NOUVEAU : récupérer l'analyse IA
+      ai: this.expenseService.getExpenseNoteById(note.id!).pipe(
+        map(fullNote => fullNote.aiAnalysisResult),
+        catchError(() => of(null))
+      )
+    }).pipe(
+      map(({ user, lines, ai }) => {
+        note.employeeName = `${user.firstName} ${user.lastName}`;
+        this.users[note.employeeId] = note.employeeName;
+        (note as any).expenseLines = lines;
+        if (ai) note.aiAnalysisResult = ai;   // ✅ assigne l'analyse IA
+        return note;
+      })
+    )
+  );
+  return forkJoin(noteObservables);
+}),
     switchMap(async (updatedNotes) => {
       this.expenseNotes = updatedNotes;
       this.expenseLines = this.expenseNotes.flatMap(n => (n as any).expenseLines || []);
@@ -806,17 +828,28 @@ await this.loadReimbursedAmounts();
     if (this.chart) this.chart.update();
   }
 
-  updateKPIs(notes: ExpenseNote[]): void {
-    let totalDays = 0, processedCount = 0;
-    notes.forEach(n => {
-      if ((n.status === ExpenseStatus.VALIDEE || n.status === ExpenseStatus.REFUSEE) && n.createdAt && n.updatedAt) {
-        totalDays += (new Date(n.updatedAt).getTime() - new Date(n.createdAt).getTime()) / (1000*3600*24);
+updateKPIs(notes: ExpenseNote[]): void {
+  let totalDays = 0, processedCount = 0;
+  notes.forEach(n => {
+    const isProcessed = (n.status === ExpenseStatus.VALIDEE || n.status === ExpenseStatus.REFUSEE);
+    const createdAtRaw = n.createdAt;
+    // Fallback : decidedAt, managerUpdatedAt, ou updatedAt
+    const processedAtRaw = n.updatedAt || (n as any).decidedAt || (n as any).managerUpdatedAt;
+    
+    if (isProcessed && createdAtRaw && processedAtRaw) {
+      const createdAtStr = createdAtRaw.replace(' ', 'T');
+      const processedAtStr = processedAtRaw.replace(' ', 'T');
+      const createdAtDate = new Date(createdAtStr);
+      const processedAtDate = new Date(processedAtStr);
+      if (!isNaN(createdAtDate.getTime()) && !isNaN(processedAtDate.getTime())) {
+        const diff = (processedAtDate.getTime() - createdAtDate.getTime()) / (1000 * 3600 * 24);
+        totalDays += diff;
         processedCount++;
       }
-    });
-    this.avgProcessingTime = processedCount ? totalDays / processedCount : 0;
-  }
-
+    }
+  });
+  this.avgProcessingTime = processedCount ? totalDays / processedCount : 0;
+}
   updateWorkload(notes: ExpenseNote[]): void {
     const today = new Date().toISOString().split('T')[0];
     this.notesProcessedToday = notes.filter(n => (n.status === ExpenseStatus.VALIDEE || n.status === ExpenseStatus.REFUSEE) && n.updatedAt?.startsWith(today)).length;

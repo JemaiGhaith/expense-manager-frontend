@@ -276,15 +276,20 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     this.updateTopSpendersList();
   }
 
-  calculateKpis(): void {
+ calculateKpis(): void {
     this.monthlyNotes = this.filteredNotes.length;
-    this.totalReimbursed = this.filteredOrders.filter(o => o.status === 'PAYE').reduce((s,o) => s + (o.totalAmount||0), 0);
+    
+    // ✅ NOUVEAU : Calculer le total des reimbursedAmount des notes REMBOURSEE
+    this.totalReimbursed = this.filteredNotes
+        .filter(n => n.status === 'REMBOURSEE')
+        .reduce((sum, n) => sum + (n.reimbursedAmount || 0), 0);
+    
     const validated = this.filteredNotes.filter(n => n.status === 'VALIDEE').length;
     const refused = this.filteredNotes.filter(n => n.status === 'REFUSEE').length;
     this.validationRate = (validated+refused) ? Math.round((validated/(validated+refused))*100) : 0;
     const activeSet = new Set(this.filteredNotes.map(n => n.employeeId));
     this.activeEmployees = activeSet.size;
-  }
+}
 
   buildWorkflow(): void {
     this.pendingManager = this.filteredNotes.filter(n => n.status === 'EN_ATTENTE').length;
@@ -333,18 +338,53 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     this.categoryChartData = { labels: sorted.map(c => c.name), datasets: [{ data: sorted.map(c => c.amount) }] };
   }
 
-  updateDepartmentsChart(): void {
+ updateDepartmentsChart(): void {
     const startDate = this.getPeriodStartDate(this.deptPeriod);
-    const relevantNotes = this.allNotes.filter(n => n.createdAt && new Date(n.createdAt) >= startDate);
-    const deptMap = new Map<number, number>();
-    for (const note of relevantNotes) {
-      const user = this.allUsers.find(u => u.id === note.employeeId);
-      let deptId: number | null = user?.departmentId ? +user.departmentId : (user?.attributes?.departmentId ? +user.attributes.departmentId[0] : null);
-      if (deptId) deptMap.set(deptId, (deptMap.get(deptId)||0) + (note.totalAmount||0));
+    
+    // Filtrer les notes remboursées dans la période
+    const reimbursedNotes = this.allNotes.filter(n => {
+        if (n.status !== 'REMBOURSEE') return false;
+        if (!n.createdAt) return false;
+        return new Date(n.createdAt) >= startDate;
+    });
+    
+    // Map pour stocker le montant total remboursé par département (utiliser reimbursedAmount)
+    const deptMap = new Map<number, { name: string; amount: number }>();
+    
+    for (const note of reimbursedNotes) {
+        const user = this.allUsers.find(u => u.id === note.employeeId);
+        let deptId: number | null = user?.departmentId ? +user.departmentId : 
+                                    (user?.attributes?.departmentId ? +user.attributes.departmentId[0] : null);
+        if (deptId) {
+            const existing = deptMap.get(deptId);
+            // Utiliser note.reimbursedAmount au lieu de note.totalAmount
+            const reimbursedAmt = note.reimbursedAmount || 0;
+            if (existing) {
+                existing.amount += reimbursedAmt;
+                deptMap.set(deptId, existing);
+            } else {
+                deptMap.set(deptId, { 
+                    name: this.getDepartmentName(deptId), 
+                    amount: reimbursedAmt
+                });
+            }
+        }
     }
-    const sorted = Array.from(deptMap.entries()).map(([id, amt]) => ({ name: this.getDepartmentName(id), amount: this.getConvertedAmount(amt) })).sort((a,b) => b.amount - a.amount).slice(0,6);
-    this.deptChartData = { labels: sorted.map(d => d.name), datasets: [{ data: sorted.map(d => d.amount), backgroundColor: '#f59e0b', label: `Montant (${this.currentCurrency?.symbol})` }] };
-  }
+    
+    // Trier par montant remboursé décroissant et prendre les 6 premiers
+    const sorted = Array.from(deptMap.values())
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 6);
+    
+    this.deptChartData = { 
+        labels: sorted.map(d => d.name), 
+        datasets: [{ 
+            data: sorted.map(d => this.getConvertedAmount(d.amount)), 
+            backgroundColor: '#f59e0b', 
+            label: `Montant remboursé (${this.currentCurrency?.symbol || 'TND'})` 
+        }] 
+    };
+}
 
   updateFraudTrendChart(): void {
     const months = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
@@ -416,20 +456,49 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     };
   }
 
-  updateBudgetChart(): void {
-    const projectBudgets = this.allProjects.map(p => ({
-      name: p.name,
-      budget: p.budget || 0,
-      consumed: this.allNotes.filter(n => n.projectId === p.id && (n.status === 'VALIDEE' || n.status === 'REMBOURSEE')).reduce((s,n) => s + (n.totalAmount||0), 0)
-    })).filter(p => p.budget > 0).slice(0,6);
+updateBudgetChart(): void {
+    // Récupérer tous les projets avec budget > 0
+    const projectsWithBudget = this.allProjects.filter(p => p.budget && p.budget > 0);
+    
+    // Calculer les montants remboursés par projet
+    const projectReimbursedMap = new Map<number, number>();
+    
+    // Parcourir toutes les notes remboursées
+    for (const note of this.allNotes) {
+        if (note.status === 'REMBOURSEE' && note.reimbursedAmount && note.reimbursedAmount > 0) {
+            const projectId = note.projectId;
+            const current = projectReimbursedMap.get(projectId) || 0;
+            projectReimbursedMap.set(projectId, current + note.reimbursedAmount);
+        }
+    }
+    
+    // Construire les données pour TOUS les projets avec budget
+    const projectData = projectsWithBudget
+        .map(project => ({
+            name: project.name,
+            budget: project.budget,
+            reimbursed: projectReimbursedMap.get(project.id) || 0
+        }))
+        .filter(p => p.budget > 0 || p.reimbursed > 0)
+        .sort((a, b) => b.budget - a.budget);
+    // ❌ SUPPRESSION DE .slice(0, 6)
+    
     this.budgetChartData = {
-      labels: projectBudgets.map(p => p.name.length > 15 ? p.name.slice(0,12)+'…' : p.name),
-      datasets: [
-        { label: 'Budget alloué', data: projectBudgets.map(p => this.getConvertedAmount(p.budget)), backgroundColor: '#3e7acd' },
-        { label: 'Consommé', data: projectBudgets.map(p => this.getConvertedAmount(p.consumed)), backgroundColor: '#ef4444' }
-      ]
+        labels: projectData.map(p => p.name.length > 15 ? p.name.slice(0,12) + '…' : p.name),
+        datasets: [
+            { 
+                label: 'Budget alloué', 
+                data: projectData.map(p => this.getConvertedAmount(p.budget)), 
+                backgroundColor: '#3e7acd' 
+            },
+            { 
+                label: 'Montant remboursé', 
+                data: projectData.map(p => this.getConvertedAmount(p.reimbursed)), 
+                backgroundColor: '#ef4444' 
+            }
+        ]
     };
-  }
+}
 
   buildAlerts(): void {
     this.alerts = [];
@@ -528,30 +597,41 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     this.buildCalendar();
   }
 
-  updateTopSpendersList(): void {
+ updateTopSpendersList(): void {
     const startDate = this.getPeriodStartDate(this.topSpendersPeriod);
-    const relevantOrders = this.allOrders.filter(o => {
-      if (o.status !== 'PAYE') return false;
-      const orderDate = o.paymentDate ? new Date(o.paymentDate) : new Date(o.createdAt);
-      return orderDate >= startDate;
+    
+    // Filtrer les notes remboursées dans la période
+    const reimbursedNotes = this.allNotes.filter(n => {
+        if (n.status !== 'REMBOURSEE') return false;
+        if (!n.createdAt) return false;
+        return new Date(n.createdAt) >= startDate;
     });
+    
+    // Accumuler par employé la somme des reimbursedAmount
     const employeeMap = new Map<string, { name: string; totalAmount: number }>();
-    for (const order of relevantOrders) {
-      const note = this.allNotes.find(n => n.id === order.expenseNoteId);
-      if (note && note.employeeId) {
-        const current = employeeMap.get(note.employeeId) || { name: '', totalAmount: 0 };
+    
+    for (const note of reimbursedNotes) {
+        const employeeId = note.employeeId;
+        const reimbursedAmt = note.reimbursedAmount || 0;
+        
+        const current = employeeMap.get(employeeId) || { name: '', totalAmount: 0 };
         if (!current.name) {
-          const user = this.allUsers.find(u => u.id === note.employeeId);
-          current.name = user ? `${user.firstName} ${user.lastName}`.trim() : note.employeeId;
+            const user = this.allUsers.find(u => u.id === employeeId);
+            current.name = user ? `${user.firstName} ${user.lastName}`.trim() : employeeId;
         }
-        current.totalAmount += order.totalAmount || 0;
-        employeeMap.set(note.employeeId, current);
-      }
+        current.totalAmount += reimbursedAmt;
+        employeeMap.set(employeeId, current);
     }
-    const top = Array.from(employeeMap.entries()).map(([userId, data]) => ({ userId, name: data.name, totalAmount: data.totalAmount })).sort((a,b) => b.totalAmount - a.totalAmount).slice(0,5);
+    
+    // Trier par total remboursé (décroissant) et garder les 5 premiers
+    const top = Array.from(employeeMap.entries())
+        .map(([userId, data]) => ({ userId, name: data.name, totalAmount: data.totalAmount }))
+        .sort((a, b) => b.totalAmount - a.totalAmount)
+        .slice(0, 5);
+    
     this.topSpendersList = top;
     this.maxSpenderAmount = top.length ? Math.max(...top.map(e => e.totalAmount)) : 0;
-  }
+}
 
   updateGaugeChart(): void {
     const decisions = this.filteredNotes.filter(n => n.status === 'VALIDEE' || n.status === 'REFUSEE');
