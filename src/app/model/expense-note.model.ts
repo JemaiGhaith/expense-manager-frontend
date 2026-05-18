@@ -8,7 +8,8 @@ export interface ExpenseNote {
   projectId: number;
   status?: ExpenseStatus;
   totalAmount?: number;
-  
+  reimbursedAmount?: number;  // ← Ajouter cette ligne
+
   // ✅ Ancien champ (pour compatibilité)
   managerComment?: string;
   

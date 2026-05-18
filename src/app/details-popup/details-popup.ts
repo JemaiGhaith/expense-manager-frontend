@@ -2095,16 +2095,33 @@ getTotalConsumedAmountForProject(projectId: number): number {
 /**
  * Récupère le montant réellement remboursé pour une note
  */
-getReimbursedAmountForNote(expenseNoteId: number): number {
-  return this.reimbursedAmountsByNote.get(expenseNoteId) || 0;
-}
 /**
- * Montant réellement remboursé, converti dans la devise courante
+ * Récupère le montant réellement remboursé pour une note.
+ * - Manager/Admin : utilise la Map `reimbursedAmountsByNote` (précision maximale)
+ * - Employé : utilise le champ `reimbursedAmount` de la note (envoyé par le backend)
+ */
+getReimbursedAmountForNote(expenseNoteId: number): number {
+  // 1. Priorité à la Map pour manager/admin (ou si déjà chargée)
+  const fromMap = this.reimbursedAmountsByNote.get(expenseNoteId);
+  if (fromMap !== undefined && fromMap !== 0) {
+    return fromMap;
+  }
+  // 2. Fallback : champ de la note (pour l'employé ou si la Map est vide)
+  if (this.note && this.note.id === expenseNoteId && this.note.reimbursedAmount !== undefined && this.note.reimbursedAmount !== null) {
+    return this.note.reimbursedAmount;
+  }
+  // 3. Dernier recours
+  return 0;
+}
+
+/**
+ * Version convertie dans la devise courante
  */
 getConvertedReimbursedAmountForNote(expenseNoteId: number): number {
-  const amountInTND = this.reimbursedAmountsByNote.get(expenseNoteId) || 0;
+  const amountInTND = this.getReimbursedAmountForNote(expenseNoteId);
   return this.convertAmount(amountInTND);
 }
+
 
 // Charger l'historique interne
 loadInternalHistory(): void {
@@ -2223,4 +2240,5 @@ toggleFullHistory(): void {
       metadata: issue.metadata
     };
 }
+
 }

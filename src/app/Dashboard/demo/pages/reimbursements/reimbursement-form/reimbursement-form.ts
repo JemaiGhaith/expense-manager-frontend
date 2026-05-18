@@ -503,4 +503,72 @@ onSubmit(): void {
       }
     });
   }
+// 1. Méthode pour ouvrir le justificatif
+viewReceipt(line: any) {
+  const filePath = line['duplicate_matched_file'] || line['receiptUrl'];
+  if (filePath) {
+    window.open(filePath, '_blank');
+  }
+}
+
+// 2. Méthode utilitaire pour récupérer le plafond (gère les types)
+getLimitAmount(lineId: number | string): number {
+  const id = typeof lineId === 'string' ? parseInt(lineId, 10) : lineId;
+  const limit = this.limits[id];
+  if (typeof limit === 'number') return limit;
+  if (limit && typeof limit === 'object') {
+    return (limit as any).amount ?? (limit as any).value ?? 0;
+  }
+  return 0;
+}
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * @param line La ligne de frais (non utilisé ici mais peut servir)
+ * @param filePath Chemin absolu ou relatif du fichier
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * Utilise la même logique que DetailsPopup.onPreviewFile()
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * Gère les chemins absolus (Windows) et les convertit en chemins relatifs
+ * pour l'appel à l'API.
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne (identique à DetailsPopup.openDuplicateFile)
+ */
+onOpenReceipt(line: ExpenseLine, filePath: string): void {
+  // 1. Extraire le nom du fichier et le type de dossier
+  const fileName = filePath.split(/[\\/]/).pop() || '';
+  const fileType = filePath.toLowerCase().includes('accords') ? 'accords' : 'factures';
+  const relativePath = `${fileType}/${fileName}`;
+
+  // 2. Déterminer l'employeeId (priorité à celui extrait du chemin)
+  let employeeId = this.note.employeeId;
+  const idMatch = filePath.match(/uploads[\\/]([a-f0-9-]+)[\\/]/i);
+  if (idMatch && idMatch[1]) {
+    employeeId = idMatch[1];
+  }
+
+  // 3. Appeler le service sans encodage manuel (il le fait déjà)
+  if (this.expenseApiService.isPreviewable(relativePath)) {
+    this.expenseApiService.openFile(employeeId, relativePath)
+      .catch(err => console.error('Erreur ouverture justificatif:', err));
+  } else {
+    this.expenseApiService.downloadFile(employeeId, relativePath).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => console.error('Erreur téléchargement justificatif:', err)
+    });
+  }
+}
 }

@@ -237,11 +237,90 @@
           </div>
         </div>
       </div>
+<!-- ===== CONSOMMATION PAR PROJET (INDIVIDUELLE) ===== -->
+<div class="budget-alerts mb-4" *ngIf="filteredEmployeeId && !loading && employeeProjectStats.length > 0">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <div class="d-flex align-items-center">
+        <div class="alert-icon me-3">
+          <i class="feather icon-bar-chart-2 fs-4" style="color: #de511a;"></i>
+        </div>
+        <div>
+          <h5 class="mb-0 fw-semibold">
+            Consommation par projet
+            <span class="text-muted ms-2">({{ filteredEmployeeName }})</span>
+          </h5>
+          <p class="text-muted small mb-0">
+            Montants consommés par cet employé uniquement
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-1">
+      <div class="row g-4">
+        <div *ngFor="let project of employeeProjectStats" class="col-md-6 col-lg-4">
+          <div class="budget-card p-3 rounded-3 border" 
+               [ngClass]="{
+                 'budget-critical': project.usage >= 100,
+                 'budget-warning': project.usage >= 80 && project.usage < 100,
+                 'budget-info': project.usage >= 70 && project.usage < 80,
+                 'budget-normal': project.usage < 70
+               }">
+            <!-- En-tête -->
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h6 class="fw-semibold mb-1">{{ project.name }}</h6>
+                <span class="badge" [ngClass]="getProjectStatusBadgeClassFromString(project.status)">
+                  {{ getProjectStatusLabelFromString(project.status) }}
+                </span>
+              </div>
+              <span class="budget-percentage fw-bold">{{ project.usage }}%</span>
+            </div>
 
+            <!-- Progress bar -->
+            <div class="progress mb-2" style="height: 10px; border-radius: 10px;">
+              <div class="progress-bar" 
+                   [ngClass]="{
+                     'bg-danger': project.usage >= 100,
+                     'bg-warning': project.usage >= 80 && project.usage < 100,
+                     'bg-info': project.usage >= 70 && project.usage < 80,
+                     'bg-success': project.usage < 70
+                   }"
+                   [style.width.%]="project.usage > 100 ? 100 : project.usage">
+              </div>
+            </div>
+
+            <!-- Détails -->
+            <div class="d-flex justify-content-between small">
+              <span class="text-muted">
+                <i class="feather icon-dollar-sign me-1"></i>
+                {{ getConvertedAmount(project.totalExpenses) | number:'1.2-2' }} / 
+                {{ getConvertedAmount(project.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+              <span class="fw-medium" [ngClass]="{
+                'text-danger': project.usage >= 100,
+                'text-warning': project.usage >= 80 && project.usage < 100,
+                'text-info': project.usage >= 70 && project.usage < 80,
+                'text-success': project.usage < 70
+              }">
+                {{ project.remaining >= 0 ? 'Reste' : 'Dépassement' }}: 
+                {{ getConvertedAmount(Math.abs(project.remaining)) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Message si aucun projet -->
+      <div *ngIf="employeeProjectStats.length === 0" class="text-center py-4">
+        <i class="feather icon-inbox text-muted fs-1 mb-3"></i>
+        <p class="text-muted mb-0">Aucun projet trouvé pour cet employé.</p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ===== ALERTES BUDGET PROJET (PROJETS CRITIQUES UNIQUEMENT) ===== -->
-<div class="budget-alerts mb-4" *ngIf="!loading && criticalProjectsList.length > 0">
-  <div class="card border-0 shadow-sm">
+<div class="budget-alerts mb-4" *ngIf="!filteredEmployeeId && !loading && criticalProjectsList.length > 0">  <div class="card border-0 shadow-sm">
     <div class="card-header bg-white py-3">
       <div class="d-flex align-items-center">
         <div class="alert-icon me-3">
@@ -250,8 +329,7 @@
         <div>
           <h5 class="mb-0 fw-semibold">Alertes budgets projets</h5>
           <p class="text-muted small mb-0">
-            {{ criticalProjects.length }} projet(s) avec budget critique (≥70%)
-          </p>
+              {{ criticalProjectsList.length }} projet(s) avec budget critique (≥70%)          </p>
         </div>
       </div>
     </div>

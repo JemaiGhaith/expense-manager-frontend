@@ -468,3 +468,221 @@
 [title] {
   cursor: help;
 }
+/* ===== AMÉLIORATIONS UI/UX PROFESSIONNELLES ===== */
+
+/* Filtre période - style plus intégré */
+.card:has(.btn-group) .btn-group .btn {
+  transition: all 0.2s ease;
+  font-weight: 500;
+  border-width: 1px;
+}
+
+.card:has(.btn-group) .btn-group .btn-primary {
+  background: linear-gradient(135deg, #de511a, #f17815);
+  border-color: #de511a;
+  box-shadow: 0 2px 6px rgba(222,81,26,0.2);
+}
+
+.card:has(.btn-group) .btn-outline-secondary {
+  border-color: #e2e8f0;
+  color: #2c3e50;
+}
+
+.card:has(.btn-group) .btn-outline-secondary:hover {
+  background-color: #f8fafc;
+  border-color: #cbd5e0;
+}
+
+/* Inputs de dates personnalisées */
+input[type="date"] {
+  font-size: 0.9rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 2rem;
+  background-color: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+input[type="date"]:focus {
+  border-color: #de511a;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(222,81,26,0.1);
+}
+
+/* Cartes des KPI - légère élévation au survol */
+.stat-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 20px rgba(0,0,0,0.08) !important;
+}
+
+/* En-têtes de graphiques plus aérés */
+.card-header {
+  padding: 1rem 1.25rem;
+}
+.card-header h5 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.card-header small {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  display: inline-block;
+  margin-top: 4px;
+}
+
+/* Amélioration des légendes de statuts */
+.status-legend .progress {
+  background-color: #edf2f7;
+}
+.status-indicator {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  margin-right: 8px;
+}
+
+/* Actions rapides - boutons plus modernes */
+.quick-actions .btn {
+  border-radius: 0.75rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+.quick-actions .btn-primary {
+  background: linear-gradient(135deg, #de511a, #f17815);
+  border: none;
+}
+.quick-actions .btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(222,81,26,0.2);
+}
+.quick-actions .btn-outline-primary {
+  border-width: 1.5px;
+}
+.quick-actions .btn-outline-primary:hover {
+  background-color: #de511a;
+  border-color: #de511a;
+  color: white;
+}
+
+/* Dernières notes */
+.border.rounded.p-3.mb-2 {
+  transition: background 0.2s;
+}
+.border.rounded.p-3.mb-2:hover {
+  background-color: #fef9f5;
+  border-color: #fed7c0 !important;
+}
+
+/* Badges plus doux */
+.badge.bg-warning {
+  background-color: #ffc107 !important;
+  color: #2c3e50;
+}
+.badge.bg-success {
+  background-color: #198754 !important;
+}
+.badge.bg-danger {
+  background-color: #dc3545 !important;
+}
+.badge.bg-info {
+  background-color: #0dcaf0 !important;
+}
+
+/* Ajustement responsive pour le filtre */
+@media (max-width: 768px) {
+  .card:has(.btn-group) .d-flex {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .card:has(.btn-group) .btn-group {
+    justify-content: center;
+  }
+  .card:has(.btn-group) .bg-light.rounded-pill {
+    align-self: center;
+  }
+}
+/* Intégration du filtre dans la bannière orange */
+.bg-gradient-primary {
+  .btn-outline-light {
+    border-color: rgba(255,255,255,0.5);
+    color: white;
+    transition: all 0.2s;
+    &:hover {
+      background-color: white;
+      color: #de511a;
+      border-color: white;
+    }
+  }
+  .btn-light {
+    background-color: white;
+    color: #de511a;
+    border-color: white;
+    &:hover {
+      background-color: rgba(255,255,255,0.9);
+    }
+  }
+  input.form-control.bg-transparent {
+    &::placeholder {
+      color: rgba(255,255,255,0.7);
+    }
+    color: white;
+  }
+  .bg-white.bg-opacity-10 {
+    backdrop-filter: blur(2px);
+  }
+}/* ===== AMÉLIORATION ESTHÉTIQUE DES GRAPHIQUES ===== */
+
+/* Camembert : légende compacte */
+.status-legend-compact {
+  .status-dot {
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.05);
+  }
+  div {
+    font-size: 0.85rem;
+  }
+}
+
+/* Graphique en barres : personnalisation Chart.js via options */
+// Les options sont déjà dans le composant, mais on peut forcer des styles CSS
+.chart-container canvas {
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.05));
+}
+
+/* Amélioration de l'affichage des lignes des graphiques */
+canvas {
+  border-radius: 8px;
+}
+
+/* Tooltips plus lisibles (optionnel, via chart.js) */
+:root {
+  --chart-tooltip-bg: rgba(0,0,0,0.8);
+  --chart-tooltip-color: white;
+}/* Légende texte sous le doughnut */
+.status-text-legend {
+  font-size: 0.9rem;
+  
+  > div {
+    border-bottom: 1px solid #e9ecef;
+    
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+  
+  span:first-child {
+    color: #2c3e50;
+  }
+  
+  span:last-child {
+    color: #6c757d;
+    font-weight: 500;
+  }
+}/* Indicateur de tendance dans l'en-tête du graphique */
+.trend-indicator {
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
