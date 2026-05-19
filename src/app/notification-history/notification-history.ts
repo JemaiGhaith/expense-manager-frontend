@@ -739,6 +739,19 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
           </div>
         </div>
       </main>
+      
+    </div>
+
+
+    <!-- ===== GLOBAL LOGOUT POPUP ===== -->
+    <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+      <div class="logout-popup">
+        <p>Voulez-vous vraiment vous déconnecter ?</p>
+        <div class="popup-actions">
+          <button class="ghost" (click)="cancelLogout()">Annuler</button>
+          <button (click)="confirmLogout()">Oui</button>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
@@ -893,6 +906,141 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
     .bg-primary-soft {
       background-color: rgba(255,255,255,0.2);
     }
+
+    /* ===== LOGOUT POPUP ===== */
+.logout-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  z-index: 99999;
+  backdrop-filter: blur(4px);
+}
+
+.logout-popup {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 24px 28px;
+  width: 380px;
+  max-width: 90%;
+  box-shadow: 0 25px 50px rgba(0,0,0,0.18);
+  animation: popupSlideDown 0.3s ease;
+  text-align: center;
+  margin-top: 100px;
+
+  p {
+    font-size: 1rem;
+    margin-bottom: 20px;
+    color: #2c3e50;
+    font-weight: 500;
+  }
+
+  .popup-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+
+    button {
+      padding: 8px 20px;
+      font-size: 0.85rem;
+      border-radius: 30px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &.ghost {
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+
+        &:hover {
+          background: #e2e8f0;
+          transform: translateY(-1px);
+        }
+      }
+
+      &:not(.ghost) {
+        background: linear-gradient(135deg, #de511a, #f17815);
+        color: white;
+
+        &:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 12px rgba(222, 81, 26, 0.25);
+        }
+      }
+    }
+  }
+}
+
+/* Animation pour le popup */
+@keyframes popupSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive */
+@media (max-width: 576px) {
+  .logout-popup {
+    padding: 18px;
+    margin-top: 70px;
+
+    .popup-actions {
+      flex-direction: column;
+
+      button {
+        width: 100%;
+      }
+    }
+  }
+}
+/* Animation pour le popup */
+@keyframes popupSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive */
+@media (max-width: 576px) {
+  .logout-popup {
+    padding: 18px;
+    margin-top: 70px;
+
+    .popup-actions {
+      flex-direction: column;
+
+      button {
+        width: 100%;
+      }
+    }
+  }
+}
+
+@keyframes popupFade {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal {
+  background: rgba(0, 0, 0, 0.6);
+}
   `]
 })
 export class NotificationHistoryComponent implements OnInit, OnDestroy {
@@ -914,6 +1062,9 @@ export class NotificationHistoryComponent implements OnInit, OnDestroy {
   currentCurrency: any = null;
 
   private subscription: Subscription | null = null;
+ui = { 
+    showLogoutConfirm: false 
+  };
 
   async ngOnInit(): Promise<void> {
     await this.loadUserInfo();
@@ -974,10 +1125,19 @@ export class NotificationHistoryComponent implements OnInit, OnDestroy {
       default: return ['/employee/settings'];
     }
   }
+logout(): void {
+    this.ui.showLogoutConfirm = true;
+  }
 
-  logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+  // ✅ AJOUTER la méthode cancelLogout
+  cancelLogout(): void {
+    this.ui.showLogoutConfirm = false;
+  }
+
+  // ✅ MODIFIER la méthode confirmLogout (si elle existe déjà, sinon l'ajouter)
+  async confirmLogout(): Promise<void> {
+    this.ui.showLogoutConfirm = false;
+    await this.authService.logout();
   }
 
   // --- Méthodes de gestion des notifications ---

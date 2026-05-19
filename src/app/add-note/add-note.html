@@ -217,9 +217,9 @@
                     {{ i + 1 }}
                   </div>
 
-                  <div class="row g-3">
-                    <!-- CATÉGORIE -->
-                    <div class="col-md-3">
+                  <!-- SECTION 1 : CATÉGORIE (PRIORITÉ #1) avec bouton supprimer aligné horizontalement -->
+                  <div class="row g-3 align-items-end mb-4">
+                    <div class="col-md-8">
                       <div class="form-floating">
                         <select class="form-select" [id]="'category_' + i" formControlName="categoryId"
                                 [class.is-invalid]="line.get('categoryId')?.invalid && line.get('categoryId')?.touched">
@@ -229,259 +229,279 @@
                           </option>
                         </select>
                         <label [for]="'category_' + i">
-                          <i class="bi bi-tag me-1"></i>Catégorie <span class="text-danger">*</span>
+                          <i class="bi bi-tag me-1"></i>1. Catégorie <span class="text-danger">*</span>
                         </label>
-                        <div class="mt-1">
-                          <small class="text-muted" *ngIf="line.get('categoryId')?.value">
-                            Plafond: {{ getCategoryPlafondInCurrentCurrency(line.get('categoryId')?.value) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
-                          </small>
-                        </div>
+                       
                       </div>
                     </div>
-
-                    <!-- DATE -->
-                    <div class="col-md-2">
-                      <div class="form-floating">
-                        <input type="date" class="form-control" [id]="'date_' + i" formControlName="expenseDate"
-                               [max]="maxDate"
-                               [class.is-invalid]="line.get('expenseDate')?.invalid && line.get('expenseDate')?.touched">
-                        <label [for]="'date_' + i">
-                          <i class="bi bi-calendar3 me-1"></i>Date <span class="text-danger">*</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    <!-- MONTANT AVEC BADGE À CÔTÉ DU LABEL -->
-                    <div class="col-md-3 col-lg-2 mb-2">
-                      <div class="form-floating">
-                        <input type="number" 
-                               class="form-control form-control-sm" 
-                               [id]="'amount_' + i" 
-                               formControlName="amount"
-                               step="0.01" 
-                               min="0.01" 
-                               placeholder="0.00"
-                               [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
-                               (input)="onAmountInput(i, $event)"       (blur)="roundAmount(i)">
-                        
-                        <label [for]="'amount_' + i" class="small w-100">
-                          <span class="d-flex align-items-center justify-content-between">
-                            <span>Montant *</span>
-                            <span class="badge bg-light text-dark border rounded-pill ms-2" 
-                                  style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
-                              {{ currentCurrency?.code || 'TND' }}
-                            </span>
-                          </span>
-                        </label>
-                        
-                        <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" 
-                             class="invalid-feedback small">
-                          Montant invalide (minimum 0.01)
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- DESCRIPTION -->
-                    <div class="col-md-3">
-                      <div class="form-floating">
-                        <input type="text" class="form-control" [id]="'desc_' + i" formControlName="description"
-                               placeholder="Description"
-                               [class.is-invalid]="line.get('description')?.invalid && line.get('description')?.touched">
-                        <label [for]="'desc_' + i">
-                          <i class="bi bi-card-text me-1"></i>Description <span class="text-danger">*</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    <!-- BOUTON SUPPRIMER -->
-                    <div class="col-md-2 d-flex align-items-end">
+                    
+                    <!-- BOUTON SUPPRIMER - aligné verticalement avec la catégorie -->
+                    <div class="col-md-4">
                       <button type="button" class="btn btn-outline-danger w-100" 
                               (click)="removeExpenseLine(i)" [disabled]="expenseLines.length <= 1">
                         <i class="bi bi-trash"></i> Supprimer
                       </button>
                     </div>
                   </div>
-                  
+ <div class="mt-1">
+                          <small class="text-muted" *ngIf="line.get('categoryId')?.value">
+                            Plafond: {{ getCategoryPlafondInCurrentCurrency(line.get('categoryId')?.value) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                          </small>
+                        </div>
+                  <!-- MESSAGE GUIDE POUR LA SÉLECTION DE CATÉGORIE -->
+                  <div *ngIf="!line.get('categoryId')?.value" class="alert alert-warning mb-3 p-3 text-center">
+                    <i class="bi bi-info-circle-fill me-2"></i>
+                    <strong>⚠️ Important :</strong> Veuillez d'abord sélectionner une catégorie pour cette dépense.
+                    <br><small>La sélection de la catégorie détermine les champs à remplir et le plafond applicable.</small>
+                  </div>
+
                   <div class="invalid-feedback d-block"
                        *ngIf="line.get('expenseDate')?.errors?.['forbiddenDate']">
                     {{ line.get('expenseDate')?.errors?.['forbiddenDate'] }}
                   </div>
 
-                  <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS -->
+                  <!-- SECTION 2 & 3 : JUSTIFICATIF + IA (PRIORITÉS #2 et #3) - Affichées seulement si catégorie choisie -->
                   <div class="category-details mt-4" *ngIf="line.get('categoryId')?.value">
-                    <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
-                      <div *ngFor="let field of fields" class="row g-3 mb-3">
-                        <div class="col-12">
-                          <!-- TEXTE -->
-                          <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
-                            <input type="text" class="form-control" [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName"
-                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-                            <label [for]="field.fieldName + '_' + i">
-                              <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
-                              <span class="text-danger" *ngIf="field.required">*</span>
-                            </label>
+                    
+                    <!-- Bloc Justificatif + IA en évidence -->
+                    <div class="row g-3 mb-4">
+                      <div class="col-12">
+                        <div class="justificatif-upload border rounded-3 p-3 bg-light">
+                          <label class="form-label fw-bold">
+                            <i class="bi bi-paperclip me-1"></i>2. Justificatif <span class="text-danger">*</span>
+                          </label>
+
+                          <!-- Indication du fichier existant (mode édition) -->
+                          <div *ngIf="editingNoteId && existingFacturePaths[i]" class="alert alert-info mb-2 p-2">
+                            <i class="bi bi-file-earmark me-2"></i>
+                            Fichier existant : <strong>{{ getFileNameFromPath(existingFacturePaths[i]) }}</strong>
+                            <br><small>Laissez la zone vide pour conserver ce fichier.</small>
                           </div>
-                          <!-- NOMBRE -->
-                          <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
-                            <input type="number" class="form-control" [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName" step="0.01"
-                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-                            <label [for]="field.fieldName + '_' + i">
-                              <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
-                              <span class="text-danger" *ngIf="field.required">*</span>
-                            </label>
+                          
+                          <!-- Indication du fichier du brouillon (uniquement en création) -->
+                          <div *ngIf="!editingNoteId && !getLineFile(i) && getDraftFileName(i) as draftName" 
+                               class="alert alert-info mb-2 p-2">
+                            <i class="bi bi-file-earmark me-2"></i>
+                            Fichier précédent : <strong>{{ draftName }}</strong>
+                            <br><small class="text-warning">Veuillez le re-téléverser.</small>
                           </div>
-                          <!-- DATE -->
-                          <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
-                            <input type="date" class="form-control" [id]="field.fieldName + '_' + i"
-                                   [formControlName]="field.fieldName" [placeholder]="field.fieldName" [max]="maxDate"
-                                   [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-                            <label [for]="field.fieldName + '_' + i">
-                              <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
-                              <span class="text-danger" *ngIf="field.required">*</span>
-                            </label>
-                            <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
-                                 class="invalid-feedback d-block">
-                              {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
+                          
+                          <!-- ZONE DE DROP -->
+                          <div class="drop-zone border border-primary border-2 rounded-3 bg-white" 
+                                [class.drag-over]="isDragOverArray[i]"
+                                (dragover)="onDragOver($event, i)"
+                                (dragleave)="onDragLeave($event, i)"
+                                (drop)="onDrop($event, i)">
+                            <div class="text-center p-4">
+                              <i class="bi bi-cloud-upload display-6 text-primary mb-3"></i>
+                              <p class="mb-2">Glissez-déposez votre fichier ici</p>
+                              <small class="text-muted d-block mb-3">ou</small>
+                              <div class="file-input-wrapper">
+                                <input type="file" [id]="'justificatif_' + i" class="d-none" 
+                                       (change)="onFileSelected($event, i)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                                <label [for]="'justificatif_' + i" class="btn btn-primary btn-sm">
+                                  <i class="bi bi-folder2-open me-1"></i> Parcourir
+                                </label>
+                              </div>
+                              <small class="text-danger d-block mt-2"
+                                     *ngIf="!getLineFile(i) && !(editingNoteId && existingFacturePaths[i]) && expenseLines.at(i).touched">
+                                Justificatif obligatoire
+                              </small>
                             </div>
                           </div>
-                          <!-- Display range validation error -->
-                          <div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
-                               class="alert alert-danger mt-2 p-2">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                            {{ line.errors?.['dateRangeInvalid'] }}
+
+                          <!-- FICHIER SÉLECTIONNÉ (nouveau) -->
+                          <div *ngIf="getLineFile(i)" class="file-preview mt-3 p-3 bg-white rounded-2 border">
+                            <div class="d-flex justify-content-between align-items-center">
+                              <div>
+                                <i [class]="getFileIcon(getLineFile(i)!.type) + ' me-2'"></i>
+                                <span class="fw-medium">{{ getLineFile(i)!.name }}</span>
+                                <small class="text-muted ms-2">({{ formatFileSize(getLineFile(i)!.size) }})</small>
+                              </div>
+                              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="removeLineFile(i)">
+                                <i class="bi bi-x-lg"></i>
+                              </button>
+                            </div>
                           </div>
-                          <!-- LISTE DÉROULANTE -->
-                          <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
-                            <select class="form-select" [id]="field.fieldName + '_' + i"
-                                    [formControlName]="field.fieldName"
-                                    [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-                              <option value="" disabled selected>-- Sélectionnez --</option>
-                              <option *ngFor="let option of categoryService.parseFieldOptions(field.fieldOptions)" 
-                                      [value]="option">
-                                {{ option }}
-                              </option>
-                            </select>
-                            <label [for]="field.fieldName + '_' + i">
-                              <i class="bi bi-menu-down me-1"></i>{{ field.fieldName }}
-                              <span class="text-danger" *ngIf="field.required">*</span>
-                            </label>
+
+                          <!-- INDICATEUR EXTRACTION EN COURS -->
+                          <div *ngIf="isExtractingFields && getLineFile(i)" class="mt-3 p-2 rounded-2 border border-info bg-info bg-opacity-10">
+                            <div class="d-flex align-items-center gap-2 text-info">
+                              <span class="spinner-border spinner-border-sm"></span>
+                              <small><i class="bi bi-magic me-1"></i> 3. L'IA analyse votre document et remplit les champs...</small>
+                            </div>
                           </div>
-                          <!-- ZONE DE TEXTE -->
-                          <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
-                            <textarea class="form-control" [id]="field.fieldName + '_' + i"
-                                      [formControlName]="field.fieldName" [placeholder]="field.fieldName" rows="3"
-                                      [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
-                            </textarea>
-                            <label [for]="field.fieldName + '_' + i">
-                              <i class="bi bi-text-paragraph me-1"></i>{{ field.fieldName }}
-                              <span class="text-danger" *ngIf="field.required">*</span>
-                            </label>
-                          </div>
-                          <!-- Message d'erreur -->
-                          <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
-                               class="invalid-feedback d-block">
-                            Le champ {{ field.fieldName }} est requis
+
+                          <!-- RÉCAPITULATIF CHAMPS AUTO-REMPLIS -->
+                          <div *ngIf="getExtractionResult(i) as extracted" class="mt-3 p-2 rounded-2 border border-success bg-success bg-opacity-10">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                              <small class="fw-bold text-success"><i class="bi bi-magic me-1"></i> ✅ 3. L'IA a rempli {{ objectKeys(extracted).length }} champ(s) automatiquement</small>
+                              <button type="button" class="btn btn-sm btn-link text-muted p-0" (click)="clearExtractionResult(i)" title="Masquer">
+                                <i class="bi bi-x-lg" style="font-size:11px;"></i>
+                              </button>
+                            </div>
+                            <div class="d-flex flex-wrap gap-1">
+                              <span *ngFor="let entry of objectEntries(extracted)"
+                                    class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25"
+                                    style="font-size:11px;">
+                                <i class="bi bi-check2 me-1"></i> {{ entry[0] }} : <strong>{{ entry[1] }}</strong>
+                              </span>
+                            </div>
+                            <small class="text-muted d-block mt-1">Vous pouvez modifier ces valeurs si nécessaire.</small>
                           </div>
                         </div>
                       </div>
-                      <div *ngIf="fields.length === 0" class="alert alert-info">
-                        <i class="bi bi-info-circle me-2"></i>
-                        Aucun champ spécifique défini pour cette catégorie.
+                    </div>
+ <!-- DATE, MONTANT ET DESCRIPTION -->
+                    <div class="row g-3 mt-3">
+                      <!-- DATE -->
+                      <div class="col-md-3">
+                        <div class="form-floating">
+                          <input type="date" class="form-control" [id]="'date_' + i" formControlName="expenseDate"
+                                 [max]="maxDate"
+                                 [class.is-invalid]="line.get('expenseDate')?.invalid && line.get('expenseDate')?.touched">
+                          <label [for]="'date_' + i">
+                            <i class="bi bi-calendar3 me-1"></i>Date <span class="text-danger">*</span>
+                          </label>
+                        </div>
                       </div>
-                    </ng-container>
-                  </div>
 
-                  <!-- JUSTIFICATIF -->
-                  <div class="row mt-3">
-                    <div class="col-12">
-                      <div class="justificatif-upload">
-                        <label class="form-label">
-                          <i class="bi bi-paperclip me-1"></i>Justificatif
-                        </label>
-
-                        <!-- Indication du fichier existant (mode édition) -->
-                        <div *ngIf="editingNoteId && existingFacturePaths[i]" class="alert alert-info mb-2 p-2">
-                          <i class="bi bi-file-earmark me-2"></i>
-                          Fichier existant : <strong>{{ getFileNameFromPath(existingFacturePaths[i]) }}</strong>
-                          <br><small>Laissez la zone vide pour conserver ce fichier.</small>
-                        </div>
-                        
-                        <!-- Indication du fichier du brouillon (uniquement en création) -->
-                        <div *ngIf="!editingNoteId && !getLineFile(i) && getDraftFileName(i) as draftName" 
-                             class="alert alert-info mb-2 p-2">
-                          <i class="bi bi-file-earmark me-2"></i>
-                          Fichier précédent : <strong>{{ draftName }}</strong>
-                          <br><small class="text-warning">Veuillez le re-téléverser.</small>
-                        </div>
-                        
-                        <!-- ZONE DE DROP -->
-                        <div class="drop-zone" 
-                              [class.drag-over]="isDragOverArray[i]"
-                              (dragover)="onDragOver($event, i)"
-                              (dragleave)="onDragLeave($event, i)"
-                              (drop)="onDrop($event, i)">
-                          <div class="text-center p-4">
-                            <i class="bi bi-cloud-upload display-6 text-muted mb-3"></i>
-                            <p class="mb-2">Glissez-déposez votre fichier ici</p>
-                            <small class="text-muted d-block mb-3">ou</small>
-                            <div class="file-input-wrapper">
-                              <input type="file" [id]="'justificatif_' + i" class="d-none" 
-                                     (change)="onFileSelected($event, i)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
-                              <label [for]="'justificatif_' + i" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-folder2-open me-1"></i> Parcourir
-                              </label>
-                            </div>
-                            <small class="text-danger"
-                                   *ngIf="!getLineFile(i) && !(editingNoteId && existingFacturePaths[i]) && expenseLines.at(i).touched">
-                              Justificatif obligatoire
-                            </small>
-                          </div>
-                        </div>
-
-                        <!-- FICHIER SÉLECTIONNÉ (nouveau) -->
-                        <div *ngIf="getLineFile(i)" class="file-preview mt-3 p-3 bg-light rounded-2">
-                          <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                              <i [class]="getFileIcon(getLineFile(i)!.type) + ' me-2'"></i>
-                              <span class="fw-medium">{{ getLineFile(i)!.name }}</span>
-                              <small class="text-muted ms-2">({{ formatFileSize(getLineFile(i)!.size) }})</small>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="removeLineFile(i)">
-                              <i class="bi bi-x-lg"></i>
-                            </button>
-                          </div>
-                        </div>
-
-                        <!-- INDICATEUR EXTRACTION EN COURS -->
-                        <div *ngIf="isExtractingFields && getLineFile(i)"
-                             class="mt-2 d-flex align-items-center gap-2 text-primary">
-                          <span class="spinner-border spinner-border-sm"></span>
-                          <small><i class="bi bi-magic me-1"></i> L'IA analyse votre document et remplit les champs...</small>
-                        </div>
-
-                        <!-- RÉCAPITULATIF CHAMPS AUTO-REMPLIS -->
-                        <div *ngIf="getExtractionResult(i) as extracted"
-                             class="mt-2 p-2 rounded-2 border border-success bg-success bg-opacity-10">
-                          <div class="d-flex justify-content-between align-items-center mb-1">
-                            <small class="fw-bold text-success"><i class="bi bi-magic me-1"></i> L'IA a rempli {{ objectKeys(extracted).length }} champ(s) automatiquement</small>
-                            <button type="button" class="btn btn-sm btn-link text-muted p-0" (click)="clearExtractionResult(i)" title="Masquer">
-                              <i class="bi bi-x-lg" style="font-size:11px;"></i>
-                            </button>
-                          </div>
-                          <div class="d-flex flex-wrap gap-1">
-                            <span *ngFor="let entry of objectEntries(extracted)"
-                                  class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25"
-                                  style="font-size:11px;">
-                              <i class="bi bi-check2 me-1"></i> {{ entry[0] }} : <strong>{{ entry[1] }}</strong>
+                      <!-- MONTANT -->
+                      <div class="col-md-3">
+                        <div class="form-floating">
+                          <input type="number" 
+                                 class="form-control form-control-sm" 
+                                 [id]="'amount_' + i" 
+                                 formControlName="amount"
+                                 step="0.01" 
+                                 min="0.01" 
+                                 placeholder="0.00"
+                                 [class.is-invalid]="line.get('amount')?.invalid && line.get('amount')?.touched"
+                                 (input)="onAmountInput(i, $event)"       
+                                 (blur)="roundAmount(i)">
+                          
+                          <label [for]="'amount_' + i" class="small w-100">
+                            <span class="d-flex align-items-center justify-content-between">
+                              <span>Montant *</span>
+                              <span class="badge bg-light text-dark border rounded-pill ms-2" 
+                                    style="font-size: 0.65rem; font-weight: normal; padding: 0.2rem 0.4rem;">
+                                {{ currentCurrency?.code || 'TND' }}
+                              </span>
                             </span>
+                          </label>
+                          
+                          <div *ngIf="line.get('amount')?.invalid && line.get('amount')?.touched" 
+                               class="invalid-feedback small">
+                            Montant invalide (minimum 0.01)
                           </div>
-                          <small class="text-muted d-block mt-1">Vous pouvez modifier ces valeurs si nécessaire.</small>
+                        </div>
+                      </div>
+
+                      <!-- DESCRIPTION -->
+                      <div class="col-md-6">
+                        <div class="form-floating">
+                          <input type="text" class="form-control" [id]="'desc_' + i" formControlName="description"
+                                 placeholder="Description"
+                                 [class.is-invalid]="line.get('description')?.invalid && line.get('description')?.touched">
+                          <label [for]="'desc_' + i">
+                            <i class="bi bi-card-text me-1"></i>Description <span class="text-danger">*</span>
+                          </label>
                         </div>
                       </div>
                     </div>
                   </div>
+                    <!-- CHAMPS DYNAMIQUES - GÉNÉRÉS À PARTIR DES FIELDS -->
+                    <div class="mt-4">
+                      <hr class="my-3">
+                      <label class="form-label fw-bold mb-3">
+                        <i class="bi bi-pencil-square me-1"></i>Autres informations
+                      </label>
+                      
+                      <ng-container *ngIf="getCategoryFields(line.get('categoryId')?.value) as fields">
+                        <div *ngFor="let field of fields" class="row g-3 mb-3">
+                          <div class="col-12">
+                            <!-- TEXTE -->
+                            <div *ngIf="field.fieldType === 'TEXT'" class="form-floating">
+                              <input type="text" class="form-control" [id]="field.fieldName + '_' + i"
+                                     [formControlName]="field.fieldName" [placeholder]="field.fieldName"
+                                     [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                              <label [for]="field.fieldName + '_' + i">
+                                <i class="bi bi-pencil me-1"></i>{{ field.fieldName }}
+                                <span class="text-danger" *ngIf="field.required">*</span>
+                              </label>
+                            </div>
+                            <!-- NOMBRE -->
+                            <div *ngIf="field.fieldType === 'NUMBER'" class="form-floating">
+                              <input type="number" class="form-control" [id]="field.fieldName + '_' + i"
+                                     [formControlName]="field.fieldName" [placeholder]="field.fieldName" step="0.01"
+                                     [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                              <label [for]="field.fieldName + '_' + i">
+                                <i class="bi bi-123 me-1"></i>{{ field.fieldName }}
+                                <span class="text-danger" *ngIf="field.required">*</span>
+                              </label>
+                            </div>
+                            <!-- DATE -->
+                            <div *ngIf="field.fieldType === 'DATE'" class="form-floating">
+                              <input type="date" class="form-control" [id]="field.fieldName + '_' + i"
+                                     [formControlName]="field.fieldName" [placeholder]="field.fieldName" [max]="maxDate"
+                                     [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                              <label [for]="field.fieldName + '_' + i">
+                                <i class="bi bi-calendar3 me-1"></i>{{ field.fieldName }}
+                                <span class="text-danger" *ngIf="field.required">*</span>
+                              </label>
+                              <div *ngIf="line.get(field.fieldName)?.errors?.['forbiddenDate'] && line.get(field.fieldName)?.touched" 
+                                   class="invalid-feedback d-block">
+                                {{ line.get(field.fieldName)?.errors?.['forbiddenDate'] }}
+                              </div>
+                            </div>
+                            <!-- Display range validation error -->
+                            <div *ngIf="line.errors?.['dateRangeInvalid'] && line.touched" 
+                                 class="alert alert-danger mt-2 p-2">
+                              <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                              {{ line.errors?.['dateRangeInvalid'] }}
+                            </div>
+                            <!-- LISTE DÉROULANTE -->
+                            <div *ngIf="field.fieldType === 'SELECT'" class="form-floating">
+                              <select class="form-select" [id]="field.fieldName + '_' + i"
+                                      [formControlName]="field.fieldName"
+                                      [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                                <option value="" disabled selected>-- Sélectionnez --</option>
+                                <option *ngFor="let option of categoryService.parseFieldOptions(field.fieldOptions)" 
+                                        [value]="option">
+                                  {{ option }}
+                                </option>
+                              </select>
+                              <label [for]="field.fieldName + '_' + i">
+                                <i class="bi bi-menu-down me-1"></i>{{ field.fieldName }}
+                                <span class="text-danger" *ngIf="field.required">*</span>
+                              </label>
+                            </div>
+                            <!-- ZONE DE TEXTE -->
+                            <div *ngIf="field.fieldType === 'TEXTAREA'" class="form-floating">
+                              <textarea class="form-control" [id]="field.fieldName + '_' + i"
+                                        [formControlName]="field.fieldName" [placeholder]="field.fieldName" rows="3"
+                                        [class.is-invalid]="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched">
+                              </textarea>
+                              <label [for]="field.fieldName + '_' + i">
+                                <i class="bi bi-text-paragraph me-1"></i>{{ field.fieldName }}
+                                <span class="text-danger" *ngIf="field.required">*</span>
+                              </label>
+                            </div>
+                            <!-- Message d'erreur -->
+                            <div *ngIf="line.get(field.fieldName)?.invalid && line.get(field.fieldName)?.touched" 
+                                 class="invalid-feedback d-block">
+                              Le champ {{ field.fieldName }} est requis
+                            </div>
+                          </div>
+                        </div>
+                        <div *ngIf="fields.length === 0" class="alert alert-info">
+                          <i class="bi bi-info-circle me-2"></i>
+                          Aucun champ spécifique défini pour cette catégorie.
+                        </div>
+                      </ng-container>
+                    </div>
+
+                   
 
                   <!-- ALERTE PLAFOND -->
                   <div *ngIf="checkCategoryLimit(i)" class="alert alert-warning mt-3 p-2">
@@ -497,12 +517,14 @@
                   </div>
                 </div>
               </div>
+
               <!-- BOUTON AJOUTER LIGNE -->
               <div class="text-center mb-5">
                 <button type="button" class="btn btn-outline-primary px-4" (click)="addExpenseLine()">
                   <i class="bi bi-plus-circle me-2"></i>Ajouter une ligne de frais
                 </button>
               </div>
+
               <!-- CHECKBOX GLOBALE POUR LA LISIBILITÉ DES JUSTIFICATIFS -->
               <div class="row mt-4">
                 <div class="col-12">
@@ -528,8 +550,6 @@
                   </div>
                 </div>
               </div>
-
-  
 
               <!-- ===== SECTION ACCORD DE LA SOCIÉTÉ ===== -->
               <div class="accord-section mb-5">
@@ -787,7 +807,7 @@
     <div class="logout-popup"><p>Voulez-vous vraiment vous déconnecter ?</p><div class="popup-actions"><button class="ghost" (click)="cancelLogout()">Annuler</button><button (click)="confirmLogout()">Oui</button></div></div>
   </div>
 
-  <!-- ===== POPUP DE CHARGEMENT POUR SOUMISSION (ajouté depuis la version de votre collègue) ===== -->
+  <!-- ===== POPUP DE CHARGEMENT POUR SOUMISSION ===== -->
   <div class="submit-loading-overlay" *ngIf="showSubmitLoading">
     <div class="submit-loading-card">
       <div class="submit-loading-icon"><i class="feather icon-loader"></i></div>

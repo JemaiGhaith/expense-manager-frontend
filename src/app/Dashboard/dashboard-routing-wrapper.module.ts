@@ -9,13 +9,13 @@ const routes: Routes = [
     path: '',
     component: AdminComponent,
     children: [
-      { path: '', redirectTo: 'analytics', pathMatch: 'full' },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       
       // Dashboard
-      {
+     /*  {
         path: 'analytics',
         loadComponent: () => import('./demo/dashboard/dash-analytics.component').then(c => c.DashAnalyticsComponent)
-      },
+      }, */
       {
         path: 'component',
         loadChildren: () => import('./demo/ui-element/ui-basic.module').then(m => m.UiBasicModule)
@@ -36,7 +36,10 @@ const routes: Routes = [
         path: 'sample-page',
         loadComponent: () => import('./demo/other/sample-page/sample-page.component').then(c => c.SamplePageComponent)
       },
-
+{
+        path: 'dashboard',
+        loadComponent: () => import('./demo/pages/admin-dashboard/admin-dashboard').then(c => c.AdminDashboard)
+      },
       // ✅ GESTION DES REMBOURSEMENTS
       {
         path: 'validated-notes',
