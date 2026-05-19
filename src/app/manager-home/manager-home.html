@@ -300,9 +300,13 @@
                 <div *ngFor="let spender of topSpenders; let i = index" class="mb-3">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <div class="d-flex align-items-center gap-2">
-                      <span class="badge rounded-pill bg-light text-dark fw-bold" style="width: 28px;">{{ i+1 }}</span>
-                      <span class="fw-medium">{{ spender.name }}</span>
-                    </div>
+  <span class="badge rounded-pill bg-light text-dark fw-bold" style="width: 28px;">{{ i+1 }}</span>
+  <span class="fw-medium" 
+        style="cursor: pointer; color: #de511a; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;" 
+        (click)="viewEmployeeDetails(spender.employeeId, spender.name)">
+    {{ spender.name }}
+  </span>
+</div>
                     <span class="fw-bold text-primary">{{ getConvertedAmount(spender.totalAmount) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
                   </div>
                   <div class="progress" style="height: 6px;">
@@ -334,9 +338,13 @@
                 <div *ngFor="let submitter of topSubmitters; let i = index" class="mb-3">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <div class="d-flex align-items-center gap-2">
-                      <span class="badge rounded-pill bg-light text-dark fw-bold" style="width: 28px;">{{ i+1 }}</span>
-                      <span class="fw-medium">{{ submitter.name }}</span>
-                    </div>
+  <span class="badge rounded-pill bg-light text-dark fw-bold" style="width: 28px;">{{ i+1 }}</span>
+  <span class="fw-medium" 
+        style="cursor: pointer; color: #0dcaf0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;" 
+        (click)="viewEmployeeDetails(submitter.employeeId, submitter.name)">
+    {{ submitter.name }}
+  </span>
+</div>
                     <span class="badge bg-info text-white rounded-pill">{{ submitter.noteCount }} note(s)</span>
                   </div>
                   <div class="progress" style="height: 6px;">
