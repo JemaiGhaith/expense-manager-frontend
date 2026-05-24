@@ -1,0 +1,117 @@
+<section class="chat-panel">
+  <!-- En-tête -->
+  <div class="panel-header">
+    <h5>
+      @if (!showList) {
+        <a href="javascript:" class="back-btn me-2" (click)="backToList()">
+          <i class="feather icon-chevron-left"></i>
+        </a>
+      }
+      @if (showList) {
+        <span>Conversations</span>
+      } @else {
+        <span>{{ selectedNoteTitle }}</span>
+      }
+    </h5>
+    <a href="javascript:" class="close-btn" (click)="closePanel()">
+      <i class="feather icon-x"></i>
+    </a>
+  </div>
+
+  <!-- LISTE DES CONVERSATIONS -->
+  @if (showList) {
+    <div class="list-container">
+      <div class="search-box">
+        <input type="text" class="form-control" placeholder="Rechercher manager ou note..."
+               [(ngModel)]="searchTerm" (input)="filterConversations()" />
+      </div>
+      <div class="conversations-list">
+        @if (loadingConversations) {
+          <div class="text-center p-3">
+            <div class="spinner-border spinner-border-sm text-primary"></div>
+            <p class="mt-2 small">Chargement...</p>
+          </div>
+        } @else {
+          @for (conv of filteredConversations; track conv.noteId + conv.managerName) {
+            
+            <div class="conversation-item" (click)="openChat(conv)">
+  <div class="avatar position-relative">
+    <i class="feather icon-users"></i>
+    @if (conv.hasNewMessage) {
+      <span class="new-message-badge"></span>
+    }
+  </div>
+  <div class="details">
+    <div class="name">
+      {{ conv.managerName }} <span class="note-id">(Note #{{ conv.noteId }})</span>
+    </div>
+    <div class="note-title">{{ conv.noteTitle | slice:0:35 }}</div>
+    <div class="date">
+      <i class="feather icon-clock me-1"></i>
+      {{ conv.lastMessageDate | date:'dd/MM/yyyy HH:mm' }}
+    </div>
+  </div>
+</div>
+          } @empty {
+            <div class="text-center p-4 text-muted">
+              <i class="feather icon-message-circle fs-1 mb-2"></i>
+              <p>Aucune conversation avec message.</p>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ZONE DE CHAT -->
+  @if (!showList) {
+    <div class="chat-container">
+      <div class="messages-area chat-messages-container">
+        @if (loadingMessages) {
+          <div class="text-center p-3">
+            <div class="spinner-border spinner-border-sm text-primary"></div>
+            <p class="mt-2">Chargement des messages...</p>
+          </div>
+        } @else {
+          @for (msg of messages; track $index) {
+            <div class="message" [class.sent]="msg.isCurrentUser" [class.received]="!msg.isCurrentUser">
+              <div class="avatar" [class.bg-danger]="msg.authorRole === 'ADMIN'" [class.bg-primary]="msg.authorRole === 'MANAGER'">
+                {{ getInitials(msg.authorName) }}
+              </div>
+              <div class="bubble">
+                <div class="text">{{ msg.msg }}</div>
+                <div class="meta">
+                  <span class="badge" [class.bg-danger]="msg.authorRole === 'ADMIN'" [class.bg-primary]="msg.authorRole === 'MANAGER'">
+                    {{ msg.authorRole }}
+                  </span>
+                  <span class="time">{{ msg.time }}</span>
+                </div>
+              </div>
+            </div>
+          } @empty {
+            <div class="text-center p-4 text-muted">
+              <i class="feather icon-message-circle fs-1 mb-2"></i>
+              <p>Aucun message dans cette note.</p>
+            </div>
+          }
+        }
+      </div>
+      <div class="input-area">
+        <div class="input-group">
+          <input type="text" class="form-control" placeholder="Ajouter une note interne..."
+                 [(ngModel)]="newMessage" (keyup.enter)="sendMessage()" [disabled]="sending" />
+          <button class="btn btn-primary" (click)="sendMessage()" [disabled]="sending">
+            @if (sending) {
+              <span class="spinner-border spinner-border-sm"></span>
+            } @else {
+              <i class="feather icon-send"></i>
+            }
+          </button>
+        </div>
+        <small class="text-muted d-block mt-1">
+          <i class="feather icon-info me-1"></i> Notes internes visibles par managers et admins.
+        </small>
+      </div>
+    </div>
+  }
+</section>

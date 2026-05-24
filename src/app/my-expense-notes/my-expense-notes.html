@@ -15,7 +15,7 @@
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
                         <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
 
-        <li><a [routerLink]="['/rules']" >Règles de remboursement</a></li>
+        <li><a [routerLink]="['/employee-rules']" >Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
@@ -211,7 +211,7 @@
     </div>
 
     <!-- TABLE avec bouton Nouvelle note intégré dans l'en-tête -->
-    <div *ngIf="!loading && notes.length > 0" class="card shadow-sm">
+    <div *ngIf="!loading && paginatedNotes.length > 0" class="card shadow-sm">
       <div class="table-responsive">
         <table class="table align-middle mb-0">
           <thead class="table-light">
@@ -232,7 +232,7 @@
         </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let note of paginatedNotes">
+            <tr *ngFor="let note of paginatedNotes" [attr.data-note-id]="note.id">
               <td class="fw-semibold">{{ note.id }}</td>
               <td>{{ note.projectName || getProjectName(note.projectId) }}</td>
               <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
@@ -266,7 +266,7 @@
     </div>
 
     <!-- PAGINATION -->
-    <div *ngIf="!loading && notes.length > 0" class="pagination-container mt-4">
+    <div *ngIf="!loading && paginatedNotes.length > 0" class="pagination-container mt-4">
       <nav>
         <ul class="pagination justify-content-center">
           <!-- Bouton précédent -->
@@ -294,7 +294,7 @@
           </li>
         </ul>
         <div class="mt-3 text-muted small text-center">
-          Affichage de {{ notes.length }} note(s) sur {{ filteredNotes.length }} - Page {{ currentPage }}/{{ totalPages }}
+          Affichage de {{ paginatedNotes.length }} note(s) sur {{ filteredNotes.length }} - Page {{ currentPage }}/{{ totalPages }}
         </div>
       </nav>
     </div>

@@ -1,0 +1,305 @@
+<div class="admin-project-dashboard">
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="display-6 fw-semibold" style="color: #de511a;">Dashboard Projets</h1>
+      <p class="text-muted">Suivi global des projets, budgets et consommations</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-primary" (click)="refreshData()">
+        <i class="feather icon-refresh-cw me-2"></i>Actualiser
+      </button>
+      <div class="dropdown">
+  <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+    <i class="feather icon-download me-2"></i>Exporter
+  </button>
+  <ul class="dropdown-menu">
+    <li><a class="dropdown-item" (click)="exportCSVWithClose($event)">CSV</a></li>
+    <li><a class="dropdown-item" (click)="exportPDFWithClose($event)">PDF</a></li>
+  </ul>
+</div>
+    </div>
+  </div>
+
+  <!-- Filtre Période (ligne dédiée) -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row">
+        <div class="col-12">
+          <label class="form-label fw-semibold mb-2">📅 Période d'activité</label>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="btn-group segmented-control shadow-sm" role="group">
+              <button *ngFor="let opt of dateRangeOptions" 
+                      type="button" 
+                      class="btn btn-sm" 
+                      [class.active]="selectedDateRange === opt.value"
+                      (click)="filterForm.get('range')?.setValue(opt.value)">
+                {{ opt.label }}
+              </button>
+            </div>
+            <div class="custom-date-range" [class.show]="showCustomDatePicker">
+              <div class="d-flex gap-2 align-items-center">
+                <div class="date-input-wrapper">
+                  <i class="bi bi-calendar3 me-1"></i>
+                  <input type="date" class="form-control form-control-sm" 
+                         [value]="customDateRange.start | date:'yyyy-MM-dd'"
+                         (change)="setCustomStartDate($any($event.target).value)" />
+                </div>
+                <span class="text-muted">→</span>
+                <div class="date-input-wrapper">
+                  <i class="bi bi-calendar3 me-1"></i>
+                  <input type="date" class="form-control form-control-sm"
+                         [value]="customDateRange.end | date:'yyyy-MM-dd'"
+                         (change)="setCustomEndDate($any($event.target).value)" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <small class="text-muted d-block mt-1">Seuls les projets ayant eu au moins une note de frais pendant cette période seront affichés.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Cartes KPI -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 bg-primary bg-opacity-10">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <div>
+              <h6 class="text-muted mb-1">Total projets</h6>
+              <h3 class="fw-bold mb-0">{{ filteredProjects.length }}</h3>
+            </div>
+            <i class="feather icon-briefcase display-6 text-primary opacity-50"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 bg-success bg-opacity-10">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <div>
+              <h6 class="text-muted mb-1">Budget total</h6>
+              <h3 class="fw-bold mb-0">{{ formatAmount(totalBudget) }} {{ currentCurrency?.symbol }}</h3>
+            </div>
+            <i class="feather icon-dollar-sign display-6 text-success opacity-50"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 bg-warning bg-opacity-10">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <div>
+              <h6 class="text-muted mb-1">Consommation totale</h6>
+              <h3 class="fw-bold mb-0">{{ formatAmount(totalConsumed) }} {{ currentCurrency?.symbol }}</h3>
+            </div>
+            <i class="feather icon-pie-chart display-6 text-warning opacity-50"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 bg-danger bg-opacity-10">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <div>
+              <h6 class="text-muted mb-1">Projets critiques</h6>
+              <h3 class="fw-bold mb-0">{{ criticalProjectsCount }}</h3>
+            </div>
+            <i class="feather icon-alert-triangle display-6 text-danger opacity-50"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Autres filtres (statut, seuil, recherche, reset) -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small">Statut projet</label>
+          <select class="form-select form-select-sm" [(ngModel)]="statusFilter" (change)="applyFilters()">
+            <option value="ALL">Tous</option>
+            <option value="ACTIF">Actif</option>
+            <option value="INACTIF">Inactif</option>
+            <option value="CLOTURE">Clôturé</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small">Seuil critique (%)</label>
+          <input type="number" class="form-control form-control-sm" [(ngModel)]="criticalThreshold" (change)="applyFilters()" min="0" max="100">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Recherche</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="feather icon-search"></i></span>
+            <input type="text" class="form-control form-control-sm" placeholder="Nom, code..." [(ngModel)]="searchTerm" (input)="applyFilters()">
+          </div>
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-sm btn-outline-secondary w-100" (click)="resetFilters()">
+            <i class="feather icon-x me-1"></i>Réinitialiser
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tableau des projets -->
+  <div class="card border-0 shadow-sm mb-5">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th><th>Nom</th><th>Code</th><th>Statut</th>
+              <th>Budget</th><th>Consommé</th><th>Reste</th><th>Usage</th>
+              <th>Employés</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let project of filteredProjects"
+                [class.table-danger]="project.usage >= 100"
+                [class.table-warning]="project.usage >= criticalThreshold && project.usage < 100">
+              <td class="fw-semibold">{{ project.id }}</td>
+              <td>
+                <a href="javascript:void(0)" (click)="viewProjectDetails(project)" class="text-decoration-none fw-medium">
+                  {{ project.name }}
+                </a>
+              </td>
+              <td><span class="badge bg-light text-dark">{{ project.code }}</span></td>
+              <td>
+                <span class="badge" [ngClass]="getStatusBadgeClass(project.status)">
+                  {{ getStatusLabel(project.status) }}
+                </span>
+              </td>
+              <td>{{ formatAmount(project.budget) }} {{ currentCurrency?.symbol }}</td>
+              <td>{{ formatAmount(project.totalExpenses) }} {{ currentCurrency?.symbol }}</td>
+              <td [class.text-danger]="project.remaining < 0" [class.text-success]="project.remaining >= 0">
+                {{ formatAmount(project.remaining) }} {{ currentCurrency?.symbol }}
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress" style="width: 80px; height: 6px;">
+                    <div class="progress-bar" 
+                         [ngClass]="{
+                           'bg-danger': project.usage >= 100,
+                           'bg-warning': project.usage >= criticalThreshold && project.usage < 100,
+                           'bg-success': project.usage < criticalThreshold
+                         }"
+                         [style.width.%]="project.usage > 100 ? 100 : project.usage">
+                    </div>
+                  </div>
+                  <span class="small fw-bold">{{ project.usage | number:'1.0-0' }}%</span>
+                </div>
+              </td>
+              <td>
+                <button class="btn btn-sm btn-outline-info" (click)="showEmployeeConsumption(project)" title="Consommation par employé">
+                  <i class="feather icon-users"></i> {{ project.employeeCount }}
+                </button>
+              </td>
+              <td>
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-primary" (click)="viewProjectDetails(project)" title="Détails">
+                    <i class="feather icon-eye"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="filteredProjects.length === 0 && !loading">
+              <td colspan="10" class="text-center py-5 text-muted">Aucun projet trouvé pour cette période</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphiques : Dépenses par catégorie (basés sur la période sélectionnée) -->
+  <div class="row mb-4">
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white fw-semibold">Dépenses par catégorie (nombre) - période</div>
+        <div class="card-body" style="height: 320px;">
+          <canvas #pieChart baseChart [data]="pieChartData" [options]="pieChartOptions" [type]="pieChartType"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white fw-semibold">Dépenses par catégorie (montant) - période</div>
+        <div class="card-body" style="height: 320px;">
+          <canvas #barChart baseChart [data]="barChartData" [options]="barChartOptions" [type]="barChartType"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget vs Dépenses (Top 6 projets) avec filtre employé -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-semibold">Comparaison Budget / Dépenses (Top 6 projets)</span>
+      <div class="d-flex align-items-center gap-2">
+        <label class="form-label mb-0 small">Filtrer par employé :</label>
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="selectedEmployeeForChart" (change)="onEmployeeForChartChange()">
+          <option *ngFor="let emp of employeeList" [value]="emp.id">{{ emp.name }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="card-body" style="height: 400px;">
+      <canvas #budgetChart baseChart [data]="budgetChartData" [options]="budgetChartOptions" [type]="budgetChartType"></canvas>
+    </div>
+  </div>
+
+  <!-- Modales et popups (inchangés) -->
+  <div class="modal fade" id="employeeConsumptionModal" tabindex="-1" [class.show]="showEmployeeModal"
+       [style.display]="showEmployeeModal ? 'block' : 'none'" style="z-index: 1050;">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light">
+          <h5 class="modal-title fw-semibold">
+            <i class="feather icon-users me-2" style="color: #de511a;"></i>
+            Consommation par employé - {{ selectedProjectForEmployees?.name || 'Détail' }}
+          </h5>
+          <button type="button" class="btn-close" (click)="closeEmployeeModal()"></button>
+        </div>
+        <div class="modal-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead class="table-light">
+                <tr><th>Employé</th><th>Montant total</th><th>Nombre notes</th><th>% du budget projet</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let emp of employeeConsumptionList">
+                  <td><a href="javascript:void(0)" (click)="viewEmployeeDetails(emp.employeeId)">{{ emp.employeeName || emp.employeeId }}</a></td>
+                  <td class="fw-medium">{{ formatAmount(emp.totalAmount) }} {{ currentCurrency?.symbol }}</td>
+                  <td>{{ emp.noteCount }}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress" style="width: 100px; height: 6px;">
+                        <div class="progress-bar bg-info" [style.width.%]="emp.percentageOfBudget"></div>
+                      </div>
+                      <span class="small">{{ emp.percentageOfBudget }}%</span>
+                    </div>
+                  </td>
+                </tr>
+                <tr *ngIf="employeeConsumptionList.length === 0"><td colspan="5" class="text-center py-4 text-muted">Aucune consommation</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="closeEmployeeModal()">Fermer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" *ngIf="showEmployeeModal" (click)="closeEmployeeModal()"></div>
+
+  <app-project-details-popup *ngIf="selectedProject && showProjectDetails" [project]="selectedProject" [show]="showProjectDetails" [currencySymbol]="currentCurrency?.symbol || 'TND'" (close)="closeProjectDetails()"></app-project-details-popup>
+  <app-user-details-modal *ngIf="selectedUser && showUserDetails" [user]="selectedUser" (close)="closeUserModal()"></app-user-details-modal>
+</div>

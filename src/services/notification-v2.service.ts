@@ -280,14 +280,21 @@ export class NotificationServiceV2 {
   }
   
   getIcon(notification: NotificationV2): string {
-    const icons: Record<string, string> = {
-      'EXPENSE_APPROVED': 'bi-check-circle-fill text-success',
-      'EXPENSE_REJECTED': 'bi-x-circle-fill text-danger',
-      'EXPENSE_REIMBURSED': 'bi-cash-stack text-info',
-      'EXPENSE_PENDING': 'bi-clock-fill text-warning',
-      'DOCUMENTS_MISSING': 'bi-file-earmark-excel-fill text-danger',
-      'SYSTEM_ALERT': 'bi-exclamation-triangle-fill text-warning'
-    };
-    return icons[notification.type] || 'bi-bell-fill text-primary';
-  }
+  const icons: Record<string, string> = {
+    'EXPENSE_CREATED': 'bi-plus-circle-fill text-success',
+    'EXPENSE_APPROVED': 'bi-check-circle-fill text-success',
+    'EXPENSE_REJECTED': 'bi-x-circle-fill text-danger',
+    'EXPENSE_REIMBURSED': 'bi-cash-stack text-info',
+    'EXPENSE_PENDING': 'bi-clock-fill text-warning',
+    'DOCUMENTS_MISSING': 'bi-file-earmark-excel-fill text-danger',
+    'SYSTEM_ALERT': 'bi-exclamation-triangle-fill text-warning',
+    'BUDGET_LIMIT_EXCEEDED': 'bi-graph-up text-warning',
+    'CATEGORY_LIMIT_EXCEEDED': 'bi-bar-chart-steps text-warning',
+    'NOTES_READY_FOR_REIMBURSEMENT': 'bi-inbox-fill text-info',
+    'EXPENSE_VALIDATED_BY_MANAGER': 'bi-check2-all text-success',
+    'EXPENSE_VALIDATED_BY_ADMIN': 'bi-check2-square text-primary',
+    'INTERNAL_NOTE_ADDED': 'bi-chat-text-fill text-secondary'   // ← AJOUT
+  };
+  return icons[notification.type] || 'bi-bell-fill text-primary';
+}
 }

@@ -1086,7 +1086,8 @@ $transition: all 0.2s ease;
 // ==============================================
 // 2. GLOBAL & RESET
 // ==============================================
-* {
+.dashboard-content,
+.dashboard-page {
   font-family: 'Inter', sans-serif;
 }
 
@@ -1118,7 +1119,6 @@ $transition: all 0.2s ease;
     }
   }
 }
-
 // ==============================================
 // 4. CARTES EN GLASSMORPHISM
 // ==============================================

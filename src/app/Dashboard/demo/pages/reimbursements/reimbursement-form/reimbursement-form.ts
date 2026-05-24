@@ -80,7 +80,8 @@ export class ReimbursementFormComponent implements OnInit {
   showRejectModal: boolean = false;
   rejectComment: string = '';
   isRejecting: boolean = false;
-
+  projectRemainingBudget: number = 0;   // budget restant (récupéré de l'API)
+  budgetExceeded: boolean = false;      // true si total à rembourser > budget restant
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -144,6 +145,7 @@ export class ReimbursementFormComponent implements OnInit {
           next: (lines: any) => {
             this.lines = lines as ExpenseLine[];
             this.loadLimits();
+            this.loadProjectRemainingBudget();   // ← ajouter
           },
           error: (err) => {
             console.error('❌ Erreur chargement lignes:', err);
@@ -171,6 +173,7 @@ export class ReimbursementFormComponent implements OnInit {
             comment: ''
           };
         });
+        this.updateBudgetExceeded();   // ← AJOUTER ICI (avant loading = false)
         this.loading = false;
       },
       error: (err) => {
@@ -180,14 +183,15 @@ export class ReimbursementFormComponent implements OnInit {
       }
     });
   }
-
-  onLineChange(lineId: number, amount: number | null, comment: string): void {
-    this.lineReimbursements[lineId] = {
-      lineId,
-      reimbursedAmount: amount,
-      comment
-    };
+goToProjectBudget(): void {
+  if (this.note?.projectId) {
+    this.router.navigate(['/dashboard/projects-dashboard']);
   }
+}
+  onLineChange(lineId: number, amount: number | null, comment: string): void {
+  this.lineReimbursements[lineId] = { lineId, reimbursedAmount: amount, comment };
+  this.updateBudgetExceeded();   // ← AJOUTER CETTE LIGNE
+}
 
   // ==================== CALCULS POUR LE BASCULEMENT ====================
   get totalReimbursedAmount(): number {
@@ -570,5 +574,27 @@ onOpenReceipt(line: ExpenseLine, filePath: string): void {
       error: (err) => console.error('Erreur téléchargement justificatif:', err)
     });
   }
+}
+private loadProjectRemainingBudget(): void {
+  if (!this.note?.projectId) {
+    console.warn('Pas de projectId, budget restant non chargé');
+    return;
+  }
+  console.log('Chargement budget restant pour projet', this.note.projectId);
+  this.projectService.getProjectRemainingBudget(this.note.projectId).subscribe({
+    next: (remaining) => {
+      console.log('Budget restant reçu:', remaining);
+      this.projectRemainingBudget = remaining;
+      this.updateBudgetExceeded();
+    },
+    error: (err) => {
+      console.error('Erreur chargement budget restant:', err);
+      this.projectRemainingBudget = -1; // valeur impossible pour indiquer erreur
+      this.updateBudgetExceeded();
+    }
+  });
+}
+private updateBudgetExceeded(): void {
+  this.budgetExceeded = (this.totalReimbursedAmount > this.projectRemainingBudget);
 }
 }

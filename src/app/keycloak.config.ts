@@ -9,8 +9,9 @@ import {
   UserActivityService
 } from 'keycloak-angular';
 
-const localhostCondition = createInterceptorCondition<IncludeBearerTokenCondition>({
-  urlPattern: /^(http:\/\/localhost:8888)(\/.*)?$/i
+const gatewayCondition = createInterceptorCondition<IncludeBearerTokenCondition>({
+  // Match localhost (dev) OR gateway (Docker) OR any hostname on port 8888
+  urlPattern: /^(http:\/\/(localhost|gateway):8888)(\/.*)?$/i
 });
 
 export const provideKeycloakAngular = () =>
@@ -39,7 +40,7 @@ export const provideKeycloakAngular = () =>
       UserActivityService,
       {
         provide: INCLUDE_BEARER_TOKEN_INTERCEPTOR_CONFIG,
-        useValue: [localhostCondition]
+        useValue: [gatewayCondition]
       }
     ]
   });

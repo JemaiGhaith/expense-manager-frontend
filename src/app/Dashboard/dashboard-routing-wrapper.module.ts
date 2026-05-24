@@ -37,7 +37,7 @@ const routes: Routes = [
         loadComponent: () => import('./demo/other/sample-page/sample-page.component').then(c => c.SamplePageComponent)
       },
 {
-        path: 'dashboard',
+        path: '',
         loadComponent: () => import('./demo/pages/admin-dashboard/admin-dashboard').then(c => c.AdminDashboard)
       },
       // ✅ GESTION DES REMBOURSEMENTS
@@ -98,8 +98,17 @@ const routes: Routes = [
       {
         path: 'admin-profile',
         loadComponent: () => import('./demo/pages/admin-profile/admin-profile').then(c => c.AdminProfileComponent)
-      }
-    ]
+      },
+      {
+        path: 'notifications',
+        loadComponent: () => import('./theme/layout/admin/nav-bar/nav-right/admin-notification-history/admin-notification-history')
+          .then(c => c.AdminNotificationHistoryComponent)
+      },
+      {
+        path: 'projects-dashboard',
+        loadComponent: () => import('./demo/pages/admin-project-dashboard/admin-project-dashboard')
+          .then(c => c.AdminProjectDashboardComponent)
+      },    ]
   },
 
   // Routes pour Guest (sans navigation)
