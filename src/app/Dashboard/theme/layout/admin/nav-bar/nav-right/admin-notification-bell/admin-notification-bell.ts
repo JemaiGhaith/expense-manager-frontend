@@ -1,16 +1,16 @@
-import { Component, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { NotificationServiceV2, NotificationV2 } from '../../../../../../../../services/notification-v2.service';
-import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdown, NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-admin-notification-bell',
   standalone: true,
   imports: [CommonModule, RouterModule, NgbDropdownModule],
   template: `
-<div class="dropdown" ngbDropdown (openChange)="onDropdownOpen($event)">
+<div class="dropdown" ngbDropdown #dropdown="ngbDropdown" (openChange)="onDropdownOpen($event)">
 
   <!-- 🔔 BELL -->
   <a ngbDropdownToggle href="javascript:" class="nav-link p-0 position-relative">
@@ -24,11 +24,16 @@ import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
   <div ngbDropdownMenu class="dropdown-menu dropdown-menu-end notification p-0 fixed-position">
     <div class="notification-panel" (click)="$event.stopPropagation()">
       <div class="notification-header">
-        <h5><i class="bi bi-bell me-2"></i>Notifications</h5>
-        <button *ngIf="unreadCount > 0" class="btn-mark-all" (click)="markAllAsRead()">
-          Tout marquer comme lu
-        </button>
-      </div>
+  <h5><i class="bi bi-bell me-2"></i>Notifications</h5>
+  <div class="header-actions">
+    <button *ngIf="unreadCount > 0" class="btn-mark-all" (click)="markAllAsRead()">
+      Tout marquer comme lu
+    </button>
+    <button class="btn-view-all" (click)="viewAllNotifications()">
+      Voir tous
+    </button>
+  </div>
+</div>
 
       <div class="notification-list">
         <div *ngIf="loading" class="empty-state">Chargement...</div>
@@ -428,12 +433,28 @@ styles: [`
   /* Smooth animation */
   .dropdown-menu {
     transition: opacity 0.2s ease;
-  }
+  }.btn-view-all {
+  background: none;
+  border: none;
+  color: #0d6efd;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s ease;
+  margin-left: 12px;
+}
+
+.btn-view-all:hover {
+  text-decoration: underline;
+  color: #0a58ca;
+}
+
 `]
 })
 export class AdminNotificationBellComponent implements OnInit, OnDestroy {
   notificationV2 = inject(NotificationServiceV2);
   private router = inject(Router);
+  @ViewChild('dropdown') dropdown!: NgbDropdown;
 
   notifications: NotificationV2[] = [];
   unreadCount = 0;
@@ -553,4 +574,8 @@ export class AdminNotificationBellComponent implements OnInit, OnDestroy {
       });
     }
   }
+  viewAllNotifications(): void {
+  this.dropdown?.close();
+  this.router.navigate(['/dashboard/notifications']);  // ← ajout de /dashboard
+}
 }

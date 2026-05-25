@@ -1,0 +1,201 @@
+.admin-dashboard-container {
+  padding: 1.5rem;
+  background-color: #f8f9fc;
+  min-height: 100vh;
+
+  .card {
+    border-radius: 0.75rem;
+    border: none;
+  }
+
+  .table > :not(caption) > * > * {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .progress {
+    border-radius: 10px;
+    background-color: #e9ecef;
+  }
+
+  .modal.show {
+    display: block;
+    background-color: rgba(0,0,0,0.5);
+  }
+  .modal-backdrop {
+    z-index: 1040;
+  }
+}.admin-project-dashboard {
+  padding: 1.5rem;
+  background-color: #f8f9fa;
+  min-height: 100vh;
+
+  .card {
+    border-radius: 0.75rem;
+    border: none;
+  }
+
+  .table > :not(caption) > * > * {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .progress {
+    background-color: #e9ecef;
+    border-radius: 10px;
+  }
+
+  .modal.show {
+    display: block;
+    background-color: rgba(0,0,0,0.5);
+  }
+  .modal-backdrop {
+    z-index: 1040;
+  }
+}.admin-project-dashboard {
+  padding: 1.5rem;
+  background-color: #f8f9fa;
+  min-height: 100vh;
+
+  .table-danger td,
+  .table-danger th {
+    background-color: #f8d7da !important;
+  }
+
+  .table-warning td,
+  .table-warning th {
+    background-color: #fff3cd !important;
+  }
+
+  .progress {
+    background-color: #e9ecef;
+    border-radius: 10px;
+  }
+
+  .modal.show {
+    display: block;
+    background-color: rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-backdrop {
+    z-index: 1040;
+  }
+
+  // Styles pour le sélecteur de période
+  .segmented-control {
+    .btn {
+      background-color: #f8f9fa;
+      border: 1px solid #dee2e6;
+      color: #495057;
+      &.active {
+        background-color: #de511a;
+        border-color: #de511a;
+        color: white;
+      }
+      &:first-child {
+        border-top-left-radius: 0.375rem;
+        border-bottom-left-radius: 0.375rem;
+      }
+      &:last-child {
+        border-top-right-radius: 0.375rem;
+        border-bottom-right-radius: 0.375rem;
+      }
+    }
+  }
+  .custom-date-range {
+    display: none;
+    margin-top: 0.5rem;
+    &.show {
+      display: block;
+    }
+    .date-input-wrapper {
+      background: white;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      border: 1px solid #dee2e6;
+    }
+    input {
+      border: none;
+      outline: none;
+      padding: 0.2rem;
+      width: 130px;
+    }
+  }
+}.admin-project-dashboard {
+  padding: 1.5rem;
+  background-color: #f8f9fa;
+  min-height: 100vh;
+
+  .card {
+    border-radius: 0.75rem;
+    border: none;
+  }
+
+  .table > :not(caption) > * > * {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .table-danger td,
+  .table-danger th {
+    background-color: #f8d7da !important;
+  }
+
+  .table-warning td,
+  .table-warning th {
+    background-color: #fff3cd !important;
+  }
+
+  .progress {
+    background-color: #e9ecef;
+    border-radius: 10px;
+  }
+
+  .modal.show {
+    display: block;
+    background-color: rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-backdrop {
+    z-index: 1040;
+  }
+
+  // Styles pour le sélecteur de période
+  .segmented-control {
+    .btn {
+      background-color: #f8f9fa;
+      border: 1px solid #dee2e6;
+      color: #495057;
+      &.active {
+        background-color: #de511a;
+        border-color: #de511a;
+        color: white;
+      }
+      &:first-child {
+        border-top-left-radius: 0.375rem;
+        border-bottom-left-radius: 0.375rem;
+      }
+      &:last-child {
+        border-top-right-radius: 0.375rem;
+        border-bottom-right-radius: 0.375rem;
+      }
+    }
+  }
+
+  .custom-date-range {
+    display: none;
+    margin-top: 0.5rem;
+    &.show {
+      display: block;
+    }
+    .date-input-wrapper {
+      background: white;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      border: 1px solid #dee2e6;
+    }
+    input {
+      border: none;
+      outline: none;
+      padding: 0.2rem;
+      width: 130px;
+    }
+  }
+}

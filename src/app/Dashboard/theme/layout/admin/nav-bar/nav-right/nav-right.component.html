@@ -69,15 +69,26 @@
 
   
 
-  <!-- MAIL -->
-  <li (click)="this.visibleUserList = !this.visibleUserList">
-    <div class="dropdown">
-      <a href="javascript:" class="displayChatbox dropdown-toggle">
-        <i class="icon feather icon-mail" title="Mail InBox"></i>
-        <span class="badge bg-success"><span class="sr-only"></span></span>
-      </a>
-    </div>
-  </li>
+  <!-- MAIL (bouton pour ouvrir le chat) -->
+<!-- MAIL (bouton pour ouvrir le chat) -->
+<li (click)="showChatPanel = !showChatPanel">
+  <div class="dropdown">
+    <a href="javascript:" class="displayChatbox dropdown-toggle">
+      <i class="icon feather icon-mail" title="Mail InBox"></i>
+      
+      <!-- Badge vert clignotant UNIQUEMENT s'il y a des messages non lus -->
+      <span *ngIf="unreadChatCount > 0" class="badge bg-success blinking-badge">
+        {{ unreadChatCount }}
+        <span class="sr-only">messages non lus</span>
+      </span>
+    </a>
+  </div>
+</li>
+
+<!-- Le panneau de chat unique -->
+@if (showChatPanel) {
+  <app-chat-panel (close)="showChatPanel = false"></app-chat-panel>
+}
 
   <!-- USER PROFILE -->
   <li>
@@ -150,32 +161,7 @@
 
 </ul>
 
-@if (visibleUserList) {
-  <section class="header-user-list" [ngClass]="{ open: visibleUserList }" [@slideInOutLeft]>
-    <app-chat-user-list
-      (ChatToggle)="onChatToggle($event)"
-      (ChatCollapse)="this.visibleUserList = !this.visibleUserList; this.chatMessage = false"
-    />
-  </section>
-}
-@if (chatMessage) {
-  <section class="header-chat" [ngClass]="{ open: chatMessage }" [@slideInOutLeft]>
-    <app-chat-msg (ChatToggle)="this.chatMessage = !this.chatMessage" [friendId]="friendId" />
-  </section>
-}
-@if (visibleUserList) {
-  <section class="header-user-list" [ngClass]="{ open: visibleUserList }" [@slideInOutRight]>
-    <app-chat-user-list
-      (ChatToggle)="onChatToggle($event)"
-      (ChatCollapse)="this.visibleUserList = !this.visibleUserList; this.chatMessage = false"
-    />
-  </section>
-}
-@if (chatMessage) {
-  <section class="header-chat" [ngClass]="{ open: chatMessage }" [@slideInOutRight]>
-    <app-chat-msg (ChatToggle)="this.chatMessage = !this.chatMessage" [friendId]="friendId" />
-  </section>
-}
+
 
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">

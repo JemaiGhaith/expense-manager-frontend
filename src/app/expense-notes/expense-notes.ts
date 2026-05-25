@@ -147,14 +147,15 @@ budgetsLoaded = false;
   projectExpenseTotals: Map<number, number> = new Map();
   loadingBudgets: boolean = false;
   duplicateAlertsMap: Map<number, number> = new Map();
-  
+  private budgetsLoadingPromise: Promise<void> | null = null;
+
   // ⭐ NOUVEAU: Pour la prédiction de validation
   validationPrediction: any = null;
   projectValidatedTotals: Map<number, number> = new Map();
   isValidating = false;   // ← AJOUTER
   isRejecting = false;
   pendingHighlightId: number | null = null;
-
+  projectGlobalTotals: Map<number, number> = new Map();
     // À côté des autres filtres
   filteredEmployeeId: string | null = null;
   filteredEmployeeName: string | null = null;
@@ -169,6 +170,51 @@ budgetsLoaded = false;
     const budget = this.projectBudgets.get(Number(note.projectId));
     return budget ? (note.totalAmount || 0) > budget : false;
   }
+async loadBudgetsAsync(): Promise<void> {
+  if (this.budgetsLoaded) return;
+  if (this.budgetsLoadingPromise) return this.budgetsLoadingPromise;
+
+  this.budgetsLoadingPromise = new Promise((resolve) => {
+    const projectIds = [...new Set(this.allNotes.map(n => Number(n.projectId)).filter(id => id && !isNaN(id)))];
+    if (projectIds.length === 0) {
+      this.budgetsLoaded = true;
+      this.computeEmployeeProjectStats();
+      resolve();
+      return;
+    }
+
+    let completed = 0;
+    projectIds.forEach(projectId => {
+      this.projectService.getProjectById(projectId).subscribe({
+        next: (project) => {
+          if (project.budget) this.projectBudgets.set(projectId, project.budget);
+          completed++;
+          if (completed === projectIds.length) {
+            this.budgetsLoaded = true;
+            this.recalculateProjectTotals();
+            this.getCriticalProjects();
+            this.computeEmployeeProjectStats();
+            this.computeGlobalCriticalProjects();
+            resolve();
+          }
+        },
+        error: (err) => {
+          console.error(`Erreur budget projet ${projectId}:`, err);
+          completed++;
+          if (completed === projectIds.length) {
+            this.budgetsLoaded = true;
+            this.recalculateProjectTotals();
+            this.getCriticalProjects();
+            this.computeEmployeeProjectStats();
+            this.computeGlobalCriticalProjects();
+            resolve();
+          }
+        }
+      });
+    });
+  });
+  return this.budgetsLoadingPromise;
+}
 
  projectTotalExceedsBudget(projectId: number): boolean {
   const budget = this.projectBudgets.get(projectId);
@@ -224,7 +270,7 @@ getBudgetAlertLevel(projectId: number): 'OK' | 'WARNING' | 'CRITICAL' | 'EXCEEDE
   const budget = this.projectBudgets.get(projectId) || 0;
   
   // ⭐ Calculer le total consommé AVANT (validées + remboursées réelles)
-  const currentTotal = this.getTotalConsumedAmountForProject(projectId);
+  const currentTotal = this.getGlobalTotalConsumedForProject(projectId);
   const currentNoteAmount = note.totalAmount || 0;
   const newTotal = currentTotal + currentNoteAmount;
   
@@ -430,15 +476,22 @@ noteHasBudgetAlert(note: ExpenseNote): boolean {
     }
   }
 
-  openValidateModal(): void {
-    if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
-    
-    // ⭐ CALCULER LA PRÉDICTION AVANT D'OUVRIR LE MODAL
-    this.validationPrediction = this.willValidationExceedBudget(this.selectedNote);
-    
-    this.showValidateModal = true;
-    this.validateComment = '';
-  }
+  async openValidateModal(): Promise<void> {
+  if (!this.selectedNote || this.selectedNote.status !== ExpenseStatus.EN_ATTENTE) return;
+
+  const projectId = Number(this.selectedNote.projectId);
+  // Charge le budget du projet si nécessaire
+  await this.loadProjectBudget(projectId);
+  
+  // Recalcule les totaux globaux (tous employés)
+  this.recalculateGlobalTotals();
+  
+  // Maintenant la prédiction utilise le budget chargé
+  this.validationPrediction = this.willValidationExceedBudget(this.selectedNote);
+  
+  this.showValidateModal = true;
+  this.validateComment = '';
+}
 
   closeValidateModal(): void {
     this.showValidateModal = false;
@@ -486,6 +539,11 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
     this.selectedNote = updatedNote;
     this.showSuccess('Note validée avec succès !');
     this.closeValidateModal();
+    // ✅ Rafraîchir les données budgétaires pour les alertes
+    this.recalculateGlobalTotals();      // totaux globaux (pour prédiction)
+    this.recalculateProjectTotals();     // totaux filtrés (pour alertes et stats)
+    this.getCriticalProjects();          // ← met à jour criticalProjectsList
+    this.computeEmployeeProjectStats();  // si vous voulez aussi la conso par employé
     this.applyFilters();
   }
 
@@ -1019,6 +1077,7 @@ loadNotes(): void {
       if (this.allNotes.length === 0) {
         this.expenseNotes = [];
         this.loadFilteredProjectBudgets();   // <-- Remplacer loadProjectBudgetsAndTotals()
+        this.recalculateGlobalTotals();
         setTimeout(() => this.getCriticalProjects(), 1000);
         this.applyFilters();
         this.loading = false;
@@ -1049,6 +1108,7 @@ loadNotes(): void {
           // ⭐ CHARGER LES MONTANTS REMBOURSÉS
           this.loadReimbursedAmounts().then(() => {
           this.loadFilteredProjectBudgets();   // charge budgets une fois
+          this.recalculateGlobalTotals();
           this.applyFilters();
           this.loading = false;
           this.applyHighlightAfterLoad();
@@ -1387,6 +1447,7 @@ rejectNote(): void {
       this.selectedNote = updatedNote;
       this.showSuccess('Note refusée avec succès');
       this.closeRejectModal();
+      this.recalculateGlobalTotals();
       this.applyFilters();
       this.isRejecting = false;
     },
@@ -1836,5 +1897,46 @@ computeGlobalCriticalProjects(): void {
   });
   
   this.globalCriticalProjectsList = criticalProjects.sort((a, b) => b.usage - a.usage);
+}
+/**
+ * Calcule les totaux consommés TOUS EMPLOYÉS pour chaque projet.
+ * Utilisé uniquement pour la prédiction de validation.
+ */
+recalculateGlobalTotals(): void {
+  this.projectGlobalTotals.clear();
+  this.allNotes.forEach(note => {
+    if (!note.projectId) return;
+    const projectId = Number(note.projectId);
+    if (note.status === ExpenseStatus.VALIDEE || note.status === ExpenseStatus.REMBOURSEE) {
+      let amount = note.totalAmount || 0;
+      if (note.status === ExpenseStatus.REMBOURSEE) {
+        const reimbursedAmount = this.getReimbursedAmountForNote(note.id!);
+        amount = reimbursedAmount > 0 ? reimbursedAmount : amount;
+      }
+      const current = this.projectGlobalTotals.get(projectId) || 0;
+      this.projectGlobalTotals.set(projectId, current + amount);
+    }
+  });
+  console.log('🌍 Totaux globaux:', this.projectGlobalTotals);
+}
+getGlobalTotalConsumedForProject(projectId: number): number {
+  return this.projectGlobalTotals.get(projectId) || 0;
+}
+  async loadProjectBudget(projectId: number): Promise<void> {
+  if (this.projectBudgets.has(projectId)) return;
+  return new Promise((resolve) => {
+    this.projectService.getProjectById(projectId).subscribe({
+      next: (project) => {
+        if (project.budget) {
+          this.projectBudgets.set(projectId, project.budget);
+        }
+        resolve();
+      },
+      error: (err) => {
+        console.error(`Erreur chargement budget projet ${projectId}:`, err);
+        resolve();
+      }
+    });
+  });
 }
 }

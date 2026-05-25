@@ -11,9 +11,11 @@
     <nav id="navmenu" class="navmenu">
       <ul>
         <li><a [routerLink]="['/employee-home']">Accueil</a></li>
-        <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']" class="active">Mes notes de frais</a></li>
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
-        <li><a [routerLink]="['/rules']">Règles de remboursement</a></li>
+        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
+
+        <li><a [routerLink]="['/employee-rules']" >Règles de remboursement</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>

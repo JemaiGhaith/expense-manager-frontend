@@ -5,6 +5,7 @@ import { RouterModule, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { NotificationServiceV2, NotificationV2 } from '../../services/notification-v2.service';
 import { CurrencyService } from '../../services/currency.service';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-notification-bell',
@@ -444,6 +445,7 @@ import { CurrencyService } from '../../services/currency.service';
         max-width: none;
       }
     }
+      
   `]
 })
 export class NotificationBellComponent implements OnInit, OnDestroy {
@@ -451,6 +453,7 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private currencyService = inject(CurrencyService);
   private cdr = inject(ChangeDetectorRef);
+  private authService = inject(AuthService);
 
   notifications: NotificationV2[] = [];
   unreadCount: number = 0;
@@ -595,12 +598,54 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
 
   // ========== ACTIONS ==========
 
+    /**
+   * Navigation centralisée vers la note selon le rôle
+   */
+  private navigateToExpense(expenseId: number): void {
+    // Déterminer le rôle principal
+    if (this.authService.hasRole('EMPLOYEE')) {
+      // Employé → sa propre liste avec highlight
+      this.router.navigate(['/Myexpense-notes'], {
+        queryParams: { highlight: expenseId, scrollTo: expenseId }
+      });
+    } else if (this.authService.hasRole('MANAGER')) {
+      // Manager → vue manager avec highlight
+      this.router.navigate(['/expense-notes'], {
+        queryParams: { highlight: expenseId, scrollTo: expenseId }
+      });
+    } else {
+      // Fallback (admin, etc.) → on évite l’erreur
+      console.warn('Rôle non supporté pour la redirection', this.authService.getUserRoles());
+      this.router.navigate(['/']);
+    }
+  }
+
+  /**
+   * Action "Voir la note" depuis le bouton dédié
+   */
   viewExpense(event: Event, expenseId: number): void {
     event.stopPropagation();
     this.closePanel();
-    this.router.navigate(['/expense-notes'], {
-      queryParams: { highlight: expenseId, scrollTo: expenseId }
-    });
+    this.navigateToExpense(expenseId);
+  }
+
+  /**
+   * Clic sur toute la notification
+   */
+  onClick(notification: NotificationV2): void {
+    const expenseId = this.getExpenseId(notification);
+    if (expenseId) {
+      if (!notification.read) {
+        this.notificationV2.markAsRead(notification.id).subscribe();
+      }
+      this.closePanel();
+      this.navigateToExpense(expenseId);
+    } else {
+      if (!notification.read) {
+        this.markAsRead(notification.id, new Event('click'));
+      }
+      this.closePanel();
+    }
   }
 
   markAsRead(id: string, event: Event): void {
@@ -626,22 +671,6 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
       this.notifications = this.notifications.filter(n => n.id !== id);
       this.updateUnreadCount();
     });
-  }
-
-  onClick(notification: NotificationV2): void {
-    const expenseId = this.getExpenseId(notification);
-    if (expenseId) {
-      if (!notification.read) {
-        this.notificationV2.markAsRead(notification.id).subscribe();
-      }
-      this.closePanel();
-      this.router.navigate(['/manager/expenses', expenseId]);
-    } else {
-      if (!notification.read) {
-        this.markAsRead(notification.id, new Event('click'));
-      }
-      this.closePanel();
-    }
   }
 
   @HostListener('document:click', ['$event'])
