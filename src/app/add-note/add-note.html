@@ -328,7 +328,7 @@
                           <div *ngIf="isExtractingFields && getLineFile(i)" class="mt-3 p-2 rounded-2 border border-info bg-info bg-opacity-10">
                             <div class="d-flex align-items-center gap-2 text-info">
                               <span class="spinner-border spinner-border-sm"></span>
-                              <small><i class="bi bi-magic me-1"></i> 3. L'IA analyse votre document et remplit les champs...</small>
+                              <small><i ></i> Remplissage des champs en cours ...</small>
                             </div>
                           </div>
 
@@ -652,7 +652,7 @@
               </div>
 
               <!-- ===== BOUTON DE TEST ===== -->
-              <div class="row mt-3">
+              <!-- <div class="row mt-3">
                 <div class="col-12">
                   <button type="button" class="btn btn-outline-info me-2" 
                           (click)="testAccordComparison()" 
@@ -660,7 +660,7 @@
                     <i class="bi bi-bug me-1"></i> Tester la cohérence Accord / Formulaire
                   </button>
                 </div>
-              </div>
+              </div> -->
 
               <!-- ===== RÉSULTATS DE L'ANALYSE ===== -->
               <div class="row mt-4" *ngIf="accordAnomalies.length > 0 || accordVsFormAnomalies.length > 0 || formAnomalies.length > 0">

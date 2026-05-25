@@ -45,7 +45,7 @@ export const NavigationItems: NavigationItem[] = [
     children: [
        {
         id: 'validated-notes',
-        title: 'Notes à rembourser',
+        title: 'Notes à traiter',
         type: 'item',
         url: '/dashboard/validated-notes',
         icon: 'feather icon-check-circle',

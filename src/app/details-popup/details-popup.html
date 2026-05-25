@@ -151,9 +151,29 @@
             </div>
           </div>
         </div>
+ <!-- Alertes budget / anomalies professionnelles -->
+          <div *ngIf="note && note.projectId && (isManager || isAdmin)">
+            <div *ngIf="note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" class="alert-budget mb-3">
+              <div class="alert-budget__icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+              </div>
+              <div class="alert-budget__content">
+                <div class="alert-budget__title">Dépassement de budget</div>
+                <div class="alert-budget__message">
+                  Montant : <strong>{{ note.totalAmount | number:'1.2-2' }} TND</strong>
+                  / Budget : <strong>{{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND</strong>
+                  <span class="alert-budget__excess">(+{{ (note.totalAmount - getProjectBudget(Number(note.projectId))) | number:'1.2-2' }} TND)</span>
+                </div>
+              </div>
+            </div>
+          </div>
 
         <!-- ========== BLOC CONTRÔLES AUTOMATIQUES (IA + Doublons) ========== -->
-        <div class="mb-4">
+        <div class="mb-4" *ngIf="isManager || isAdmin">
           <div class="d-flex align-items-center gap-2 mb-3"
                *ngIf="hasAiAnalysis() || duplicateAlerts.length > 0 || (note && note.totalAmount != null && note.projectId != null && note.totalAmount > getProjectBudget(Number(note.projectId))) || getAnomalyLines().length > 0">
             <i class="feather icon-zap text-muted"></i>
@@ -371,27 +391,7 @@
             </div>
           </div>
 
-          <!-- Alertes budget / anomalies professionnelles -->
-          <div *ngIf="note && note.projectId && (isManager || isAdmin)">
-            <div *ngIf="note.totalAmount && note.totalAmount > getProjectBudget(Number(note.projectId))" class="alert-budget mb-3">
-              <div class="alert-budget__icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="12" y1="8" x2="12" y2="12"/>
-                  <line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-              </div>
-              <div class="alert-budget__content">
-                <div class="alert-budget__title">Dépassement de budget</div>
-                <div class="alert-budget__message">
-                  Montant : <strong>{{ note.totalAmount | number:'1.2-2' }} TND</strong>
-                  / Budget : <strong>{{ getProjectBudget(Number(note.projectId)) | number:'1.2-2' }} TND</strong>
-                  <span class="alert-budget__excess">(+{{ (note.totalAmount - getProjectBudget(Number(note.projectId))) | number:'1.2-2' }} TND)</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
+         
           <div *ngIf="getAnomalyLines().length > 0 && (isManager || isAdmin)" class="alert-anomaly mb-3">
             <div class="alert-anomaly__icon">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -555,8 +555,8 @@
                         <span class="badge bg-warning text-dark"><i class="feather icon-alert-triangle me-1"></i>+{{ getMontantDepassement(line) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
                       </div>
                       <div class="mt-1">
-                        <span *ngIf="line['isAnomalyDepense']" class="badge bg-danger" [attr.title]="line['anomalyExpenseMessage']" style="cursor:help;"><i class="feather icon-alert-octagon me-1"></i>Anomalie</span>
-                        <span *ngIf="!line['isAnomalyDepense']" class="badge bg-success"><i class="feather icon-check me-1"></i>Normal</span>
+                        <span *ngIf="line['isAnomalyDepense' ]&& (isManager || isAdmin)" class="badge bg-danger" [attr.title]="line['anomalyExpenseMessage']" style="cursor:help;"><i class="feather icon-alert-octagon me-1"></i>Anomalie</span>
+                        <span *ngIf="!line['isAnomalyDepense']&& (isManager || isAdmin)" class="badge bg-success"><i class="feather icon-check me-1"></i>Normal</span>
                       </div>
                     </div>
                   </td>

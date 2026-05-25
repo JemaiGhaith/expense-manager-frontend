@@ -86,6 +86,7 @@
   border-radius: 20px;
   padding: 16px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  
 }
 .span-12 { grid-column: span 12; }
 .span-8 { grid-column: span 8; }
@@ -141,13 +142,15 @@
   }
 }
 
-/* ALERTES COMPACT */
 .alerts-compact {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 150px;
-  overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly; /* Répartit les alertes uniformément sur toute la hauteur */
+    gap: 4px;
+    /* Supprimez ces lignes : */
+    /* max-height: 150px; */
+    /* overflow-y: auto; */
 }
 .alert-item {
   display: flex;
