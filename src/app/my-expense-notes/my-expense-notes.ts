@@ -79,7 +79,10 @@ export class MyExpenseNotes implements OnInit {
     showLogoutConfirm: false,
     showNotifications: false 
   };
-
+// Propriétés pour le modal de suppression
+showDeleteModal = false;
+selectedNoteForDelete: any = null;
+isDeleting = false;
   constructor(
     public uiState: UiStateService,
     private route: ActivatedRoute,
@@ -548,26 +551,26 @@ applyPagination(): void {
   this.paginatedNotes = this.filteredNotes.slice(start, start + this.itemsPerPage);
   this.cdr.detectChanges();  // Force la mise à jour immédiate du DOM
 }
-  goToPage(page: number): void {
+ goToPage(page: number): void {
     if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-      this.updatePaginatedNotes();
+        this.currentPage = page;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
-  nextPage(): void {
+nextPage(): void {
     if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-      this.updatePaginatedNotes();
+        this.currentPage++;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
-  previousPage(): void {
+previousPage(): void {
     if (this.currentPage > 1) {
-      this.currentPage--;
-      this.updatePaginatedNotes();
+        this.currentPage--;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
   get pages(): (number | string)[] {
     const total = this.totalPages;
@@ -711,7 +714,7 @@ applyPagination(): void {
   isNumber(value: number | string): value is number {
     return typeof value === 'number';
   }
-  deleteNote(noteId: number): void {
+ /* deleteNote(noteId: number): void {
   if (confirm('Êtes-vous sûr de vouloir supprimer cette note ?')) {
     this.expenseService.deleteNote(noteId, this.employeeId).subscribe({
       next: () => {
@@ -725,7 +728,60 @@ applyPagination(): void {
       }
     });
   }
-}editNote(noteId: number): void {
+}*/
+deleteNote(noteId: number): void {
+    const note = this.allNotes.find(n => n.id === noteId);
+    if (!note) {
+        alert('❌ Note introuvable');
+        return;
+    }
+    this.selectedNoteForDelete = note;
+    this.showDeleteModal = true;
+}
+
+closeDeleteModal(): void {
+    this.showDeleteModal = false;
+    this.selectedNoteForDelete = null;
+    this.isDeleting = false;
+}
+
+confirmDeleteNote(): void {
+    if (!this.selectedNoteForDelete) return;
+    this.isDeleting = true;
+
+    this.expenseService.deleteNote(this.selectedNoteForDelete.id, this.employeeId).subscribe({
+        next: () => {
+            this.closeDeleteModal();
+            // Recharger la liste
+            this.loadNotes();
+            // Optionnel : afficher une notification de succès
+            this.showSuccessNotification('Note supprimée avec succès');
+        },
+        error: (err) => {
+            console.error('❌ Erreur suppression:', err);
+            this.isDeleting = false;
+            const message = err.error?.message || 'Erreur inconnue';
+            this.showErrorNotification(`Erreur lors de la suppression : ${message}`);
+        }
+    });
+}
+
+private showSuccessNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification success';
+    notification.innerHTML = `<i class="feather icon-check-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+}
+
+private showErrorNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification error';
+    notification.innerHTML = `<i class="feather icon-alert-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+}
+editNote(noteId: number): void {
   // Redirige vers le composant d'ajout avec l'ID en paramètre
   this.router.navigate(['/add-note'], { queryParams: { id: noteId } });
 }

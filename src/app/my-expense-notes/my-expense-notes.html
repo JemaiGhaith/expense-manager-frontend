@@ -326,7 +326,76 @@
 
   </div>
 </main>
+<!-- ===== MODAL DE CONFIRMATION DE SUPPRESSION (MODERNE) ===== -->
+<div class="delete-modal-overlay" *ngIf="showDeleteModal" (click)="closeDeleteModal()">
+  <div class="delete-modal-container" (click)="$event.stopPropagation()">
+    <div class="delete-modal-content">
+      
+      <!-- Bouton fermer -->
+      <button class="delete-modal-close" (click)="closeDeleteModal()">
+        <i class="bi bi-x-lg"></i>
+      </button>
 
+      <!-- Icône animée (corbeille) -->
+    <!-- Icône animée -->
+<div class="delete-modal-icon">
+  <div class="icon-circle">
+    <i class="bi bi-trash3-fill"></i>
+  </div>
+</div>
+
+      <!-- Titre -->
+      <h3 class="delete-modal-title">Confirmer la suppression</h3>
+
+      <!-- Message principal -->
+      <p class="delete-modal-description">
+        Êtes-vous sûr de vouloir supprimer cette note de frais ?
+      </p>
+
+      <!-- Avertissement (irréversible) -->
+      <div class="delete-modal-warning">
+        <i class="bi bi-exclamation-triangle-fill" style="font-size: 18px;"></i>
+        <span>Cette action est <strong>irréversible</strong> : la note et ses justificatifs seront définitivement perdus.</span>
+      </div>
+
+      <!-- Détails de la note -->
+      <div class="delete-modal-details" *ngIf="selectedNoteForDelete">
+        <div class="detail-row">
+          <span class="detail-label">Note n°</span>
+          <span class="detail-value">{{ selectedNoteForDelete.id }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Projet</span>
+          <span class="detail-value">{{ getProjectName(selectedNoteForDelete.projectId) }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Montant</span>
+          <span class="detail-value amount">{{ (selectedNoteForDelete.totalAmount || getNoteTotal(selectedNoteForDelete)) | currencyConvert:'TND' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Date de création</span>
+          <span class="detail-value">{{ selectedNoteForDelete.createdAt | date:'dd/MM/yyyy' }}</span>
+        </div>
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="delete-modal-actions">
+        <button class="delete-modal-btn cancel" (click)="closeDeleteModal()">
+          <i class="bi bi-x-lg"></i> Annuler
+        </button>
+        <button class="delete-modal-btn confirm" (click)="confirmDeleteNote()" [disabled]="isDeleting">
+          <span *ngIf="!isDeleting">
+            <i class="bi bi-trash3"></i> Supprimer définitivement
+          </span>
+          <span *ngIf="isDeleting">
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Suppression...
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
   <div class="logout-popup">

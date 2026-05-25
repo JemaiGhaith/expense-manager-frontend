@@ -1,6 +1,6 @@
 import { Component, OnInit, ViewChild, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 
@@ -46,7 +46,7 @@ interface DateRange {
   ]
 })
 export class ProjectListComponent implements OnInit {
-  
+  highlightedProjectId: number | null = null;
   private layoutState = inject(LayoutStateService);
   
   // ==================== FILTRES ====================
@@ -109,7 +109,7 @@ selectedProjectForEmployees: { id: number; name: string } | null = null;
     private departmentAdminService: DepartmentAdminService,
     private modalService: NgbModal,
     private router: Router,
-    private currencyService: CurrencyService,
+    private currencyService: CurrencyService, private route: ActivatedRoute,
     private departmentService: DepartmentAdminService,
      private userApiService: UserApiService // AJOUTER
 
@@ -122,8 +122,70 @@ selectedProjectForEmployees: { id: number; name: string } | null = null;
     this.initializeCurrency(); // AJOUTER
     this.loadDepartments();
     this.loadProjects();
-  }
 
+  this.route.queryParams.subscribe(params => {
+        const projectId = params['highlight'];
+        if (projectId) {
+            this.highlightedProjectId = Number(projectId);
+            // Attendre que les projets soient chargés
+            if (!this.loading && this.filteredProjects.length > 0) {
+                setTimeout(() => this.scrollToAndHighlightProject(), 300);
+            } else {
+                const checkInterval = setInterval(() => {
+                    if (!this.loading && this.filteredProjects.length > 0) {
+                        clearInterval(checkInterval);
+                        setTimeout(() => this.scrollToAndHighlightProject(), 300);
+                    }
+                }, 200);
+            }
+        }
+    });
+  }
+scrollToAndHighlightProject(): void {
+    if (!this.highlightedProjectId) return;
+
+    const projectIndex = this.filteredProjects.findIndex(p => p.id === this.highlightedProjectId);
+    if (projectIndex === -1) {
+        console.warn('Projet non trouvé dans la liste filtrée');
+        return;
+    }
+
+    const targetPage = Math.floor(projectIndex / this.itemsPerPage) + 1;
+    if (targetPage !== this.currentPage) {
+        this.currentPage = targetPage;
+        this.updatePaginatedProjects();
+    }
+
+    setTimeout(() => {
+        const targetCard = document.querySelector(`.project-card[data-project-id="${this.highlightedProjectId}"]`);
+        if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetCard.classList.add('project-highlight');
+            setTimeout(() => targetCard.classList.remove('project-highlight'), 3000);
+        }
+    }, 300);
+}
+
+private findAndHighlightInPagination(): void {
+    const index = this.filteredProjects.findIndex(p => p.id === this.highlightedProjectId);
+    if (index !== -1) {
+        const targetPage = Math.floor(index / this.itemsPerPage) + 1;
+        if (targetPage !== this.currentPage) {
+            this.currentPage = targetPage;
+            this.updatePaginatedProjects();
+            setTimeout(() => {
+                const targetCard = document.querySelector(`.project-card[data-project-id="${this.highlightedProjectId}"]`);
+                if (targetCard) {
+                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    targetCard.classList.add('project-highlight');
+                    setTimeout(() => {
+                        targetCard.classList.remove('project-highlight');
+                    }, 3000);
+                }
+            }, 200);
+        }
+    }
+}
   // ==================== NAVBAR METHODS ====================
   
   navMobClick(): void {

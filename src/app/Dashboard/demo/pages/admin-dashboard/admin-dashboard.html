@@ -193,10 +193,14 @@
             <div class="dashboard-card span-4">
                 <div class="card-header"><div><h3>Alertes système</h3><p>Configuration & règles</p></div></div>
                 <div class="alerts-compact">
-                    <div class="alert-item" *ngFor="let alert of alerts" [ngClass]="alert.severity">
-                        <i class="alert-icon" [ngClass]="{'warning-icon': alert.severity === 'warning', 'danger-icon': alert.severity === 'danger'}">⚠️</i>
-                        <span>{{ alert.message }}</span>
-                    </div>
+                   <div class="alert-item" 
+     *ngFor="let alert of alerts" 
+     [ngClass]="alert.severity"
+     (click)="onAlertClick(alert)"
+     [class.clickable]="alert.type === 'project' || alert.type === 'category'">
+    <i class="alert-icon" [ngClass]="{'warning-icon': alert.severity === 'warning', 'danger-icon': alert.severity === 'danger'}">⚠️</i>
+    <span>{{ alert.message }}</span>
+</div>
                 </div>
             </div>
 

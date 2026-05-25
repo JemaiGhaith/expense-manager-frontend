@@ -19,6 +19,7 @@ import { DepartmentDetailsModalComponent } from '../departments/department-detai
 import { ProjectDetailsPopupComponent } from '../projects/project-details-popup.component';
 import { UserDetailsModalComponent } from '../users/user-details-modal.component';
 import { DetailsPopup } from '../../../../details-popup/details-popup';
+import { Router } from '@angular/router';
 
 // Modals
 
@@ -104,7 +105,7 @@ selectedNoteForPopup: any = null;
   pendingAdmin = 0;
   pendingReimbursement = 0;
   paidOrders = 0;
-  alerts: { severity: string; message: string }[] = [];
+alerts: { severity: string; message: string; type?: string; id?: number }[] = [];
   auditLogs: { date: Date; manager: string; action: string; noteId: number; comment: string }[] = [];
 
   // Graphiques
@@ -148,7 +149,9 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     private userApiService: UserApiService,
     private currencyService: CurrencyService,
     private authService: AuthService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+        private router: Router,   // ← AJOUTER
+
   ) {}
 
   ngOnInit(): void {
@@ -500,13 +503,51 @@ updateBudgetChart(): void {
     };
 }
 
-  buildAlerts(): void {
+ /* buildAlerts(): void {
     this.alerts = [];
     for (const cat of this.allCategories) if (!cat.fields?.length) this.alerts.push({ severity: 'warning', message: `Catégorie "${cat.name}" sans champ dynamique` });
     for (const proj of this.allProjects) if (!proj.budget || proj.budget <= 0) this.alerts.push({ severity: 'danger', message: `Projet "${proj.name}" sans budget` });
     if (!this.alerts.length) this.alerts.push({ severity: 'info', message: 'Toutes les configurations sont à jour' });
-  }
-
+  }*/
+buildAlerts(): void {
+    this.alerts = [];
+    for (const cat of this.allCategories) {
+        if (!cat.fields?.length) {
+            this.alerts.push({ 
+                severity: 'warning', 
+                message: `Catégorie "${cat.name}" sans champ dynamique`,
+                type: 'category',
+                id: cat.id
+            });
+        }
+    }
+    for (const proj of this.allProjects) {
+        if (!proj.budget || proj.budget <= 0) {
+            this.alerts.push({ 
+                severity: 'danger', 
+                message: `Projet "${proj.name}" sans budget`,
+                type: 'project',
+                id: proj.id
+            });
+        }
+    }
+    if (!this.alerts.length) {
+        this.alerts.push({ 
+            severity: 'info', 
+            message: 'Toutes les configurations sont à jour',
+            type: 'info'
+        });
+    }
+}
+onAlertClick(alert: any): void {
+    if (alert.type === 'project' && alert.id) {
+        this.router.navigate(['/dashboard/projects'], { 
+            queryParams: { highlight: alert.id } 
+        });
+    } else if (alert.type === 'category') {
+        this.router.navigate(['/dashboard/categories']);
+    }
+}
   buildAuditLogs(): void {
     const logs: any[] = [];
     for (const note of this.allNotes) {

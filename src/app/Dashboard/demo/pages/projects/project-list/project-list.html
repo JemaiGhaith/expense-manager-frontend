@@ -249,7 +249,7 @@
 
       <!-- Projects Grid -->
       <div *ngIf="filteredProjects.length > 0" class="projects-grid">
-        <div *ngFor="let project of paginatedProjects" class="project-card">
+        <div *ngFor="let project of paginatedProjects" class="project-card",[attr.data-project-id]="project.id">
 
           <!-- En-tête -->
           <div class="project-header" [ngClass]="'project-header-' + project.status.toLowerCase()">

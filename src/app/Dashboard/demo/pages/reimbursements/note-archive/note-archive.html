@@ -19,6 +19,10 @@
             <i class="feather icon-refresh-cw" [class.spinning]="loading"></i>
             Actualiser
           </button>
+          <button class="export-btn" (click)="exportToExcel()" [disabled]="loading || filteredItems.length === 0">
+    <i class="feather icon-download-cloud"></i>
+    Exporter Excel
+  </button>
         </div>
       </div>
 <!-- STATISTIQUES -->

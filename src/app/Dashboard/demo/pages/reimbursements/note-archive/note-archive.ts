@@ -14,7 +14,7 @@ import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../../../..
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { DepartmentAdminService } from '../../../../../../services/department-admin.service';
 import { DepartmentResponse } from '../../../../../model/department.model';
-
+import * as XLSX from 'xlsx';
 // Import des popups
 import { DetailsPopup } from '../../../../../details-popup/details-popup';
 import { UserDetailsModalComponent } from '../../users/user-details-modal.component';
@@ -1107,4 +1107,89 @@ export class NoteArchiveComponent implements OnInit {
     }
     return '';
   }
+
+
+  exportToExcel(): void {
+  if (this.filteredItems.length === 0) {
+    this.showErrorNotification('Aucune donnée à exporter');
+    return;
+  }
+
+  const data = this.filteredItems.map(item => ({
+    'Type': item.type === 'ORDER' ? 'Ordre de paiement' : 'Note refusée',
+    'Référence': item.reference,
+    'Employé ID': item.employeeId,
+    'Employé Nom': item.employeeName,
+    'Projet ID': item.projectId || '',
+    'Projet Nom': this.getProjectName(item.projectId),
+    'Montant (TND)': item.amount,
+    'Montant (converti)': this.formatCurrency(item.amount),
+    'Décision': item.statusLabel,
+    'Date décision': this.formatDateForExport(item.decisionDate || item.createdAt),
+    'Statut remboursement': item.overallReimbursementStatus === 'FULL' ? 'Complet' : 
+                           item.overallReimbursementStatus === 'PARTIAL' ? 'Partiel' : 
+                           item.type === 'ORDER' ? 'Sans remboursement' : 'N/A',
+    'Méthode paiement': item.paymentMethod || '',
+    'Motif refus': item.rejectionReason || '',
+    'Décidé par': item.decisionBy || '',
+    'Manager': item.managerName || '',
+    'Date création': this.formatDateForExport(item.createdAt),
+    'Date paiement': this.formatDateForExport(item.paymentDate)
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+
+  // Ajustement des largeurs de colonnes
+  const colWidths = [
+    { wch: 18 }, // Type
+    { wch: 15 }, // Référence
+    { wch: 15 }, // Employé ID
+    { wch: 25 }, // Employé Nom
+    { wch: 10 }, // Projet ID
+    { wch: 25 }, // Projet Nom
+    { wch: 15 }, // Montant (TND)
+    { wch: 15 }, // Montant (converti)
+    { wch: 12 }, // Décision
+    { wch: 15 }, // Date décision
+    { wch: 18 }, // Statut remboursement
+    { wch: 18 }, // Méthode paiement
+    { wch: 30 }, // Motif refus
+    { wch: 20 }, // Décidé par
+    { wch: 20 }, // Manager
+    { wch: 15 }, // Date création
+    { wch: 15 }  // Date paiement
+  ];
+  worksheet['!cols'] = colWidths;
+
+  // Mise en forme de l’en-tête (gras, fond gris clair)
+  const headerRange = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:A1');
+  for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
+    const cellAddress = XLSX.utils.encode_cell({ r: headerRange.s.r, c: C });
+    if (!worksheet[cellAddress]) continue;
+    worksheet[cellAddress].s = {
+      font: { bold: true, sz: 12 },
+      fill: { fgColor: { rgb: "FFE0E0E0" } }
+    };
+  }
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Archive Notes Frais');
+  const fileName = `archive_notes_frais_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+
+  this.showSuccessNotification(`Export Excel réussi (${this.filteredItems.length} lignes)`);
+}
+private showSuccessNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification success';
+    notification.innerHTML = `<i class="feather icon-check-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+}
+private formatDateForExport(date: string | Date | undefined): string {
+  if (!date) return '';
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
 }

@@ -420,3 +420,9 @@
     padding: 6px 12px;
     border-radius: 20px;
 }
+.alert-item.clickable {
+    cursor: pointer;
+    &:hover {
+        transform: translateX(4px);
+    }
+}
