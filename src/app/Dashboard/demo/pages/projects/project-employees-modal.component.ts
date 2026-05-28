@@ -5,6 +5,7 @@ import { UserDto } from '../../../../../services/user-api.service';
 import { UserApiService } from '../../../../../services/user-api.service';
 import { DepartmentAdminService } from '../../../../../services/department-admin.service';
 import { ProjectAdminService } from '../../../../../services/project-admin.service';
+import { DepartmentResponse } from '../../../../model/department.model';
 
 @Component({
   selector: 'app-project-employees-modal',
@@ -401,6 +402,7 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
 })
 export class ProjectEmployeesModalComponent implements OnInit, OnDestroy {
   @Input() projectId: number | undefined;
+  @Input() departments: DepartmentResponse[] = []; // ✅ nouvelle propriété
   @Input() projectName: string = '';
   @Output() close = new EventEmitter<void>();
 
@@ -478,10 +480,15 @@ export class ProjectEmployeesModalComponent implements OnInit, OnDestroy {
     return colors[index];
   }
 
-  getDepartmentName(departmentId: number | undefined): string {
+   getDepartmentName(departmentId: number | string | undefined): string {
     if (!departmentId) return '';
-    // Cette méthode pourrait être améliorée avec un cache des départements
-    return `Département #${departmentId}`;
+
+    const targetId = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+    const dept = this.departments.find(d => {
+      const deptId = typeof d.id === 'string' ? parseInt(d.id, 10) : d.id;
+      return deptId === targetId;
+    });
+    return dept ? dept.name : `Département #${targetId}`;
   }
 
   copyToClipboard(text: string | undefined): void {

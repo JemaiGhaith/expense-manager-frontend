@@ -408,6 +408,7 @@
 <app-user-details-modal 
   *ngIf="showUserDetailsModal" 
   [user]="selectedUserForDetails" 
+  [departments]="departments"
   (close)="closeUserDetailsModal()"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-user-details-modal>

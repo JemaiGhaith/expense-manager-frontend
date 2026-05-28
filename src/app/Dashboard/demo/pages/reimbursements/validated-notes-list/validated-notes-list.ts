@@ -135,6 +135,7 @@ allBudgetNotes: ExpenseNote[] = [];
 
   ngOnInit(): void {
     this.initializeCurrency(); // ✅ AJOUTER CETTE LIGNE
+  this.loadDepartments(); // ✅ Ajouter cette ligne
 
     this.loadValidatedNotes();
     this.loadProjects();

@@ -1398,87 +1398,88 @@ export class AddNote implements OnInit {
   private showWarning(message: string): void { alert(`⚠️ ${message}`); }
 
   // ==================== FINAL onSubmit WITH AI ANALYSIS ====================
-  async onSubmit(): Promise<void> {
-    console.log('🔵 onSubmit appelée !');
-    this.showSubmitLoading = true;
-    this.isSubmitting = true;
-    this.submitLoadingMessage = 'Préparation des données...';
-    this.markAllFormGroupsTouched(this.expenseNoteForm);
-    if (!this.isAllJustificatifsPresent()) {
-      this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais'); this.showSubmitLoading = false; this.isSubmitting = false; return;
-    }
-    if (!this.editingNoteId && !this.accordFile) {
-      this.showError('Veuillez ajouter l\'accord de la société'); this.showSubmitLoading = false; this.isSubmitting = false; return;
-    }
-    if (!this.areConfirmationsChecked) {
-      this.showError('Veuillez cocher toutes les cases de confirmation'); this.showSubmitLoading = false; this.isSubmitting = false; return;
-    }
-    if (!this.expenseNoteForm.valid) {
-      this.showError('Veuillez corriger les erreurs dans le formulaire'); this.showSubmitLoading = false; this.isSubmitting = false; return;
-    }
+  // ==================== FINAL onSubmit (WITHOUT BLOCKING AI) ====================
+async onSubmit(): Promise<void> {
+  console.log('🔵 onSubmit appelée !');
+  this.showSubmitLoading = true;
+  this.isSubmitting = true;
+  this.submitLoadingMessage = 'Préparation des données...';
+  this.markAllFormGroupsTouched(this.expenseNoteForm);
 
-    this.submitLoadingMessage = 'Vérification des doublons...';
+  // --- Validations (unchanged) ---
+  if (!this.isAllJustificatifsPresent()) {
+    this.showError('Veuillez ajouter un justificatif pour chaque ligne de frais');
+    this.showSubmitLoading = false;
+    this.isSubmitting = false;
+    return;
+  }
+  if (!this.editingNoteId && !this.accordFile) {
+    this.showError('Veuillez ajouter l\'accord de la société');
+    this.showSubmitLoading = false;
+    this.isSubmitting = false;
+    return;
+  }
+  if (!this.areConfirmationsChecked) {
+    this.showError('Veuillez cocher toutes les cases de confirmation');
+    this.showSubmitLoading = false;
+    this.isSubmitting = false;
+    return;
+  }
+  if (!this.expenseNoteForm.valid) {
+    this.showError('Veuillez corriger les erreurs dans le formulaire');
+    this.showSubmitLoading = false;
+    this.isSubmitting = false;
+    return;
+  }
 
-    this.submitLoadingMessage = 'Analyse IA de l’accord...';
-    try {
-      if (this.accordFile || this.existingAccordPath) {
-        const accordFile = this.accordFile || await this.fetchExistingAccordFile();
-        if (accordFile) {
-          const projectDepartment = await this.getSelectedProjectDepartment();
-          const formData = {
-            employeeId: this.currentEmployeeId,
-            employeeName: this.employeeName,
-            employeeMatricule: localStorage.getItem('employeeMatricule') || 'Non renseigné',
-            projectId: this.expenseNoteForm.get('projectId')?.value,
-            projectName: this.getSelectedProjectName(),
-            projectDepartment,
-            noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
-            expenseDates: this.getAllExpenseDates(),
-            expenseLines: this.getExpenseLinesDetails()
-          };
-          const result = await this.expenseApi.compareAccordWithFormFull(accordFile, formData).toPromise();
-          this.iaAnalysis = result;
-          console.log('✅ Analyse IA terminée:', result);
-        }
-      }
-      this.submitLoadingMessage = 'Envoi des données...';
-      const formData = this.prepareFormDataForBackend();
-      let request;
-      if (this.editingNoteId) request = this.expenseApi.updateExpenseNoteWithFiles(this.editingNoteId, this.currentEmployeeId, formData);
-      else request = this.expenseApi.submitExpenseNoteWithFiles(formData);
+  // --- No AI analysis waiting anymore ---
+  // The backend will process the accord asynchronously (OCR, FAISS, validation)
+  this.submitLoadingMessage = 'Envoi des données...';
 
-      request.subscribe({
-        next: (response: any) => {
-          this.showSubmitLoading = false;
-          this.isSubmitting = false;
-          const noteId = response?.id || this.editingNoteId;
-          if (noteId && (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning)) this.saveDuplicatesToBackend(noteId);
-          this.showSuccess(this.editingNoteId ? '✅ Note modifiée avec succès!' : '✅ Note de frais soumise avec succès!');
-          this.resetForm();
-          this.loadMyNotesForNotifications();
-          localStorage.removeItem('expenseNoteDraft');
-          this.router.navigate(['/Myexpense-notes']);
-        },
-        error: (err) => {
-          this.showSubmitLoading = false;
-          this.isSubmitting = false;
-          console.error('Erreur soumission:', err);
-          let errorMessage = 'Erreur lors de la soumission de la note';
-          if (err.error?.message) errorMessage = err.error.message;
-          else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
-          else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
-          else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
-          else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
-          this.showError(errorMessage);
-        }
-      });
-    } catch (error) {
+  const formData = this.prepareFormDataForBackend();
+  let request;
+  if (this.editingNoteId) {
+    request = this.expenseApi.updateExpenseNoteWithFiles(
+      this.editingNoteId,
+      this.currentEmployeeId,
+      formData
+    );
+  } else {
+    request = this.expenseApi.submitExpenseNoteWithFiles(formData);
+  }
+
+  request.subscribe({
+    next: (response: any) => {
       this.showSubmitLoading = false;
       this.isSubmitting = false;
-      console.error('Erreur analyse/soumission:', error);
-      this.showError('Erreur lors de l\'analyse IA ou de la soumission');
-    }
-  }
+      const noteId = response?.id || this.editingNoteId;
+      if (noteId && (this.duplicateWarnings.length > 0 || this.duplicateAccordWarning)) {
+        this.saveDuplicatesToBackend(noteId);
+      }
+      this.showSuccess(
+        this.editingNoteId
+          ? '✅ Note modifiée avec succès!'
+          : '✅ Note de frais soumise avec succès!'
+      );
+      this.resetForm();
+      this.loadMyNotesForNotifications();
+      localStorage.removeItem('expenseNoteDraft');
+      this.router.navigate(['/Myexpense-notes']);
+    },
+    error: (err) => {
+      this.showSubmitLoading = false;
+      this.isSubmitting = false;
+      console.error('Erreur soumission:', err);
+      let errorMessage = 'Erreur lors de la soumission de la note';
+      if (err.error?.message) errorMessage = err.error.message;
+      else if (err.status === 413) errorMessage = 'La taille totale des fichiers dépasse la limite autorisée';
+      else if (err.status === 415) errorMessage = 'Format de fichier non supporté';
+      else if (err.status === 400) errorMessage = 'Données invalides: ' + (err.error || 'Vérifiez tous les champs');
+      else if (err.status === 0) errorMessage = 'Impossible de se connecter au serveur backend';
+      this.showError(errorMessage);
+    },
+  });
+}
 
   // ==================== DUPLICATE SAVING ====================
   private saveDuplicatesToBackend(noteId: number): void {
