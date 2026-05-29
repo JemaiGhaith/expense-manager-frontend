@@ -45,7 +45,7 @@
     <div class="name">
       {{ conv.managerName }} <span class="note-id">(Note #{{ conv.noteId }})</span>
     </div>
-    <div class="note-title">{{ conv.noteTitle | slice:0:35 }}</div>
+    <div class="note-title">{{ conv.noteTitle }}</div>
     <div class="date">
       <i class="feather icon-clock me-1"></i>
       {{ conv.lastMessageDate | date:'dd/MM/yyyy HH:mm' }}
@@ -104,7 +104,7 @@
             @if (sending) {
               <span class="spinner-border spinner-border-sm"></span>
             } @else {
-              <i class="feather icon-send"></i>
+               <i class="bi bi-send"></i>
             }
           </button>
         </div>

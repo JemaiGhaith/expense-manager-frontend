@@ -215,3 +215,7 @@
   50% { opacity: 0.7; transform: scale(1.1); }
   100% { opacity: 1; transform: scale(1); }
 }
+.chat-container .message .bubble .text {
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+}

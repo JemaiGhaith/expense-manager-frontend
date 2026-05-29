@@ -389,6 +389,7 @@
   *ngIf="showEmployeesModal" 
   [projectId]="selectedProjectForEmployees?.id"
   [projectName]="selectedProjectForEmployees?.name || ''" 
+  [departments]="departments"
   (close)="closeEmployeesModal()">
 </app-project-employees-modal>
 

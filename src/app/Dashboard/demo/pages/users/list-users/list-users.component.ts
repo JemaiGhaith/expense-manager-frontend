@@ -453,11 +453,20 @@ export class ListUsersComponent implements OnInit {
     return this.hasRole(user, 'MANAGER') && !this.isAdmin(user);
   }
 
-  getDepartmentName(departmentId: number | undefined): string {
-    if (!departmentId) return '';
-    const dept = this.departments.find(d => d.id === departmentId);
-    return dept ? dept.name : `Département #${departmentId}`;
-  }
+  getDepartmentName(departmentId: number | string | undefined): string {
+  if (!departmentId) return '';
+
+  // Convertit l'ID de l'utilisateur en nombre
+  const targetId = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+
+  // Convertit l'ID du département en nombre pour la comparaison
+  const dept = this.departments.find(d => {
+    const deptId = typeof d.id === 'string' ? parseInt(d.id, 10) : d.id;
+    return deptId === targetId;
+  });
+
+  return dept ? dept.name : `Département #${targetId}`;
+}
 
   getUserDepartmentDisplay(user: UserDto): string {
     // Priorité 1: departmentName directement (du backend)

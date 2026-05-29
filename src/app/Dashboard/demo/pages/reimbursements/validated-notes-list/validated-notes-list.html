@@ -319,6 +319,7 @@
   [project]="selectedProject"
   [show]="showProjectDetailsPopup"
   [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  [departments]="departments"
   (close)="closeProjectDetailsPopup()"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-project-details-popup>
