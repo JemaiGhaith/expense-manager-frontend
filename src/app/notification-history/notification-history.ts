@@ -537,97 +537,77 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
     <!-- LAYOUT MANAGER AVEC SIDEBAR ET CONTENU -->
     <div *ngIf="userRole === 'MANAGER'" class="manager-layout">
       <!-- SIDEBAR -->
-      <aside class="sidebar bg-white border-end border-light-subtle">
-        <ng-scrollbar style="height: 100%;">
-          <div class="navbar-content p-4">
-            <!-- Navigation -->
-            <ul class="nav flex-column mb-5">
-              <!-- Group: Dashboard -->
-              <li class="nav-item mb-2">
-                <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
-                <div class="nav-group ps-3">
-                  <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
-                    <i class="feather icon-home me-3 text-primary"></i>
-                    <span>Accueil</span>
-                  </a>
-                  <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
-                    <i class="feather icon-file-text me-3 text-primary"></i>
-                    <span>Les notes de frais</span>
-                  </a>
-                </div>
-              </li>
-
-              <!-- Group: Notifications -->
-              <li class="nav-item mb-2">
-                <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Notifications</h6>
-                <div class="nav-group ps-3">
-                  <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/notification-history" routerLinkActive="active">
-                    <i class="feather icon-bell me-3 text-primary"></i>
-                    <span>Historique des notifications</span>
-                  </a>
-                </div>
-              </li>
-
-              <!-- Group: Documentation -->
-              <li class="nav-item mb-4">
-                <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
-                <div class="nav-group ps-3">
-                  <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/rules">
-                    <i class="feather icon-info me-3 text-info"></i>
-                    <span>Règles de remboursement</span>
-                  </a>
-                  <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
-                    <i class="feather icon-mail me-3 text-info"></i>
-                    <span>Contact</span>
-                  </a>
-                </div>
-              </li>
-              
-              <!-- Group: Mon Compte -->
-              <li class="nav-item mb-4">
-                <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
-                <div class="nav-group ps-3">
-                  <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="getProfileRoute()">
-                    <i class="feather icon-user me-3 text-primary"></i>
-                    <span>Mon Profil</span>
-                  </a>
-                  <a class="nav-link rounded-3 py-3 d-flex align-items-center" [routerLink]="getSettingsRoute()">
-                    <i class="feather icon-settings me-3 text-primary"></i>
-                    <span>Paramètres</span>
-                  </a>
-                </div>
-              </li>
-              
-              <!-- Direct Link: Support -->
-              <li class="nav-item mb-5">
-                <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
-                  <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
-                  <span>Support</span>
-                  <i class="feather icon-external-link ms-auto text-muted small"></i>
-                </a>
-              </li>
-            </ul>
-
-            <!-- Support Card -->
-            <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
-              <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
-              <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
-              <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
-              <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">
-                Contacter le support
-              </a>
-            </div>
-
-            <!-- Version -->
-            <div class="version text-center">
-              <span class="badge bg-light text-muted fw-normal px-3 py-2">
-                Gestion des notes de frais
-              </span>
-            </div>
+     <aside class="sidebar bg-white border-end border-light-subtle">
+  <ng-scrollbar style="height: 100%;">
+    <div class="navbar-content p-4">
+      <ul class="nav flex-column mb-5">
+        <!-- Group: Dashboard -->
+        <li class="nav-item mb-2">
+          <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+          <div class="nav-group ps-3">
+            <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
+              <i class="feather icon-home me-3 text-primary"></i><span>Accueil</span>
+            </a>
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
+              <i class="feather icon-file-text me-3 text-primary"></i><span>Les notes de frais</span>
+            </a>
           </div>
-        </ng-scrollbar>
-      </aside>
+        </li>
 
+        <!-- ========== NOUVEAU GROUPE DOCUMENTATION ========== -->
+        <li class="nav-item mb-4">
+          <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+          <div class="nav-group ps-3">
+            <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="['/manager-rules']">
+              <i class="feather icon-info me-3 text-info"></i><span>Règles de remboursement</span>
+            </a>
+            <!-- Optionnel : Contact (comme dans l'original) -->
+            <!-- <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+              <i class="feather icon-mail me-3 text-info"></i><span>Contact</span>
+            </a> -->
+          </div>
+        </li>
+
+        <!-- Group: Mon Compte -->
+        <li class="nav-item mb-4">
+          <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+          <div class="nav-group ps-3">
+            <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="getProfileRoute()">
+              <i class="feather icon-user me-3 text-primary"></i><span>Mon Profil</span>
+            </a>
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" [routerLink]="getSettingsRoute()">
+              <i class="feather icon-settings me-3 text-primary"></i><span>Paramètres</span>
+            </a>
+          </div>
+        </li>
+
+        <!-- Support direct -->
+        <li class="nav-item mb-5">
+          <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
+            <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
+            <span>Support</span>
+            <i class="feather icon-external-link ms-auto text-muted small"></i>
+          </a>
+        </li>
+      </ul>
+
+      <!-- Support Card -->
+      <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
+        <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
+        <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
+        <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
+        <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">
+          Contacter le support
+        </a>
+      </div>
+
+      <!-- Version -->
+      <div class="version text-center">
+        <span class="badge bg-light text-muted fw-normal px-3 py-2">Gestion des notes de frais</span>
+      </div>
+    </div>
+  </ng-scrollbar>
+</aside>
       <!-- MAIN CONTENT - TOUT LE CONTENU DE LA PAGE NOTIFICATION HISTORY -->
       <main class="main-content">
         <div class="container-lg py-5">
@@ -761,41 +741,122 @@ import { NgScrollbarModule } from 'ngx-scrollbar';
     $header-height: 75px;
 
     /* ===== LAYOUT MANAGER ===== */
-    .manager-layout {
-      display: flex;
-      min-height: 100vh;
-      margin-top: $header-height;
+     .manager-layout {
+    display: flex;
+    min-height: 100vh;
+    margin-top: $header-height;
+    
+    .sidebar {
+      width: $sidebar-width;
+      position: fixed;
+      left: 0;
+      top: $header-height;
+      height: calc(100vh - #{$header-height});
+      overflow-y: auto;
+      z-index: 1020;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.04);
+      background: white;
       
-      .sidebar {
-        width: $sidebar-width;
-        position: fixed;
-        left: 0;
-        top: $header-height;
-        height: calc(100vh - #{$header-height});
-        overflow-y: auto;
-        z-index: 1020;
-        box-shadow: 2px 0 8px rgba(0,0,0,0.04);
-        background: white;
-        
-        @media (max-width: 992px) {
-          display: none;
-        }
-      }
-      
-      .main-content {
-        flex: 1;
-        margin-left: $sidebar-width;
-        width: calc(100% - #{$sidebar-width});
-        min-height: calc(100vh - #{$header-height});
-        background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
-        padding: 2rem;
-        
-        @media (max-width: 992px) {
-          margin-left: 0;
-          width: 100%;
-        }
+      @media (max-width: 992px) {
+        display: none;
       }
     }
+    
+    .main-content {
+      flex: 1;
+      margin-left: $sidebar-width;
+      width: calc(100% - #{$sidebar-width});
+      min-height: calc(100vh - #{$header-height});
+      background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+      padding: 2rem;
+      
+      @media (max-width: 992px) {
+        margin-left: 0;
+        width: 100%;
+      }
+    }
+  }
+
+  /* ===== SIDEBAR STYLES (identiques au dashboard) ===== */
+  .sidebar {
+    .navbar-content {
+      padding: 1.5rem;
+    }
+    
+    .nav-header {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #6c757d;
+      margin-bottom: 0.75rem;
+      padding-left: 1rem;
+    }
+    
+    .nav-group {
+      margin-bottom: 0.5rem;
+    }
+    
+    .nav-link {
+      color: #4a5568;
+      transition: all 0.2s ease;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      
+      &:hover:not(.active) {
+        background-color: #f7fafc;
+        color: #2d3748;
+      }
+      
+      &.active {
+        background: linear-gradient(135deg, rgba(222, 81, 26, 0.1) 0%, rgba(255, 89, 12, 0.1) 100%);
+        color: $primary-color !important;
+        border: 1px solid rgba(222, 81, 26, 0.2);
+      }
+      
+      i {
+        width: 20px;
+        text-align: center;
+        margin-right: 0.75rem;
+      }
+    }
+    
+    .support-card {
+      background: linear-gradient(135deg, #ee7943 0%, #ff590c 100%);
+      border-radius: 16px;
+      padding: 1.5rem;
+      color: white;
+      margin-top: 2rem;
+      
+      .btn-light {
+        color: $primary-color;
+        transition: all 0.2s ease;
+        
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+      }
+      
+      i {
+        font-size: 2rem;
+        opacity: 0.9;
+      }
+    }
+    
+    .version {
+      margin-top: 1.5rem;
+      
+      .badge {
+        background: #f8f9fa;
+        color: #6c757d;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+      }
+    }
+  }
+
 
     /* ===== LAYOUT EMPLOYÉ ===== */
     .employee-layout {

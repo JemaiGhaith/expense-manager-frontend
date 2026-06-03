@@ -9,7 +9,7 @@ import { BaseChartDirective } from 'ng2-charts';
 // admin-project-dashboard.component.ts
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-
+import * as ExcelJS from 'exceljs';
 
 // Services
 import { AuthService } from '../../../../../services/auth.service';
@@ -780,5 +780,138 @@ exportPDFWithClose(event: Event) {
   event.preventDefault();
   this.closeExportMenu();
   setTimeout(() => this.exportToPDF(), 100);
+}
+exportExcelWithClose(event: Event) {
+  event.preventDefault();
+  this.closeExportMenu();
+  setTimeout(() => this.exportToExcel(), 100);
+}
+async exportToExcel() {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Admin Dashboard';
+  workbook.created = new Date();
+  const worksheet = workbook.addWorksheet('Dashboard', {
+    pageSetup: { orientation: 'landscape', fitToPage: true }
+  });
+
+  // Ligne des titres KPI
+  worksheet.addRow(['Total projets', 'Budget total', 'Consommation totale', 'Projets critiques']);
+  const headerKpiRow = worksheet.getRow(1);
+  headerKpiRow.eachCell(cell => {
+    cell.font = { bold: true, size: 12, color: { argb: 'FFde511a' } };
+    cell.alignment = { horizontal: 'center' };
+  });
+
+  // Ligne des valeurs KPI
+  const kpiRow = worksheet.addRow([
+    this.filteredProjects.length,
+    `${this.formatAmount(this.totalBudget)} ${this.currentCurrency?.symbol}`,
+    `${this.formatAmount(this.totalConsumed)} ${this.currentCurrency?.symbol}`,
+    this.criticalProjectsCount
+  ]);
+  kpiRow.eachCell(cell => {
+    cell.font = { bold: true, size: 14 };
+    cell.alignment = { horizontal: 'center' };
+  });
+  worksheet.addRow([]);
+
+  // En-têtes du tableau
+  const headerRow = worksheet.addRow([
+    'ID', 'Nom', 'Code', 'Statut', 'Budget', 'Consommé', 'Reste', 'Usage (%)', 'Employés'
+  ]);
+  headerRow.eachCell(cell => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFde511a' }
+    } as ExcelJS.Fill;
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = {
+      top: { style: 'thin' },
+      left: { style: 'thin' },
+      bottom: { style: 'thin' },
+      right: { style: 'thin' }
+    };
+  });
+
+  // Remplissage des projets
+  this.filteredProjects.forEach(p => {
+    const usageValue = p.usage;
+    
+    const row = worksheet.addRow([
+      p.id,
+      p.name,
+      p.code,
+      this.getStatusLabel(p.status),
+      `${this.formatAmount(p.budget)} ${this.currentCurrency?.symbol}`,
+      `${this.formatAmount(p.totalExpenses)} ${this.currentCurrency?.symbol}`,
+      `${this.formatAmount(p.remaining)} ${this.currentCurrency?.symbol}`,
+      `${usageValue.toFixed(1)}%`,
+      p.employeeCount
+    ]);
+
+    // Appliquer la couleur conditionnelle sur la cellule Usage
+    const usageCell = row.getCell(8);
+    if (usageValue >= 100) {
+      usageCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFFFC7CE' }
+      } as ExcelJS.Fill;
+    } else if (usageValue >= this.criticalThreshold) {
+      usageCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFFFEB9E' }
+      } as ExcelJS.Fill;
+    } else {
+      usageCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFC6EFCE' }
+      } as ExcelJS.Fill;
+    }
+    usageCell.font = { bold: true };
+
+    // Appliquer bordures et alignement à toutes les cellules
+    row.eachCell(cell => {
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+  });
+
+  // Ajustement automatique des largeurs
+  worksheet.columns.forEach((column, colIndex) => {
+    let maxLength = 0;
+    const columnNumber = colIndex + 1;
+    worksheet.eachRow({ includeEmpty: true }, (row) => {
+      const cell = row.getCell(columnNumber);
+      const text = cell.text ? cell.text.toString() : '';
+      maxLength = Math.max(maxLength, text.length);
+    });
+    column.width = Math.min(maxLength + 2, 30);
+  });
+
+  // Figer la première ligne
+  worksheet.views = [{ state: 'frozen', ySplit: 2 }];
+
+  // Génération et téléchargement
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  const date = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+  link.download = `dashboard_projets_${date}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 }

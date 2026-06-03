@@ -15,7 +15,6 @@
         <li><a [routerLink]="['/add-note']" class="active">Ajouter une note de frais</a></li>
         <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
         <li><a [routerLink]="['/employee-rules']">Règles de remboursement</a></li>
-        <li><a href="#contact">Contact</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
     </nav>
@@ -332,23 +331,7 @@
                             </div>
                           </div>
 
-                          <!-- RÉCAPITULATIF CHAMPS AUTO-REMPLIS -->
-                          <div *ngIf="getExtractionResult(i) as extracted" class="mt-3 p-2 rounded-2 border border-success bg-success bg-opacity-10">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                              <small class="fw-bold text-success"><i class="bi bi-magic me-1"></i> ✅ 3. L'IA a rempli {{ objectKeys(extracted).length }} champ(s) automatiquement</small>
-                              <button type="button" class="btn btn-sm btn-link text-muted p-0" (click)="clearExtractionResult(i)" title="Masquer">
-                                <i class="bi bi-x-lg" style="font-size:11px;"></i>
-                              </button>
-                            </div>
-                            <div class="d-flex flex-wrap gap-1">
-                              <span *ngFor="let entry of objectEntries(extracted)"
-                                    class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25"
-                                    style="font-size:11px;">
-                                <i class="bi bi-check2 me-1"></i> {{ entry[0] }} : <strong>{{ entry[1] }}</strong>
-                              </span>
-                            </div>
-                            <small class="text-muted d-block mt-1">Vous pouvez modifier ces valeurs si nécessaire.</small>
-                          </div>
+                         
                         </div>
                       </div>
                     </div>
