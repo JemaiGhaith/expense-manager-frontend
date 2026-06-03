@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, OnInit } from '@angular/core';
+import { Component, HostListener, inject, OnInit, ViewChild } from '@angular/core';
 import { KeycloakService } from 'keycloak-angular';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
@@ -75,6 +75,7 @@ export class ExpenseNotes implements OnInit {
   private route = inject(ActivatedRoute);
   private highlightTimeout: any = null;
   private reimbursementService = inject(ReimbursementService);
+  @ViewChild(DetailsPopup) detailsPopupComponent!: DetailsPopup;
 
   showChatbot = true;
   highlightedNoteId: number | null = null;
@@ -553,7 +554,6 @@ const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency
     await this.loadDepartments();
     await this.loadProjects();
     this.loadNotes();
-    this.loadFilteredProjectBudgets()
     this.checkForHighlight();
      this.route.queryParams.subscribe(params => {
     if (params['employeeId']) {
@@ -1365,9 +1365,27 @@ loadFilteredProjectBudgets(): void {
   });
 }
   selectNote(note: ExpenseNote): void {
-    this.selectedNote = note;
+  this.selectedNote = note;
+  const openPopup = () => {
     this.showDetailsPopup = true;
+    setTimeout(() => {
+      if (this.detailsPopupComponent) {
+        this.detailsPopupComponent.refreshBudgets(this.projectBudgets, this.projectExpenseTotals);
+      }
+    }, 50);
+  };
+  if (!this.budgetsLoaded) {
+    this.loadFilteredProjectBudgets(); // recharge si nécessaire
+    const checkInterval = setInterval(() => {
+      if (this.budgetsLoaded) {
+        clearInterval(checkInterval);
+        openPopup();
+      }
+    }, 100);
+  } else {
+    openPopup();
   }
+}
 
   closeDetails(): void {
     this.showDetailsPopup = false;

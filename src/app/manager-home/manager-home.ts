@@ -428,7 +428,7 @@ ngAfterViewInit() {
   this.computeProjectStats(filteredNotes);
   this.updateSubmissionsChart(filteredNotes);
   this.updateKPIs(filteredNotes);
-  this.updateWorkload(filteredNotes);
+  this.updateWorkload(this.expenseNotes);
   this.analyzeExpensesByCategory(filteredNotes);
   this.recalculateProjectTotals();
   this.computeOverallBudgetStats();
@@ -851,10 +851,18 @@ updateKPIs(notes: ExpenseNote[]): void {
   this.avgProcessingTime = processedCount ? totalDays / processedCount : 0;
 }
   updateWorkload(notes: ExpenseNote[]): void {
-    const today = new Date().toISOString().split('T')[0];
-    this.notesProcessedToday = notes.filter(n => (n.status === ExpenseStatus.VALIDEE || n.status === ExpenseStatus.REFUSEE) && n.updatedAt?.startsWith(today)).length;
-    this.workloadPercentage = (this.notesProcessedToday / this.dailyTarget) * 100;
-  }
+  const today = new Date().toISOString().split('T')[0];
+  this.notesProcessedToday = notes.filter(n => {
+    const isProcessed = n.status === ExpenseStatus.VALIDEE || n.status === ExpenseStatus.REFUSEE;
+    if (!isProcessed) return false;
+    // Récupérer la date de décision (decidedAt) ou updatedAt
+    const decisionDate = (n as any).decidedAt || n.updatedAt;
+    if (!decisionDate) return false;
+    const datePart = decisionDate.split('T')[0];
+    return datePart === today;
+  }).length;
+  this.workloadPercentage = (this.notesProcessedToday / this.dailyTarget) * 100;
+}
 
   // TOP DÉPENSIERS corrigé
   computeTopSpenders(notes: ExpenseNote[]): void {

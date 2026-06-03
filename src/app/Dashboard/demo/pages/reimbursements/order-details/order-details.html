@@ -65,7 +65,7 @@
                     
                     <div class="col-5 text-muted">N° Note:</div>
                     <div class="col-7">
-                      <a [routerLink]="['/dashboard/expenses', order.expenseNoteId]" class="text-primary">
+                      <a href="javascript:void(0)" (click)="openNoteDetails(order.expenseNoteId)" class="text-primary">
                         #{{ order.expenseNoteId }}
                       </a>
                     </div>
@@ -196,3 +196,18 @@
   (onConfirm)="onPaymentConfirm($event)"
   (onSkip)="showPaymentModal = false"
 ></app-payment-confirmation-modal>
+<app-details-popup
+  *ngIf="showDetailsPopup"
+  [show]="showDetailsPopup"
+  [note]="selectedNoteForPopup"
+  [isAdmin]="false"
+  [isManager]="true"
+  [projects]="projects"
+  [users]="getUsersObject()"
+  [expenseApi]="expenseApi"
+  [reimbursedAmountsByNote]="reimbursedAmountsByNote"  
+  [projectBudgets]="projectBudgets"
+  [projectExpenseTotals]="projectExpenseTotals"
+  (close)="closeDetailsPopup()"
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>

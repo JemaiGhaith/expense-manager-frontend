@@ -691,6 +691,7 @@
   [show]="showProjectDetailsPopup"
   [currencySymbol]="currentCurrency?.symbol || 'TND'"
   (close)="closeProjectDetailsPopup()"
+  [departments]="departments"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-project-details-popup>
 
@@ -939,7 +940,8 @@
 
 <!-- ===== NOUVEAU POPUP DÉTAILS UTILISATEUR ===== -->
 <app-user-details-modal *ngIf="showNewUserDetailsPopup" [user]="selectedUserForNewPopup"
-  (close)="closeNewUserDetailsPopup()"  (viewDepartment)="viewDepartmentDetails($event)">
+  (close)="closeNewUserDetailsPopup()"   [departments]="departments"
+ (viewDepartment)="viewDepartmentDetails($event)">
 >
 </app-user-details-modal>
 

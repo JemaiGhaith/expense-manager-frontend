@@ -1522,53 +1522,95 @@ async onSubmit(): Promise<void> {
   }
 
   private prepareFormDataForBackend(): FormData {
-    const formData = new FormData();
-    const note: ExpenseNote = {
-      employeeId: this.currentEmployeeId,
-      projectId: +this.expenseNoteForm.get('projectId')?.value,
-      status: ExpenseStatus.EN_ATTENTE,
-      totalAmount: this.calculateTotalAmountInTND(),
-      noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
-      aiAnalysisResult: this.iaAnalysis ? JSON.stringify(this.iaAnalysis) : undefined
-    };
-    const lines = this.expenseLines.controls.map((l: AbstractControl, index) => {
-      const line = l as FormGroup;
-      const categoryId = +line.get('categoryId')?.value;
-      const fields = this.getCategoryFields(categoryId);
-      let amountInTND = this.originalAmountsInTND.get(index);
-      if (!amountInTND) {
-        amountInTND = this.convertFromCurrentToTND(line.get('amount')?.value);
-        this.originalAmountsInTND.set(index, amountInTND);
-      }
-      const lineData: any = {
-        id: line.get('id')?.value,
-        categoryId,
-        amount: amountInTND,
-        expenseDate: line.get('expenseDate')?.value,
-        description: line.get('description')?.value || '',
-        originalCurrency: this.currentCurrency?.code || 'TND'
-      };
-      const extracted = this.extractedDataPerLine.get(index);
-      if (extracted) { lineData.ocrText = extracted.ocrText; lineData.extractedJson = extracted.structuredJson; }
-      fields.forEach(field => { lineData[field.fieldName] = line.get(field.fieldName)?.value || null; });
-      return lineData;
-    });
-    formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
-    formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
-    if (this.accordFile) formData.append('accordFile', this.accordFile);
-    if (!this.editingNoteId) this.lineFiles.forEach(f => formData.append('factureFiles', f));
-    else this.lineFiles.forEach((f, idx) => formData.append('factureFile_' + idx, f));
+  const formData = new FormData();
 
-    // *** AJOUT DES INFOS DE CHANGE ***
-    if (this.currentCurrency) {
-      formData.append('displayCurrency', this.currentCurrency.code);
-      const exchangeRate = this.currencyService.getExchangeRate('TND', this.currentCurrency.code);
-      formData.append('exchangeRate', exchangeRate.toString());
+  // ----- 1. Note principale -----
+  const note: ExpenseNote = {
+    employeeId: this.currentEmployeeId,
+    projectId: +this.expenseNoteForm.get('projectId')?.value,
+    status: ExpenseStatus.EN_ATTENTE,
+    totalAmount: this.calculateTotalAmountInTND(),
+    noteDescription: this.expenseNoteForm.get('noteDescription')?.value || '',
+    aiAnalysisResult: this.iaAnalysis ? JSON.stringify(this.iaAnalysis) : undefined
+  };
+
+  // ----- 2. Lignes de frais (champs dynamiques en camelCase) -----
+  const lines = this.expenseLines.controls.map((ctrl: AbstractControl, index) => {
+    const line = ctrl as FormGroup;
+    const categoryId = +line.get('categoryId')?.value;
+    const fields = this.getCategoryFields(categoryId);
+    let amountInTND = this.originalAmountsInTND.get(index);
+    if (!amountInTND) {
+      amountInTND = this.convertFromCurrentToTND(line.get('amount')?.value);
+      this.originalAmountsInTND.set(index, amountInTND);
     }
 
-    return formData;
+    const lineData: any = {
+      id: line.get('id')?.value,
+      categoryId,
+      amount: amountInTND,
+      expenseDate: line.get('expenseDate')?.value,
+      description: line.get('description')?.value || '',
+      originalCurrency: this.currentCurrency?.code || 'TND'
+    };
+
+    // Données OCR si disponibles
+    const extracted = this.extractedDataPerLine.get(index);
+    if (extracted) {
+      lineData.ocrText = extracted.ocrText;
+      lineData.extractedJson = extracted.structuredJson;
+    }
+
+    // ✅ Envoi systématique de tous les champs dynamiques (même non modifiés)
+    // La valeur provient directement du formulaire (contrôle réactif)
+    fields.forEach(field => {
+      const control = line.get(field.fieldName);
+      if (control) {
+        // On prend la valeur actuelle du contrôle (peut être null/undefined si jamais absent)
+        lineData[field.fieldName] = control.value ?? null;
+      } else {
+        // Sécurité : si le contrôle n'existe pas (cela ne devrait pas arriver), on met null
+        lineData[field.fieldName] = null;
+      }
+    });
+
+    // Debug (optionnel) : vérifier dans la console les valeurs envoyées
+    console.log(`📤 Ligne ${index} - catégorie ${categoryId} - champs:`, Object.keys(lineData).filter(k => !['id','categoryId','amount','expenseDate','description','originalCurrency'].includes(k)));
+
+    return lineData;
+  });
+
+  formData.append('note', new Blob([JSON.stringify(note)], { type: 'application/json' }));
+  formData.append('lines', new Blob([JSON.stringify(lines)], { type: 'application/json' }));
+
+  // ----- 3. Fichier accord -----
+  if (this.accordFile) {
+    formData.append('accordFile', this.accordFile);
   }
 
+  // ----- 4. Fichiers justificatifs -----
+  if (!this.editingNoteId) {
+    // Création : tous les fichiers sous le même nom
+    this.lineFiles.forEach(file => formData.append('factureFiles', file));
+  } else {
+    // Modification : envoyer chaque fichier avec l'index de la ligne correspondante
+    this.expenseLines.controls.forEach((_, idx) => {
+      const file = this.lineFiles.get(idx);
+      if (file) {
+        formData.append(`factureFile_${idx}`, file);
+      }
+    });
+  }
+
+  // ----- 5. Devise et taux de change -----
+  if (this.currentCurrency) {
+    formData.append('displayCurrency', this.currentCurrency.code);
+    const exchangeRate = this.currencyService.getExchangeRate('TND', this.currentCurrency.code);
+    formData.append('exchangeRate', exchangeRate.toString());
+  }
+
+  return formData;
+}
   private getEmployeeId(): string {
     return localStorage.getItem('employeeId') || this.currentEmployeeId.toString();
   }

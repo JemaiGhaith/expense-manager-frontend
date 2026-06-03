@@ -151,8 +151,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
    * Récupère le budget d'un projet
    */
   getProjectBudget(projectId: number): number {
-    const budget = this.projectBudgets.get(projectId);
-    return budget ? this.convertAmount(budget) : 0;
+    return this.projectBudgets.get(projectId) || 0;
   }
 
   /**
@@ -914,7 +913,6 @@ getReimbursementBadgeClass(line: ExpenseLine): string {
   }
 
 
-
   // In your DetailsPopup class, update these methods:
 
   /**
@@ -977,9 +975,13 @@ getReimbursementBadgeClass(line: ExpenseLine): string {
   }
 
   getEmployeeName(): string {
-    if (!this.note?.employeeId) return '';
-    return this.users[this.note.employeeId] || `Employé ${this.note.employeeId}`;
-  }
+  console.log('🔍 getEmployeeName - employeeId:', this.note?.employeeId);
+  console.log('🔍 getEmployeeName - users keys:', Object.keys(this.users));
+  if (!this.note?.employeeId) return '';
+  const name = this.users[this.note.employeeId];
+  console.log('🔍 getEmployeeName - found name:', name);
+  return name || `Employé ${this.note.employeeId}`;
+}
 
   // ====================
   // COULEURS DYNAMIQUES POUR LES CATÉGORIES
@@ -2239,6 +2241,12 @@ toggleFullHistory(): void {
       rule_id: issue.rule_id,
       metadata: issue.metadata
     };
+}
+  // Permet au parent de forcer la mise à jour des budgets après ouverture
+refreshBudgets(budgets: Map<number, number>, totals: Map<number, number>): void {
+  this.projectBudgets = budgets;
+  this.projectExpenseTotals = totals;
+  console.log('💰 Budgets reçus dans le popup :', budgets);
 }
 
 }

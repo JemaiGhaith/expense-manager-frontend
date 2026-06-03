@@ -183,9 +183,9 @@
       
       <span *ngIf="plafondMin !== null || plafondMax !== null" class="filter-tag">
         <i class="feather icon-dollar-sign"></i>
-        {{ plafondMin !== null ? (getConvertedAmount(plafondMin) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '0' }} 
+        {{ plafondMin !== null ? formatAmount(plafondMin) : '0' }} 
         → 
-        {{ plafondMax !== null ? (getConvertedAmount(plafondMax) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : '∞' }}
+        {{ plafondMax !== null ? formatAmount(plafondMax) : '∞' }}
         <i class="feather icon-x" (click)="plafondMin = null; plafondMax = null; onFilterChange()"></i>
       </span>
       
@@ -270,7 +270,7 @@
                 <i class="feather icon-dollar-sign"></i>
                 <span>
                   Plafond: 
-                  {{ category.plafond ? (getConvertedAmount(category.plafond) | number:'1.2-2') + ' ' + (currentCurrency?.symbol || 'TND') : 'Non défini' }}
+                  {{ category.plafond ? formatAmount(category.plafond) : 'Non défini' }}
                 </span>
               </div>
             </div>

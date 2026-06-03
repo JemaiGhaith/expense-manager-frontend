@@ -11,7 +11,10 @@ import { PaymentConfirmationModalComponent } from '../payment-confirmation-modal
 import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
 import { CategoryService, Category, CategoryEventService } from '../../../../../../services/category.service';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
-
+import { DetailsPopup } from '../../../../../details-popup/details-popup';
+import { ExpenseNote, ExpenseStatus } from '../../../../../model/expense-note.model';
+import { Project } from '../../../../../add-note/add-note';   // si nécessaire
+import { ProjectAdminService } from '../../../../../../services/project-admin.service';
 @Component({
   selector: 'app-order-details',
   templateUrl: './order-details.html',
@@ -21,7 +24,8 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     CommonModule,
     FormsModule,
     RouterModule,
-    PaymentConfirmationModalComponent
+    PaymentConfirmationModalComponent,
+    DetailsPopup   // ← AJOUTER CETTE LIGNE
   ]
 })
 export class OrderDetailsComponent implements OnInit, OnDestroy {
@@ -39,12 +43,18 @@ export class OrderDetailsComponent implements OnInit, OnDestroy {
   categories: Category[] = [];
 
   paymentOrderStatusLabels = PaymentOrderStatusLabels;
+  public employeeNames: Map<string, string> = new Map<string, string>();
 
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
-
+  showDetailsPopup = false;
+  projects: any[] = [];               // ou Project[] selon ton modèle
+  selectedNoteForPopup: ExpenseNote | null = null;
+  reimbursedAmountsByNote = new Map<number, number>();
+  projectBudgets = new Map<number, number>();
+  projectExpenseTotals = new Map<number, number>();
   private categoriesSubscription: Subscription | null = null;
-
+  public expenseApi: ExpenseApiService;
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -55,8 +65,11 @@ export class OrderDetailsComponent implements OnInit, OnDestroy {
     private categoryService: CategoryService,
     private currencyService: CurrencyService,
     private categoryEventService: CategoryEventService,
-    private cdr: ChangeDetectorRef
-  ) {}
+    private cdr: ChangeDetectorRef,
+    private projectAdminService: ProjectAdminService,
+  ) {
+    this.expenseApi = this.expenseApiService;
+  }
 
   ngOnInit(): void {
     this.orderId = Number(this.route.snapshot.paramMap.get('id'));
@@ -288,4 +301,101 @@ export class OrderDetailsComponent implements OnInit, OnDestroy {
   getMethodLabel(method?: PaymentMethod): string {
     return this.reimbursementService.getMethodLabel(method);
   }
+ // ========== POPUP DÉTAILS NOTE ==========
+  openNoteDetails(noteId: number): void {
+    this.expenseApiService.getExpenseNoteById(noteId).subscribe({
+      next: (note) => {
+        this.expenseApiService.getExpenseNoteLines(noteId).subscribe({
+          next: (lines) => {
+            (note as any).expenseLines = lines;
+            this.selectedNoteForPopup = note;
+            // Charger le projet ET l'employé avant d'ouvrir
+            Promise.all([
+              note.projectId ? this.loadProjectForNote(note.projectId) : Promise.resolve(),
+              this.loadEmployeeForPopup(note.employeeId)
+            ]).then(() => {
+              this.showDetailsPopup = true;
+              document.body.style.overflow = 'hidden';
+            });
+          },
+          error: (err) => console.error('Erreur chargement lignes:', err)
+        });
+      },
+      error: (err) => console.error('Erreur chargement note:', err)
+    });
+  }
+
+  private loadEmployeeForPopup(employeeId: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!employeeId) { resolve(); return; }
+    if (this.employeeNames.has(employeeId)) {
+      console.log('Employé déjà en cache:', employeeId, this.employeeNames.get(employeeId));
+      resolve();
+      return;
+    }
+    this.userService.getUserById(employeeId).subscribe({
+      next: (user) => {
+        const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+        this.employeeNames.set(employeeId, fullName || user.username || employeeId);
+        console.log('Employé chargé:', employeeId, this.employeeNames.get(employeeId));
+        resolve();
+      },
+      error: (err) => {
+        console.error('Erreur chargement employé:', err);
+        this.employeeNames.set(employeeId, employeeId);
+        resolve();
+      }
+    });
+  });
+}
+
+getUsersObject(): Record<string, string> {
+  const obj: Record<string, string> = {};
+  this.employeeNames.forEach((value, key) => {
+    obj[key] = value;
+  });
+  console.log('Users object construit:', obj);
+  return obj;
+}
+
+  onPreviewFile(filename: string): void {
+    console.log('📂 Preview fichier:', filename);
+    if (this.selectedNoteForPopup) {
+      this.expenseApiService.openFile(this.selectedNoteForPopup.employeeId, filename)
+        .catch(err => console.error('Erreur preview:', err));
+    }
+  }
+  closeDetailsPopup(): void {
+    this.showDetailsPopup = false;
+    this.selectedNoteForPopup = null;
+    document.body.style.overflow = 'auto';
+  }
+  private loadProjectForNote(projectId: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (!projectId) {
+      resolve();
+      return;
+    }
+    // Déjà chargé ?
+    if (this.projects.some(p => p.id === projectId)) {
+      resolve();
+      return;
+    }
+    this.projectAdminService.getProjectById(projectId).subscribe({
+      next: (project) => {
+        this.projects.push(project);
+        // ✅ Ajouter le budget dans la Map
+        if (project.budget) {
+          this.projectBudgets.set(project.id, project.budget);
+        }
+        console.log('Projet chargé avec budget:', project.id, project.budget);
+        resolve();
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement projet:', err);
+        resolve();
+      }
+    });
+  });
+}
 }
