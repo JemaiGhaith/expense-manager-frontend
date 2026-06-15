@@ -414,8 +414,8 @@
   *ngIf="showDetailsPopup"
   [show]="showDetailsPopup"
   [note]="selectedNoteForPopup"
-  [isAdmin]="false"
-  [isManager]="false"
+  [isAdmin]="true"          
+  [isManager]="true"
   [projects]="projects"
   [users]="getUsersObject()"
   [expenseApi]="expenseApi"
@@ -450,3 +450,10 @@
   [loading]="loadingDepartmentDetails"
   (close)="closeDepartmentDetailsPopup()">
 </app-department-details-popup>
+<app-chatbot 
+    *ngIf="showChatbot" 
+    position="bottom-right" 
+    [autoOpen]="false" 
+    (messageSent)="onChatMessageSent($event)" 
+    (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

@@ -84,6 +84,18 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
   internalHistorySearch = '';
   internalHistoryRoleFilter = 'all'; // 'all', 'MANAGER', 'ADMIN'
   reimbursedAmountsByLine: Map<number, number> = new Map(); // clé = id de la ligne, valeur = montant remboursé en TND
+  // Ajoutez ces propriétés dans la classe DetailsPopup (vers le début, avec les autres propriétés)
+
+  // État d'ouverture/fermeture des sections
+  isAiAnalysisExpanded: boolean = true;      // Analyse IA de l'accord - ouvert par défaut
+  isValidationExpanded: boolean = true;      // Validation des justificatifs - ouvert par défaut
+  // ========== PROPRIÉTÉS POUR LA COMPARAISON FACTURE vs FORMULAIRE ==========
+  invoiceComparisons: Map<number, any> = new Map(); // key = lineId, value = résultat comparaison
+  loadingInvoiceComparisons: boolean = false;
+  isInvoiceComparisonExpanded: boolean = true; // Section ouverte par défaut
+  activeInvoiceTab: Map<number, string> = new Map(); // key = lineId, value = 'anomalies'|'extracted'|'conclusion'
+  // État d'ouverture/fermeture de la section analyse des justificatifs
+  isInvoiceAnalysisExpanded: boolean = true;
   constructor(
     private http: HttpClient,
     public categoryService: CategoryService,
@@ -473,6 +485,7 @@ export class DetailsPopup implements OnInit, OnChanges, OnDestroy {
       this.loading = false;
       this.loadDuplicateAlerts();
       this.loadInternalHistory();   // ← AJOUTER ICI
+      this.loadInvoiceComparisons();
 
     },
       error: (err) => {
@@ -2248,5 +2261,848 @@ refreshBudgets(budgets: Map<number, number>, totals: Map<number, number>): void 
   this.projectExpenseTotals = totals;
   console.log('💰 Budgets reçus dans le popup :', budgets);
 }
+// Ajoutez ces méthodes dans la classe DetailsPopup
 
+/**
+ * Récupère les analyses de validation depuis les lignes (validationValid, validationScore)
+ */
+getInvoiceAccuracyAnalyses(): any[] {
+  if (!this.allLines || this.allLines.length === 0) return [];
+  
+  const accuracyAnalyses: any[] = [];
+  
+  this.allLines.forEach((line, index) => {
+    const validationValid = line['validationValid'] ?? line['validation_valid'];
+    const validationScore = line['validationScore'] ?? line['validation_score'];
+    const validationIssues = line['validationIssues'] ?? line['validation_issues'];
+    
+    // N'afficher que les lignes qui ont une validation
+    if (validationValid !== undefined) {
+      accuracyAnalyses.push({
+        invoiceName: `Ligne ${index + 1}: ${line.description || 'Sans description'}`,
+        isAccurate: validationValid === true,
+        description: validationIssues || (validationValid ? 'Dépense validée par l\'IA' : 'Dépense non validée par l\'IA'),
+        confidence: validationScore || null,
+        amount: line.amount,
+        expenseDate: line.expenseDate,  // ✅ AJOUTER CETTE LIGNE
+        category: this.getCategoryName(line.categoryId),
+        description_saisie: line.description  // ✅ AUSSI POUR LA DESCRIPTION
+      });
+    }
+  });
+  
+  console.log('📊 getInvoiceAccuracyAnalyses() depuis les lignes:', accuracyAnalyses);
+  return accuracyAnalyses;
+}
+/**
+ * Vérifie s'il y a des analyses de validation
+ */
+hasInvoiceAccuracyAnalyses(): boolean {
+  const analyses = this.getInvoiceAccuracyAnalyses();
+  return analyses.length > 0;
+}
+
+/**
+ * Récupère le nombre de lignes valides
+ */
+getValidInvoicesCount(): number {
+  const analyses = this.getInvoiceAccuracyAnalyses();
+  return analyses.filter(invoice => invoice.isAccurate === true).length;
+}
+
+/**
+ * Récupère le nombre de lignes non valides
+ */
+getInvalidInvoicesCount(): number {
+  const analyses = this.getInvoiceAccuracyAnalyses();
+  return analyses.filter(invoice => invoice.isAccurate === false).length;
+}
+/**
+ * Affiche dans la console les informations de validation pour toutes les lignes
+ */
+logValidationInfo(): void {
+  console.log('========== INFO VALIDATION DES FACTURES ==========');
+  console.log('Note ID:', this.note?.id);
+  console.log('Nombre de lignes:', this.allLines.length);
+  console.log('----------------------------------------');
+  
+  this.allLines.forEach((line, index) => {
+    const validationValid = line['validationValid'] ?? line['validation_valid'];
+    const validationScore = line['validationScore'] ?? line['validation_score'];
+    const validationIssues = line['validationIssues'] ?? line['validation_issues'];
+    const anomalyMessage = line['anomalyExpenseMessage'];
+    
+    console.log(`📄 Ligne ${index + 1}:`);
+    console.log(`   - Description: ${line.description || 'Sans description'}`);
+    console.log(`   - Montant: ${line.amount} TND`);
+    console.log(`   - validationValid: ${validationValid !== undefined ? validationValid : 'NON DÉFINI'}`);
+    console.log(`   - validationScore: ${validationScore !== undefined ? validationScore : 'NON DÉFINI'}`);
+    console.log(`   - validationIssues: ${validationIssues || 'Aucun'}`);
+    console.log(`   - anomalyExpenseMessage: ${anomalyMessage || 'Aucun'}`);
+    console.log(`   - Catégorie: ${this.getCategoryName(line.categoryId)}`);
+    console.log('---');
+  });
+  
+  // Afficher aussi les analyses IA si disponibles
+  const aiAnalysis = this.getParsedAiAnalysis();
+  if (aiAnalysis) {
+    console.log('🤖 ANALYSE IA TROUVÉE:');
+    console.log('   - accord_analysis:', aiAnalysis.accord_analysis);
+    console.log('   - comparison:', aiAnalysis.comparison);
+    
+    // Afficher les invoice_validations
+    if (aiAnalysis.accord_analysis?.llm_analysis?.invoice_validations) {
+      console.log('   - invoice_validations:');
+      const validations = aiAnalysis.accord_analysis.llm_analysis.invoice_validations;
+      for (const [invoiceName, validation] of Object.entries(validations)) {
+        console.log(`     📄 ${invoiceName}:`);
+        console.log(`        is_accurate: ${(validation as any).is_accurate}`);
+        console.log(`        description: ${(validation as any).description || (validation as any).reason}`);
+        console.log(`        confidence: ${(validation as any).confidence}`);
+      }
+    }
+  } else {
+    console.log('⚠️ Aucune analyse IA trouvée pour cette note');
+  }
+  
+  console.log('==================================================');
+}
+
+/**
+ * Affiche les statistiques de validation
+ */
+logValidationStats(): void {
+  const linesWithValidation = this.allLines.filter(line => 
+    (line['validationValid'] ?? line['validation_valid']) !== undefined
+  );
+  
+  const validLines = this.allLines.filter(line => 
+    (line['validationValid'] ?? line['validation_valid']) === true
+  );
+  
+  const invalidLines = this.allLines.filter(line => 
+    (line['validationValid'] ?? line['validation_valid']) === false
+  );
+  
+  const linesWithScore = this.allLines.filter(line => 
+    (line['validationScore'] ?? line['validation_score']) !== undefined
+  );
+  
+  const avgScore = linesWithScore.length > 0 
+    ? linesWithScore.reduce((sum, line) => sum + (line['validationScore'] ?? line['validation_score']), 0) / linesWithScore.length
+    : 0;
+  
+  console.log('========== STATISTIQUES VALIDATION ==========');
+  console.log(`Total lignes: ${this.allLines.length}`);
+  console.log(`Lignes avec validation: ${linesWithValidation.length}`);
+  console.log(`✅ Lignes valides: ${validLines.length}`);
+  console.log(`❌ Lignes non valides: ${invalidLines.length}`);
+  console.log(`📊 Score moyen: ${avgScore > 0 ? avgScore.toFixed(2) : 'N/A'}`);
+  console.log('=============================================');
+}
+// Méthode pour charger les comparaisons pour toutes les lignes
+loadInvoiceComparisons(): void {
+  if (!this.allLines || this.allLines.length === 0) return;
+  
+  this.loadingInvoiceComparisons = true;
+  this.invoiceComparisons.clear();
+  
+  let completed = 0;
+  const total = this.allLines.length;
+  
+  this.allLines.forEach(line => {
+    // Récupérer la comparaison stockée dans la ligne
+    const comparisonJson = line['invoiceFormComparison'] || line['invoice_form_comparison'];
+    
+    if (comparisonJson) {
+      try {
+        const comparison = typeof comparisonJson === 'string' ? JSON.parse(comparisonJson) : comparisonJson;
+        this.invoiceComparisons.set(line.id!, comparison);
+      } catch (e) {
+        console.error(`Erreur parsing comparaison ligne ${line.id}:`, e);
+      }
+    }
+    completed++;
+    if (completed === total) {
+      this.loadingInvoiceComparisons = false;
+    }
+  });
+  
+  // Forcer le timeout au cas où
+  setTimeout(() => {
+    this.loadingInvoiceComparisons = false;
+  }, 5000);
+}
+
+// Récupérer la comparaison pour une ligne
+getInvoiceComparison(lineId: number): any {
+  return this.invoiceComparisons.get(lineId);
+}
+
+// Vérifier si une ligne a une comparaison
+hasInvoiceComparison(lineId: number): boolean {
+  return this.invoiceComparisons.has(lineId);
+}
+
+// Récupérer le statut de cohérence pour une ligne
+isLineConsistent(lineId: number): boolean {
+  const comparison = this.getInvoiceComparison(lineId);
+  return comparison?.is_consistent === true;
+}
+
+// Récupérer le score de confiance pour une ligne
+getLineConsistencyConfidence(lineId: number): number {
+  const comparison = this.getInvoiceComparison(lineId);
+  return comparison?.confidence || 0;
+}
+
+// Récupérer les issues pour une ligne
+getLineConsistencyIssues(lineId: number): string[] {
+  const comparison = this.getInvoiceComparison(lineId);
+  return comparison?.issues || [];
+}
+
+// Récupérer le résumé pour une ligne
+getLineConsistencySummary(lineId: number): string {
+  const comparison = this.getInvoiceComparison(lineId);
+  return comparison?.summary || '';
+}
+
+// Récupérer les suggestions de correction
+getCorrectionSuggestions(lineId: number): any {
+  const comparison = this.getInvoiceComparison(lineId);
+  return comparison?.correction_suggestions || null;
+}
+// Récupérer le montant saisi pour une ligne (à partir du nom de la facture)
+lineAmount(invoice: any): number {
+  // Extraire l'index de la ligne depuis le nom
+  const match = invoice.invoiceName.match(/Ligne (\d+)/);
+  if (match && this.allLines[parseInt(match[1]) - 1]) {
+    return this.allLines[parseInt(match[1]) - 1].amount;
+  }
+  return 0;
+}
+
+// Récupérer les issues pour une facture
+getInvoiceIssues(invoice: any): string[] {
+  // Chercher la ligne correspondante
+  const match = invoice.invoiceName.match(/Ligne (\d+)/);
+  if (match && this.allLines[parseInt(match[1]) - 1]) {
+    const line = this.allLines[parseInt(match[1]) - 1];
+    const comparison = this.getInvoiceComparison(line.id!);
+    return comparison?.issues || [];
+  }
+  return [];
+}
+
+// Récupérer les suggestions pour une facture
+getInvoiceSuggestions(invoice: any): any {
+  const match = invoice.invoiceName.match(/Ligne (\d+)/);
+  if (match && this.allLines[parseInt(match[1]) - 1]) {
+    const line = this.allLines[parseInt(match[1]) - 1];
+    const comparison = this.getInvoiceComparison(line.id!);
+    return comparison?.correction_suggestions || null;
+  }
+  return null;
+}
+// Récupère l'onglet actif pour une ligne
+getActiveInvoiceTab(lineId: number): string {
+  return this.activeInvoiceTab.get(lineId) || 'anomalies';
+}
+
+// Change l'onglet pour une ligne
+setActiveInvoiceTab(lineId: number, tab: string): void {
+  this.activeInvoiceTab.set(lineId, tab);
+}
+
+// Récupère les anomalies formatées pour une facture (comme pour l'accord)
+// Récupère les anomalies formatées pour une facture
+getInvoiceAnomalies(lineId: number): any[] {
+  const comparison = this.getInvoiceComparison(lineId);
+  if (!comparison) return [];
+  
+  // ✅ Utiliser le nouveau champ "anomalies" s'il existe
+  if (comparison.anomalies && comparison.anomalies.length > 0) {
+    return comparison.anomalies.map((anomaly: any, index: number) => ({
+      id: index,
+      priority: anomaly.priority || 'MEDIUM',
+      category: anomaly.category || 'general',
+      champ: anomaly.champ,
+      valeur_trouvee: anomaly.valeur_trouvee,
+      valeur_attendue: anomaly.valeur_attendue,
+      description: anomaly.description,
+      probleme: anomaly.description
+    }));
+  }
+  
+  // Fallback: convertir les anciennes issues en anomalies
+  const issues = comparison.issues || [];
+  return issues.map((issue: string, index: number) => ({
+    id: index,
+    priority: this.detectPriorityFromIssue(issue),
+    category: this.detectCategoryFromIssue(issue),
+    description: issue,
+    probleme: issue
+  }));
+}
+// Méthode pour compter les anomalies par priorité (plus sûre)
+getInvoiceAnomaliesByPriority(lineId: number, priority: string): any[] {
+  const anomalies = this.getInvoiceAnomalies(lineId);
+  return anomalies.filter(a => a.priority === priority);
+}
+
+// Méthode pour compter le nombre d'anomalies par priorité
+getInvoiceAnomaliesCountByPriority(lineId: number, priority: string): number {
+  return this.getInvoiceAnomaliesByPriority(lineId, priority).length;
+}
+
+// Vérifier s'il existe des anomalies d'une certaine priorité
+hasInvoiceAnomaliesByPriority(lineId: number, priority: string): boolean {
+  return this.getInvoiceAnomaliesCountByPriority(lineId, priority) > 0;
+}
+// Détecter la priorité à partir du texte de l'issue
+detectPriorityFromIssue(issue: string): string {
+  const lowerIssue = issue.toLowerCase();
+  if (lowerIssue.includes('critique') || lowerIssue.includes('montant') || lowerIssue.includes('hors période')) {
+    return 'CRITICAL';
+  }
+  if (lowerIssue.includes('attention') || lowerIssue.includes('incohérence')) {
+    return 'HIGH';
+  }
+  if (lowerIssue.includes('mineur') || lowerIssue.includes('suggestion')) {
+    return 'LOW';
+  }
+  return 'MEDIUM';
+}
+
+// Détecter la catégorie à partir du texte de l'issue
+detectCategoryFromIssue(issue: string): string {
+  const lowerIssue = issue.toLowerCase();
+  if (lowerIssue.includes('montant')) return 'financier';
+  if (lowerIssue.includes('date')) return 'dates';
+  if (lowerIssue.includes('description')) return 'description';
+  if (lowerIssue.includes('marchand') || lowerIssue.includes('commerçant')) return 'merchant';
+  if (lowerIssue.includes('catégorie')) return 'category';
+  return 'general';
+}
+
+// Détecter la sévérité
+detectSeverityFromIssue(issue: string): string {
+  const lowerIssue = issue.toLowerCase();
+  if (lowerIssue.includes('critique') || lowerIssue.includes('montant')) return 'critique';
+  if (lowerIssue.includes('attention')) return 'majeure';
+  return 'mineure';
+}
+
+// Récupère les données extraites pour une facture (formatées)
+
+/**
+ * Récupère les données extraites pour une facture
+ */
+getInvoiceExtractedData(lineId: number): { label: string; value: string }[] {
+  const comparison = this.getInvoiceComparison(lineId);
+  if (!comparison?.comparisons) return [];
+  
+  const extracted: { label: string; value: string }[] = [];
+  
+  // ✅ Montant facturé - utiliser invoice_currency directement
+  if (comparison.comparisons.amount) {
+    const amount = comparison.comparisons.amount.invoice_value || '0';
+    // Nettoyer le montant (enlever la devise si collée)
+    let cleanAmount = amount.toString();
+    cleanAmount = cleanAmount.replace(/[€$£¥]/g, '').trim();
+    
+    // ✅ Lire la devise depuis invoice_currency
+    let currency = comparison.comparisons.amount.invoice_currency || 'TND';
+    
+    extracted.push({
+      label: 'Montant facturé',
+      value: `${cleanAmount} ${currency}`
+    });
+  }
+  
+  // Date facture
+  if (comparison.comparisons.date?.invoice_value) {
+    extracted.push({
+      label: 'Date facture',
+      value: this.formatDate(comparison.comparisons.date.invoice_value)
+    });
+  }
+  
+  // Marchand
+  if (comparison.comparisons.merchant?.invoice_merchant) {
+    extracted.push({
+      label: 'Marchand',
+      value: comparison.comparisons.merchant.invoice_merchant
+    });
+  }
+  
+  // Description suggérée
+  if (comparison.comparisons.description?.invoice_suggestion) {
+    extracted.push({
+      label: 'Description suggérée',
+      value: comparison.comparisons.description.invoice_suggestion
+    });
+  }
+  
+  // Catégorie déduite
+  if (comparison.comparisons.category?.inferred_category) {
+    extracted.push({
+      label: 'Catégorie déduite',
+      value: comparison.comparisons.category.inferred_category
+    });
+  }
+  
+  return extracted;
+}
+// Récupère la conclusion pour une facture
+getInvoiceConclusion(lineId: number): string {
+  const comparison = this.getInvoiceComparison(lineId);
+  if (!comparison) return 'Aucune analyse disponible';
+  
+  if (comparison.is_consistent) {
+    return `✅ La facture est cohérente avec le formulaire (confiance: ${(comparison.confidence * 100).toFixed(0)}%). Aucune anomalie majeure détectée.`;
+  } else {
+    const issueCount = comparison.issues?.length || 0;
+    return `⚠️ ${issueCount} incohérence(s) détectée(s) entre la facture et le formulaire. Confiance: ${(comparison.confidence * 100).toFixed(0)}%. Veuillez vérifier les anomalies ci-dessus.`;
+  }
+}
+
+// Formater une date
+formatDate(dateStr: string): string {
+  if (!dateStr) return 'Non disponible';
+  
+  // Si c'est déjà au format YYYY-MM-DD
+  if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+    try {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    } catch {
+      return dateStr;
+    }
+  }
+  
+  // Si c'est au format DD/MM/YYYY
+  if (dateStr.match(/^\d{2}\/\d{2}\/\d{4}$/)) {
+    const parts = dateStr.split('/');
+    // Convertir en YYYY-MM-DD pour créer une date valide
+    const formatted = `${parts[2]}-${parts[1]}-${parts[0]}`;
+    try {
+      const date = new Date(formatted);
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    } catch {
+      return dateStr;
+    }
+  }
+  
+  // Si c'est au format DD-MM-YYYY
+  if (dateStr.match(/^\d{2}-\d{2}-\d{4}$/)) {
+    const parts = dateStr.split('-');
+    const formatted = `${parts[2]}-${parts[1]}-${parts[0]}`;
+    try {
+      const date = new Date(formatted);
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    } catch {
+      return dateStr;
+    }
+  }
+  
+  // Fallback
+  return dateStr;
+}
+// Récupérer l'ID de ligne à partir de l'invoice
+getLineIdFromInvoice(invoice: any): number {
+  const match = invoice.invoiceName.match(/Ligne (\d+)/);
+  if (match && this.allLines[parseInt(match[1]) - 1]) {
+    return this.allLines[parseInt(match[1]) - 1].id!;
+  }
+  return 0;
+}
+// Vérifie si des anomalies de facture existent
+hasInvoiceAnomalies(): boolean {
+  let total = 0;
+  this.allLines.forEach(line => {
+    total += this.getInvoiceAnomalies(line.id!).length;
+  });
+  return total > 0;
+}
+
+// Total des anomalies de facture
+getInvoiceAnomaliesTotal(): number {
+  let total = 0;
+  this.allLines.forEach(line => {
+    total += this.getInvoiceAnomalies(line.id!).length;
+  });
+  return total;
+}
+
+// Vérifie s'il y a des analyses de comparaison
+hasInvoiceComparisonAnalyses(): boolean {
+  return this.hasInvoiceAccuracyAnalyses();
+}
+// Dans details-popup.component.ts
+
+/**
+ * Récupère les analyses de validation AI (validationValid/validationScore)
+ */
+getInvoiceAIAnalyses(): any[] {
+  if (!this.allLines || this.allLines.length === 0) return [];
+  
+  const analyses: any[] = [];
+  
+  this.allLines.forEach((line, index) => {
+    const validationValid = line['validationValid'] ?? line['validation_valid'];
+    const validationScore = line['validationScore'] ?? line['validation_score'];
+    const validationIssues = line['validationIssues'] ?? line['validation_issues'];
+    
+    if (validationValid !== undefined) {
+      analyses.push({
+        lineId: line.id,
+        lineIndex: index + 1,
+        invoiceName: `Ligne ${index + 1}: ${line.description || 'Sans description'}`,
+        isAccurate: validationValid === true,
+        description: validationIssues || (validationValid ? '✅ Dépense validée par l\'IA' : '❌ Dépense non validée par l\'IA'),
+        confidence: validationScore || null,
+        amount: line.amount,
+        expenseDate: line.expenseDate,
+        category: this.getCategoryName(line.categoryId),
+        type: 'ai_validation'
+      });
+    }
+  });
+  
+  return analyses;
+}
+
+/**
+ * Récupère les analyses de comparaison Facture/Formulaire
+ */
+/**
+ * Récupère les analyses de comparaison Facture/Formulaire
+ */
+/**
+ * Récupère les analyses de comparaison Facture/Formulaire
+ */
+getInvoiceComparisonAnalyses(): any[] {
+  if (!this.allLines || this.allLines.length === 0) return [];
+  
+  const analyses: any[] = [];
+  
+  this.allLines.forEach((line, index) => {
+    const comparison = this.getInvoiceComparison(line.id!);
+    
+    if (comparison) {
+      // ✅ CORRECTION ICI - lire invoice_currency directement
+      let invoiceAmount = null;
+      let invoiceCurrency = 'TND';
+      
+      // Lire le montant depuis invoice_value
+      if (comparison.comparisons?.amount?.invoice_value) {
+        const invoiceValueStr = comparison.comparisons.amount.invoice_value.toString();
+        // Extraire juste le nombre (sans devise)
+        const amountMatch = invoiceValueStr.match(/^[\d.,]+/);
+        if (amountMatch) {
+          invoiceAmount = parseFloat(amountMatch[0].replace(',', '.'));
+        }
+      }
+      
+      // ✅ LIRE LA DEVISE DIRECTEMENT depuis invoice_currency
+      if (comparison.comparisons?.amount?.invoice_currency) {
+        invoiceCurrency = comparison.comparisons.amount.invoice_currency.toString().toUpperCase();
+      }
+      
+      console.log(`🔍 Ligne ${index + 1}:`, {
+        original: comparison.comparisons?.amount?.invoice_value,
+        invoice_currency: comparison.comparisons?.amount?.invoice_currency,
+        extractedAmount: invoiceAmount,
+        extractedCurrency: invoiceCurrency
+      });
+      
+      analyses.push({
+        lineId: line.id,
+        lineIndex: index + 1,
+        invoiceName: `Ligne ${index + 1}: ${line.description || 'Sans description'}`,
+        isConsistent: comparison.is_consistent === true,
+        confidence: comparison.confidence || 0,
+        anomalies: comparison.anomalies || [],
+        issues: comparison.issues || [],
+        summary: comparison.summary || '',
+        extractedData: {
+          amount: {
+            invoice_value: invoiceAmount,
+            currency: invoiceCurrency,
+            original: comparison.comparisons.amount?.invoice_value
+          },
+          date: comparison.comparisons?.date,
+          merchant: comparison.comparisons?.merchant,
+          description: comparison.comparisons?.description,
+          category: comparison.comparisons?.category
+        },
+        correctionSuggestions: comparison.correction_suggestions || null,
+        amount: line.amount,
+        expenseDate: line.expenseDate,
+        category: this.getCategoryName(line.categoryId),
+        type: 'comparison'
+      });
+    }
+  });
+  
+  return analyses;
+}
+
+/**
+ * Vérifie s'il y a des analyses AI
+ */
+hasInvoiceAIAnalyses(): boolean {
+  return this.getInvoiceAIAnalyses().length > 0;
+}
+// Ajoutez ces méthodes dans votre classe DetailsPopup (vers ligne ~2070)
+
+/**
+ * Récupère le nombre de lignes COHÉRENTES (comparaison facture/formulaire = true)
+ */
+getConsistentInvoicesCount(): number {
+  const comparisonAnalyses = this.getInvoiceComparisonAnalyses();
+  return comparisonAnalyses.filter(inv => inv.isConsistent === true).length;
+}
+
+/**
+ * Récupère le nombre de lignes INCOHÉRENTES (comparaison facture/formulaire = false)
+ */
+getInconsistentInvoicesCount(): number {
+  const comparisonAnalyses = this.getInvoiceComparisonAnalyses();
+  return comparisonAnalyses.filter(inv => inv.isConsistent === false).length;
+}
+// Ajoutez cette méthode dans votre classe DetailsPopup
+
+/**
+ * Fusionne les analyses AI et de comparaison pour chaque ligne
+ * Une seule ligne par facture avec toutes les informations
+ */
+// Dans details-popup.component.ts - REMPLACEZ la méthode getFusedInvoiceAnalyses par celle-ci
+
+/**
+ * Fusionne les analyses AI et de comparaison pour chaque ligne
+ * Une seule ligne par facture avec toutes les informations
+ */
+getFusedInvoiceAnalyses(): any[] {
+  if (!this.allLines || this.allLines.length === 0) return [];
+  
+  const aiAnalyses = this.getInvoiceAIAnalyses();
+  const comparisonAnalyses = this.getInvoiceComparisonAnalyses();
+  const fusedMap = new Map<number, any>();
+  
+  // 1. Ajouter toutes les analyses AI
+  aiAnalyses.forEach(ai => {
+    fusedMap.set(ai.lineId, {
+      lineId: ai.lineId,
+      lineIndex: ai.lineIndex,
+      invoiceName: ai.invoiceName,
+      category: ai.category,
+      amount: ai.amount,
+      expenseDate: ai.expenseDate,
+      description_saisie: ai.description,
+      
+      hasAiAnalysis: true,
+      aiValid: ai.isAccurate,
+      aiScore: ai.confidence,
+      aiIssues: ai.description,
+      
+      hasComparison: false,
+      isConsistent: null,
+      comparisonConfidence: null,
+      anomalies: [],
+      issues: [],
+      extractedData: {},
+      correctionSuggestions: null,
+      summary: '',
+      
+      isGloballyValid: ai.isAccurate,
+      totalAnomaliesCount: 0
+    });
+  });
+  
+  // 2. Ajouter/Fusionner les analyses de comparaison
+  comparisonAnalyses.forEach(comp => {
+    const issues = comp.issues || [];
+    
+    let structuredAnomalies = [];
+    if (issues.length > 0) {
+      structuredAnomalies = issues.map((issue: string, idx: number) => ({
+        id: idx,
+        priority: this.detectPriorityFromIssue(issue),
+        category: this.detectCategoryFromIssue(issue),
+        description: issue,
+        probleme: issue,
+        source: 'Comparaison'
+      }));
+    }
+    
+    if (fusedMap.has(comp.lineId)) {
+      const existing = fusedMap.get(comp.lineId);
+      fusedMap.set(comp.lineId, {
+        ...existing,
+        hasComparison: true,
+        isConsistent: comp.isConsistent,
+        comparisonConfidence: comp.confidence,
+        anomalies: structuredAnomalies,
+        issues: issues,
+        extractedData: comp.extractedData,  // Déjà formaté avec amount et currency séparés
+        correctionSuggestions: comp.correctionSuggestions,
+        summary: comp.summary,
+        isGloballyValid: existing.aiValid && comp.isConsistent,
+        totalAnomaliesCount: structuredAnomalies.length + (existing.aiValid ? 0 : 1)
+      });
+    } else {
+      fusedMap.set(comp.lineId, {
+        lineId: comp.lineId,
+        lineIndex: comp.lineIndex,
+        invoiceName: comp.invoiceName,
+        category: comp.category,
+        amount: comp.amount,
+        expenseDate: comp.expenseDate,
+        description_saisie: '',
+        
+        hasAiAnalysis: false,
+        aiValid: null,
+        aiScore: null,
+        aiIssues: null,
+        
+        hasComparison: true,
+        isConsistent: comp.isConsistent,
+        comparisonConfidence: comp.confidence,
+        anomalies: structuredAnomalies,
+        issues: issues,
+        extractedData: comp.extractedData,
+        correctionSuggestions: comp.correctionSuggestions,
+        summary: comp.summary,
+        
+        isGloballyValid: comp.isConsistent,
+        totalAnomaliesCount: structuredAnomalies.length
+      });
+    }
+  });
+  
+  return Array.from(fusedMap.values()).sort((a, b) => a.lineIndex - b.lineIndex);
+}
+
+// ✅ AJOUTER CES MÉTHODES D'EXTRACTION
+
+/**
+ * Extrait le champ concerné depuis le texte de l'issue
+ */
+private extractFieldFromIssue(issue: string): string {
+  const lowerIssue = issue.toLowerCase();
+  if (lowerIssue.includes('montant')) return 'Montant';
+  if (lowerIssue.includes('date')) return 'Date';
+  if (lowerIssue.includes('description')) return 'Description';
+  if (lowerIssue.includes('marchand')) return 'Marchand';
+  if (lowerIssue.includes('catégorie')) return 'Catégorie';
+  if (lowerIssue.includes('taux de change')) return 'Taux de change';
+  return 'Général';
+}
+
+/**
+ * Extrait une valeur (trouvée ou attendue) depuis le texte de l'issue
+ */
+private extractValueFromIssue(issue: string, type: 'trouvee' | 'attendue'): string {
+  const patterns = {
+    trouvee: [
+      /saisi[es]?[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /entré[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /valeur[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /trouvé[\s:]+([0-9\.,]+\s?[A-Z]{3})/i
+    ],
+    attendue: [
+      /facture[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /attendu[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /devrait être[\s:]+([0-9\.,]+\s?[A-Z]{3})/i,
+      /réel[\s:]+([0-9\.,]+\s?[A-Z]{3})/i
+    ]
+  };
+  
+  const patternList = type === 'trouvee' ? patterns.trouvee : patterns.attendue;
+  for (const pattern of patternList) {
+    const match = issue.match(pattern);
+    if (match) return match[1];
+  }
+  return '';
+}
+/**
+ * Retourne la conclusion fusionnée pour une facture (sur une seule ligne)
+ */
+/**
+ * Retourne la conclusion fusionnée pour une facture (chaque analyse sur une ligne séparée)
+ */
+getFusedConclusion(invoice: any): string[] {
+  const parts: string[] = [];
+  
+  if (invoice.hasAiAnalysis) {
+    if (invoice.aiValid) {
+      parts.push(`✅ IA: Dépense valide (${Math.round((invoice.aiScore || 0) * 100)}%)`);
+    } else {
+      parts.push(`❌ IA: ${invoice.aiIssues || 'Dépense non validée'}`);
+    }
+  }
+  
+  if (invoice.hasComparison) {
+    if (invoice.isConsistent) {
+      parts.push(`✅ Facture/Formulaire: Cohérent (${Math.round((invoice.comparisonConfidence || 0) * 100)}%)`);
+    } else {
+      const issueCount = invoice.issues?.length || invoice.anomalies?.length || 0;
+      parts.push(`⚠️ Facture/Formulaire: ${issueCount} incohérence(s) détectée(s)`);
+    }
+  }
+  
+  if (parts.length === 0) {
+    return ['Aucune analyse disponible'];
+  }
+  
+  return parts;
+}
+// Dans details-popup.component.ts
+getAmountInTND(amount: number, currencyCode: string): number {
+  if (!amount) return 0;
+  if (!currencyCode || currencyCode === 'TND') return amount;
+  return this.currencyService.convertAmount(amount, currencyCode, 'TND');
+}
+
+convertAmountFromOriginal(amount: number, originalCurrency: string): number {
+  if (!amount) return 0;
+  if (!originalCurrency || originalCurrency === 'TND') {
+    return this.convertAmount(amount);
+  }
+  const amountInTND = this.currencyService.convertAmount(amount, originalCurrency, 'TND');
+  return this.convertAmount(amountInTND);
+}
+// Dans details-popup.component.ts
+
+/**
+ * Nettoie la devise pour n'avoir que le code (USD, EUR, TND, etc.)
+ */
+getCleanCurrency(currency: string): string {
+  if (!currency) return 'TND';
+  
+  console.log('🔍 getCleanCurrency - INPUT:', currency);
+  
+  let clean = currency.trim();
+  if (clean.includes(' ')) {
+    clean = clean.split(' ')[0];
+  }
+  
+  console.log('🔍 getCleanCurrency - OUTPUT:', clean);
+  return clean;
+}
 }

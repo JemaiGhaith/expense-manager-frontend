@@ -2368,4 +2368,535 @@ $color-text-light: #6b7280;
 }
 .internal-note__content {
   white-space: pre-wrap;   /* Conserve les retours à la ligne et les espaces */
+}// Styles pour les cartes d'analyse de factures
+.invoice-accuracy-card {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 1rem;
+  transition: all 0.2s ease;
+  
+  &:hover {
+    background: #f1f3f5;
+  }
+  
+  .accuracy-icon {
+    flex-shrink: 0;
+  }
+  
+  .accuracy-content {
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+    }
+  }
+}
+
+// Styles pour les statistiques dans l'onglet conclusion
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  color: #6c757d;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+// Section divider styles
+.section-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  
+  &__line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #e0e0e0, transparent);
+  }
+  
+  &__title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+}
+
+// Summary card styles
+.summary-card {
+  background: #f8f9fa;
+  border-radius: 16px;
+  padding: 1rem;
+  
+  &__title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.75rem;
+    text-align: center;
+  }
+}
+
+.summary-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.summary-label {
+  font-size: 0.7rem;
+  color: #6c757d;
+}
+
+// Accord analysis card styles
+.accord-analysis-card {
+  background: linear-gradient(135deg, #fff9e6 0%, #fff 100%);
+  border-left: 4px solid #ffc107;
+  border-radius: 12px;
+  padding: 1rem;
+  
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+  }
+  
+  &__body {
+    p {
+      line-height: 1.5;
+      color: #495057;
+    }
+  }
+}
+
+// Accord detail card styles
+.accord-detail-card {
+  background: white;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  padding: 0.75rem;
+  text-align: center;
+  
+  &__label {
+    font-size: 0.7rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  
+  &__value {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}// Section validation des factures
+.validation-section {
+  background: #f8f9fa;
+  border-radius: 16px;
+  padding: 1rem;
+  
+  .validation-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #e9ecef;
+  }
+  
+  .validation-card {
+    background: white;
+    border-radius: 12px;
+    padding: 0.875rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    transition: all 0.2s ease;
+    
+    &:hover {
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+  }
+  
+  .validation-icon {
+    flex-shrink: 0;
+  }
+  
+  .validation-summary {
+    background: white;
+    border-radius: 12px;
+    padding: 0.75rem;
+    margin-top: 0.75rem;
+  }
+}
+
+.summary-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.summary-label {
+  font-size: 0.7rem;
+  color: #6c757d;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+// Alert budget
+.alert-budget {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #fff3e0;
+  border-left: 4px solid #ff9800;
+  border-radius: 12px;
+  padding: 1rem;
+  
+  &__icon {
+    flex-shrink: 0;
+    color: #ff9800;
+  }
+  
+  &__title {
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+  }
+  
+  &__message {
+    font-size: 0.8rem;
+    color: #5d4037;
+  }
+  
+  &__excess {
+    color: #d32f2f;
+    font-weight: 500;
+  }
+}// Styles pour les headers cliquables avec flèche
+.ai-header, .validation-header {
+  transition: background 0.2s ease;
+  user-select: none;
+  
+  &:hover {
+    background: rgba(0, 0, 0, 0.02);
+  }
+}
+
+.ai-header {
+  padding: 0.75rem 1rem;
+  border-radius: 12px 12px 0 0;
+  background: #f8f9fa;
+  
+  &.has-risk {
+    background: #fff3e0;
+  }
+}
+
+.validation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: #f8f9fa;
+  border-radius: 12px;
+  margin-bottom: 0;
+}
+
+// Animation pour l'icône flèche
+.feather.icon-chevron-down,
+.feather.icon-chevron-right {
+  transition: transform 0.2s ease;
+}
+// ============================================
+// ANALYSE DES JUSTIFICATIFS (MÊME STYLE QUE L'ACCORD)
+// ============================================
+
+.invoice-analysis-container {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  background: white;
+  
+  .invoice-header {
+    padding: 15px 20px;
+    transition: background 0.2s ease;
+    cursor: pointer;
+    
+    &.has-anomaly {
+          background: #fff3e0;  // Jaune clair
+
+    }
+    
+    &:not(.has-anomaly) {
+      background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+      border-left: 4px solid #28a745;
+    }
+    
+
+    
+    .badge {
+      font-size: 10px;
+      font-weight: bold;
+      padding: 4px 12px;
+      border-radius: 20px;
+      
+      &.bg-danger {
+        background: #dc3545 !important;
+        color: white;
+      }
+      
+      &.bg-success {
+        background: #28a745 !important;
+        color: white;
+      }
+      
+      &.bg-secondary {
+        background: #6c757d !important;
+        color: white;
+      }
+    }
+  }
+  
+  .invoice-body {
+    padding: 20px;
+    border-top: 1px solid #e9ecef;
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+    
+    .stat-label {
+      font-size: 11px;
+      color: #6c757d;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .invoice-tabs {
+      border-bottom: 1px solid #dee2e6;
+      
+      .nav-link {
+        border: none;
+        color: #6c757d;
+        padding: 8px 16px;
+        font-size: 13px;
+        cursor: pointer;
+        
+        i {
+          margin-right: 6px;
+        }
+        
+        &:hover {
+          color: #de511a;
+        }
+        
+        &.active {
+          color: #de511a;
+          border-bottom: 2px solid #de511a;
+        }
+      }
+    }
+    
+    .invoice-card {
+      border: 1px solid #e9ecef;
+      border-radius: 12px;
+      overflow: hidden;
+      
+      .invoice-card-header {
+        padding: 12px 16px;
+        background: #f8f9fa;
+        border-bottom: 2px solid transparent;
+        
+        &.border-success {
+          border-bottom-color: #28a745;
+        }
+        
+        &.border-danger {
+          border-bottom-color: #dc3545;
+        }
+        
+        .badge {
+          font-weight: 500;
+          letter-spacing: 0.3px;
+        }
+      }
+      
+      .invoice-card-body {
+        background: white;
+      }
+    }
+    
+    .anomaly-card {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      
+      .anomaly-priority {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: bold;
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-bottom: 8px;
+        
+        &.priority-critical {
+          background: #dc3545;
+          color: white;
+        }
+        
+        &.priority-high {
+          background: #ffc107;
+          color: #856404;
+        }
+        
+        &.priority-medium {
+          background: #17a2b8;
+          color: white;
+        }
+        
+        &.priority-low {
+          background: #6c757d;
+          color: white;
+        }
+      }
+      
+      .anomaly-desc {
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+    }
+    
+    .extracted-field {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 8px 12px;
+      
+      .field-label {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: #6c757d;
+      }
+      
+      .field-value {
+        font-size: 13px;
+        font-weight: 500;
+      }
+    }
+    
+    .comparison-box {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 12px;
+      
+      .comparison-box-header {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: #de511a;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #e9ecef;
+      }
+      
+      .comparison-box-body {
+        small {
+          font-size: 10px;
+          color: #6c757d;
+        }
+      }
+    }
+    
+    .differences-box {
+      background: #fff3e0;
+      border-radius: 8px;
+      padding: 12px;
+      border-left: 3px solid #ffc107;
+      
+      .differences-title {
+        font-size: 12px;
+        font-weight: 600;
+        color: #856404;
+        margin-bottom: 8px;
+      }
+      
+      ul {
+        padding-left: 20px;
+        
+        li {
+          color: #856404;
+          margin-bottom: 4px;
+          
+          &:last-child {
+            margin-bottom: 0;
+          }
+        }
+      }
+    }
+    
+    .conclusion-box {
+      padding: 15px;
+      border-radius: 10px;
+      display: flex;
+      gap: 12px;
+      
+      i {
+        font-size: 20px;
+      }
+      
+      &.risk-low {
+        background: #28a74510;
+        border: 1px solid #28a74530;
+        i { color: #28a745; }
+      }
+      
+      &.risk-medium {
+        background: #ffc10710;
+        border: 1px solid #ffc10730;
+        i { color: #ffc107; }
+      }
+    }
+  }
+}
+// Dans votre fichier SCSS
+// CSS corrigé
+.ai-analysis-container {
+  // Marge normale quand développé (pour l'espace avec la section suivante)
+  margin-bottom: 1.5rem; // équivalent à mb-4
+  
+  // Quand l'analyse est réduite (body caché)
+  &.collapsed {
+    margin-bottom: 1.5rem; // GARDE la même marge vers le bas !
+    // Ne supprime PAS la marge entre les sections
+    
+    .ai-body {
+      display: none;
+    }
+    
+    .ai-header {
+      margin-bottom: 0;
+      border-radius: 12px;
+    }
+  }
+  
+  // Supprime uniquement l'espace interne du body quand il est vide
+  .ai-body:empty {
+    display: none;
+  }
+}
+
+// Pour s'assurer que le body ne prend pas d'espace quand il est caché
+.ai-body {
+  &[style*="display: none"],
+  &:empty {
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 0 !important;
+  }
 }

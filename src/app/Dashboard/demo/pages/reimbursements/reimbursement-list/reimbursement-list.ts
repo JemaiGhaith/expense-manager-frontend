@@ -17,6 +17,8 @@ import { DepartmentDetailsPopupComponent } from '../../departments/department-de
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
 import { DepartmentAdminService } from '../../../../../../services/department-admin.service';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
+import { Chatbot } from '../../../../../chatbot/chatbot';
+import { AuthService } from '../../../../../../services/auth.service';
 
 @Component({
   selector: 'app-reimbursement-list',
@@ -33,7 +35,8 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     Footer,
     UserDetailsModalComponent,
     ProjectDetailsPopupComponent,
-    DepartmentDetailsPopupComponent
+    DepartmentDetailsPopupComponent,
+    Chatbot
   ]
 })
 export class ReimbursementListComponent implements OnInit {
@@ -87,13 +90,17 @@ export class ReimbursementListComponent implements OnInit {
   
   // Garder une copie de la page demandée depuis l'URL
   private requestedPage: number | null = null;
-
+// ========== CHATBOT PROPERTIES ==========
+  showChatbot = true;
+  adminId: string = '';
   constructor(
     private reimbursementService: ReimbursementService,
     private router: Router,
     private route: ActivatedRoute,
     private userService: UserApiService,
-    private currencyService: CurrencyService
+    private currencyService: CurrencyService,
+    private authService: AuthService,
+
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
@@ -102,6 +109,7 @@ export class ReimbursementListComponent implements OnInit {
 
   ngOnInit(): void {
     this.initializeCurrency();
+    this.initializeChatbot();  // ← AJOUTER CETTE LIGNE
 
     // ✅ Lire le paramètre 'page' et le supprimer immédiatement
     this.route.queryParams.subscribe(params => {
@@ -469,5 +477,32 @@ export class ReimbursementListComponent implements OnInit {
     const id = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
     if (this.departmentNameCache.has(id)) return this.departmentNameCache.get(id)!;
     return `Département #${id}`;
+  }
+   // ========== CHATBOT METHODS ==========
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot:', message);
+    // Optionnel: Recharger certaines données après interaction chatbot
+  }
+  
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé');
+    // Optionnel: Sauvegarder l'état de fermeture dans localStorage
+    localStorage.setItem('chatbot_last_closed', new Date().toISOString());
+  }
+  
+  // ========== INITIALISATION CHATBOT ==========
+  private initializeChatbot(): void {
+    // Récupérer l'ID de l'admin connecté
+    this.adminId = this.authService.getEmployeeId() || 'admin_unknown';
+    
+    // Optionnel: Vérifier si le chatbot doit être automatiquement ouvert
+    const lastClosed = localStorage.getItem('chatbot_last_closed');
+    if (lastClosed) {
+      const hoursSinceClosed = (Date.now() - new Date(lastClosed).getTime()) / (1000 * 3600);
+      // Réouvrir automatiquement si plus de 24h
+      if (hoursSinceClosed > 24) {
+        this.showChatbot = true;
+      }
+    }
   }
 }

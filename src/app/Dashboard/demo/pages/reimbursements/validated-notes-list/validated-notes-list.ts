@@ -22,6 +22,8 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
 import { NotificationService } from '../../../../../../services/notification.service';
 import { forkJoin } from 'rxjs';
+import { Chatbot } from '../../../../../chatbot/chatbot';
+import { AuthService } from '../../../../../../services/auth.service';
 
 @Component({
   selector: 'app-validated-notes-list',
@@ -39,8 +41,8 @@ import { forkJoin } from 'rxjs';
     DetailsPopup,
     UserDetailsModalComponent,
     ProjectDetailsPopupComponent,    // ✅ ADDED
-
-    DepartmentDetailsPopupComponent  // ✅ Ajouter le popup
+    DepartmentDetailsPopupComponent , // ✅ Ajouter le popup
+    Chatbot
   ]
 })
 export class ValidatedNotesListComponent implements OnInit {
@@ -116,7 +118,11 @@ export class ValidatedNotesListComponent implements OnInit {
   isRejecting: boolean = false;
   downloadingFile: string | null = null;
 
-allBudgetNotes: ExpenseNote[] = [];
+  allBudgetNotes: ExpenseNote[] = [];
+// ========== CHATBOT PROPERTIES ==========
+  showChatbot = true;
+  adminId: string = '';
+  anomaliesMap: Map<number, { count: number; message: string }> = new Map();
 
   constructor(
     private expenseApiService: ExpenseApiService,
@@ -125,7 +131,9 @@ allBudgetNotes: ExpenseNote[] = [];
     private router: Router,
     private userService: UserApiService,  // ✅ Ajoutez cette ligne
     private currencyService: CurrencyService,
-    private notificationService: NotificationService  // ✅ AJOUTER
+    private notificationService: NotificationService,  // ✅ AJOUTER
+    private authService: AuthService,
+
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
@@ -136,6 +144,7 @@ allBudgetNotes: ExpenseNote[] = [];
   ngOnInit(): void {
     this.initializeCurrency(); // ✅ AJOUTER CETTE LIGNE
   this.loadDepartments(); // ✅ Ajouter cette ligne
+    this.initializeChatbot();  // ← AJOUTER CETTE LIGNE
 
     this.loadValidatedNotes();
     this.loadProjects();
@@ -419,21 +428,22 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
   }
   // ==================== LOAD DATA ====================
 
-  loadValidatedNotes(): void {
+  // Dans loadValidatedNotes(), après avoir chargé les notes, chargez les lignes
+loadValidatedNotes(): void {
   this.loading = true;
   this.error = null;
 
   this.expenseApiService.getNotesByStatus('VALIDEE').subscribe({
     next: async (data) => {
-      // ✅ Filtrer les notes qui ont un ordre de paiement en attente
       const notesWithoutPending = await this.filterNotesWithoutPendingOrders(data);
-      
       this.notes = notesWithoutPending;
       this.loadEmployeeNames();
+      
+      // ✅ NOUVEAU : Charger les anomalies pour toutes les notes
+      await this.loadAnomaliesForNotes(this.notes);
+      
       this.applyFilters();
       this.loading = false;
-      
-      console.log(`📊 Notes validées sans ordre en attente: ${this.notes.length}`);
     },
     error: (err) => {
       console.error('❌ Erreur chargement notes validées:', err);
@@ -441,6 +451,55 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
       this.loading = false;
     }
   });
+}
+
+// ✅ NOUVELLE MÉTHODE : Charger les anomalies pour toutes les notes
+async loadAnomaliesForNotes(notes: ExpenseNote[]): Promise<void> {
+  this.anomaliesMap.clear();
+  
+  for (const note of notes) {
+    if (!note.id) continue;
+    
+    try {
+      const lines = await this.expenseApiService.getExpenseNoteLines(note.id).toPromise();
+      const anomalyLines = lines?.filter(line => line['isAnomalyDepense'] === true) || [];
+      
+      if (anomalyLines.length > 0) {
+        const messages = anomalyLines.map(line => line['anomalyExpenseMessage']).filter(m => m);
+        this.anomaliesMap.set(note.id, {
+          count: anomalyLines.length,
+          message: messages.join('\n\n')
+        });
+      }
+    } catch (error) {
+      console.error(`Erreur chargement anomalies pour note ${note.id}:`, error);
+    }
+  }
+  
+  console.log(`📊 Anomalies chargées: ${this.anomaliesMap.size} notes avec anomalies`);
+}
+
+// ✅ MÉTHODES POUR LE TEMPLATE (comme dans le manager)
+hasAnomalyDepense(note: ExpenseNote): boolean {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.count > 0 : false;
+}
+
+getNbAnomalies(note: ExpenseNote): number {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.count : 0;
+}
+
+getAnomalyMessage(note: ExpenseNote): string {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.message : '';
+}
+
+getAnomalyBadgeClass(note: ExpenseNote): string {
+  const nbAnomalies = this.getNbAnomalies(note);
+  if (nbAnomalies >= 3) return 'bg-danger';
+  if (nbAnomalies >= 2) return 'bg-warning text-dark';
+  return 'bg-info';
 }
  loadProjects(): void {
   this.projectService.getAllProjects().subscribe({
@@ -1115,4 +1174,31 @@ async filterNotesWithoutPendingOrders(notes: ExpenseNote[]): Promise<ExpenseNote
   
   return filteredNotes;
 }
+ // ========== CHATBOT METHODS ==========
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot:', message);
+    // Optionnel: Recharger certaines données après interaction chatbot
+  }
+  
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé');
+    // Optionnel: Sauvegarder l'état de fermeture dans localStorage
+    localStorage.setItem('chatbot_last_closed', new Date().toISOString());
+  }
+  
+  // ========== INITIALISATION CHATBOT ==========
+  private initializeChatbot(): void {
+    // Récupérer l'ID de l'admin connecté
+    this.adminId = this.authService.getEmployeeId() || 'admin_unknown';
+    
+    // Optionnel: Vérifier si le chatbot doit être automatiquement ouvert
+    const lastClosed = localStorage.getItem('chatbot_last_closed');
+    if (lastClosed) {
+      const hoursSinceClosed = (Date.now() - new Date(lastClosed).getTime()) / (1000 * 3600);
+      // Réouvrir automatiquement si plus de 24h
+      if (hoursSinceClosed > 24) {
+        this.showChatbot = true;
+      }
+    }
+  }
 }

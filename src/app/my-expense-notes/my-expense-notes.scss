@@ -833,12 +833,16 @@
     i {
       font-size: 32px;
       color: #dc2626;
-      /* Élimine tout pseudo-élément intrusif */
+      display: inline-block;
+      
+      /* NE PAS CACHER LES PSEUDO-ÉLÉMENTS */
+      /* Supprimez ou commentez ces lignes :
       &::before,
       &::after {
         content: none !important;
         display: none !important;
       }
+      */
     }
   }
 }
@@ -987,4 +991,39 @@
   100% {
     transform: scale(1);
   }
+}
+/* ===== SUPPRESSION DES PSEUDO-ÉLÉMENTS INDÉSIRABLES ===== */
+.icon-circle:before,
+.icon-circle::before,
+.icon-circle:after,
+.icon-circle::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Forcer l'affichage de l'icône interne */
+.icon-circle i,
+.icon-circle svg,
+.icon-circle span {
+  position: relative;
+  z-index: 2;
+  display: inline-block !important;
+}
+
+/* Si vous utilisez Bootstrap Icons */
+.delete-modal-icon .icon-circle i.bi,
+.delete-modal-icon .icon-circle i.bi::before {
+  font-family: "bootstrap-icons" !important;
+  content: "\F5F4" !important;
+  display: inline-block !important;
+  font-size: 32px !important;
+  color: #dc2626 !important;
+  background: transparent !important;
+}
+
+/* Si vous utilisez Feather Icons via SVG */
+.delete-modal-icon .icon-circle svg {
+  width: 32px;
+  height: 32px;
+  stroke: #dc2626;
 }

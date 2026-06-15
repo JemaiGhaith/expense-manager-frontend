@@ -20,6 +20,7 @@ import { ProjectDetailsPopupComponent } from '../projects/project-details-popup.
 import { UserDetailsModalComponent } from '../users/user-details-modal.component';
 import { DetailsPopup } from '../../../../details-popup/details-popup';
 import { Router } from '@angular/router';
+import { Chatbot } from '../../../../chatbot/chatbot';
 
 // Modals
 
@@ -34,7 +35,7 @@ interface CalendarEvent {
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, BaseChartDirective, UserDetailsModalComponent, DepartmentDetailsModalComponent, ProjectDetailsPopupComponent,DetailsPopup   ],
+  imports: [CommonModule, FormsModule, BaseChartDirective, UserDetailsModalComponent, DepartmentDetailsModalComponent, ProjectDetailsPopupComponent,DetailsPopup,Chatbot   ],
   templateUrl: './admin-dashboard.html',
   styleUrls: ['./admin-dashboard.scss']
 })
@@ -139,7 +140,11 @@ alerts: { severity: string; message: string; type?: string; id?: number }[] = []
   showProjectModal = false;
   selectedProject: any = null;
   selectedProjectDepartmentName = '';
-usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code, mais vérifiez
+  usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code, mais vérifiez
+   // ========== CHATBOT PROPERTIES ==========
+  showChatbot = true;
+  adminId: string = '';
+  
   constructor(
     public expenseService: ExpenseApiService,
     private reimbursementService: ReimbursementService,
@@ -159,6 +164,7 @@ usersMap: Map<string, string> = new Map();   // Déjà présente dans votre code
     this.generateYearOptions();
     this.generateWeeks();
     this.loadDashboard();
+    this.initializeChatbot();  // ← AJOUTER CETTE LIGNE
   }
 
   initCurrency(): void {
@@ -864,5 +870,34 @@ get usersMapObj(): Record<string, string> {
 getEmployeeName(employeeId: string): string {
     return this.usersMap.get(employeeId) || employeeId;
 }
-
+ // ========== CHATBOT METHODS ==========
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot:', message);
+    // Optionnel: Recharger certaines données après interaction chatbot
+    if (message && message.type === 'ACTION_COMPLETED') {
+      this.loadDashboard(); // Recharger le dashboard après action du chatbot
+    }
+  }
+  
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé');
+    // Optionnel: Sauvegarder l'état de fermeture dans localStorage
+    localStorage.setItem('chatbot_last_closed', new Date().toISOString());
+  }
+  
+  // ========== INITIALISATION CHATBOT ==========
+  private initializeChatbot(): void {
+    // Récupérer l'ID de l'admin connecté
+    this.adminId = this.authService.getEmployeeId() || 'admin_unknown';
+    
+    // Optionnel: Vérifier si le chatbot doit être automatiquement ouvert
+    const lastClosed = localStorage.getItem('chatbot_last_closed');
+    if (lastClosed) {
+      const hoursSinceClosed = (Date.now() - new Date(lastClosed).getTime()) / (1000 * 3600);
+      // Réouvrir automatiquement si plus de 24h
+      if (hoursSinceClosed > 24) {
+        this.showChatbot = true;
+      }
+    }
+  }
 }

@@ -14,12 +14,14 @@ import { ProjectResponse, ProjectStatus, ProjectStatusLabels } from '../../../..
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { DepartmentAdminService } from '../../../../../../services/department-admin.service';
 import { DepartmentResponse } from '../../../../../model/department.model';
-import * as XLSX from 'xlsx';
+import * as ExcelJS from 'exceljs';
 // Import des popups
 import { DetailsPopup } from '../../../../../details-popup/details-popup';
 import { UserDetailsModalComponent } from '../../users/user-details-modal.component';
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
 import { DepartmentDetailsPopupComponent } from '../../departments/department-details-popup.component';
+import { Chatbot } from '../../../../../chatbot/chatbot';
+import { AuthService } from '../../../../../../services/auth.service';
 
 interface ArchiveItem {
   id: number;
@@ -65,7 +67,8 @@ interface RejectionDetails {
     DetailsPopup,
     UserDetailsModalComponent,
     ProjectDetailsPopupComponent,
-    DepartmentDetailsPopupComponent
+    DepartmentDetailsPopupComponent,
+    Chatbot
   ]
 })
 export class NoteArchiveComponent implements OnInit {
@@ -153,7 +156,9 @@ export class NoteArchiveComponent implements OnInit {
   
   // ✅ Pour la restauration de la pagination
   private requestedPage: number | null = null;
-
+// ========== CHATBOT PROPERTIES ==========
+  showChatbot = true;
+  adminId: string = '';
   constructor(
     private reimbursementService: ReimbursementService,
     private expenseApiService: ExpenseApiService,
@@ -163,6 +168,8 @@ export class NoteArchiveComponent implements OnInit {
     private departmentService: DepartmentAdminService,
     private router: Router,
     private route: ActivatedRoute,
+    private authService: AuthService,
+
   ) {
     this.expenseApi = expenseApiService;
   }
@@ -170,7 +177,7 @@ export class NoteArchiveComponent implements OnInit {
   ngOnInit(): void {
     this.initializeCurrency();
     this.loadDepartments();
-    
+    this.initializeChatbot();  // ← AJOUTER CETTE LIGNE
     // ✅ Lecture du paramètre page dans l'URL et suppression immédiate
     this.route.queryParams.subscribe(params => {
       const page = params['page'];
@@ -846,38 +853,61 @@ export class NoteArchiveComponent implements OnInit {
   }
 
   viewOriginalNoteDetails(item: ArchiveItem, event: Event): void {
-    event.stopPropagation();
-    if (item.type === 'ORDER' && item.expenseNoteId) {
-      this.expenseApiService.getExpenseNoteById(item.expenseNoteId).subscribe({
-        next: (note) => {
-          this.selectedNoteForPopup = note;
-          this.showDetailsPopup = true;
-          document.body.style.overflow = 'hidden';
-        },
-        error: (err) => {
-          console.error('❌ Erreur chargement note originale:', err);
-          this.showErrorNotification('Impossible de charger les détails de la note');
-        }
-      });
-    } 
-    else if (item.type === 'NOTE') {
-      this.expenseApiService.getExpenseNoteById(item.id).subscribe({
-        next: (note) => {
-          this.selectedNoteForPopup = note;
-          this.showDetailsPopup = true;
-          document.body.style.overflow = 'hidden';
-        },
-        error: (err) => {
-          console.error('❌ Erreur chargement note:', err);
-          this.selectedNoteForPopup = item.originalItem as ExpenseNote;
-          this.showDetailsPopup = true;
-          document.body.style.overflow = 'hidden';
-        }
-      });
-    } else {
-      this.showErrorNotification('Impossible de charger les détails');
-    }
+  event.stopPropagation();
+  
+  if (item.type === 'ORDER' && item.expenseNoteId) {
+    this.expenseApiService.getExpenseNoteById(item.expenseNoteId).subscribe({
+      next: (note) => {
+        // ✅ Charger les lignes de la note
+        this.expenseApiService.getExpenseNoteLines(item.expenseNoteId!).subscribe({
+          next: (lines) => {
+            note.expenseLines = lines;
+            this.selectedNoteForPopup = note;
+            this.showDetailsPopup = true;
+            document.body.style.overflow = 'hidden';
+          },
+          error: () => {
+            this.selectedNoteForPopup = note;
+            this.showDetailsPopup = true;
+            document.body.style.overflow = 'hidden';
+          }
+        });
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement note originale:', err);
+        this.showErrorNotification('Impossible de charger les détails de la note');
+      }
+    });
+  } 
+  else if (item.type === 'NOTE') {
+    this.expenseApiService.getExpenseNoteById(item.id).subscribe({
+      next: (note) => {
+        // ✅ Charger les lignes de la note
+        this.expenseApiService.getExpenseNoteLines(item.id).subscribe({
+          next: (lines) => {
+            note.expenseLines = lines;
+            this.selectedNoteForPopup = note;
+            this.showDetailsPopup = true;
+            document.body.style.overflow = 'hidden';
+          },
+          error: () => {
+            this.selectedNoteForPopup = note;
+            this.showDetailsPopup = true;
+            document.body.style.overflow = 'hidden';
+          }
+        });
+      },
+      error: (err) => {
+        console.error('❌ Erreur chargement note:', err);
+        this.selectedNoteForPopup = item.originalItem as ExpenseNote;
+        this.showDetailsPopup = true;
+        document.body.style.overflow = 'hidden';
+      }
+    });
+  } else {
+    this.showErrorNotification('Impossible de charger les détails');
   }
+}
 
   private showErrorNotification(message: string): void {
     const notification = document.createElement('div');
@@ -888,21 +918,42 @@ export class NoteArchiveComponent implements OnInit {
   }
 
   openNoteDetails(item: ArchiveItem): void {
-    this.expenseApiService.getExpenseNoteById(item.id).subscribe({
-      next: (note) => {
-        this.selectedNoteForPopup = note;
-        this.showDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement note:', err);
-        this.selectedNoteForPopup = item.originalItem as ExpenseNote;
-        this.showDetailsPopup = true;
-        document.body.style.overflow = 'hidden';
-      }
-    });
-  }
-
+  // ✅ Charger la note complète (avec ses lignes et analyse IA)
+  this.expenseApiService.getExpenseNoteById(item.id).subscribe({
+    next: (note) => {
+      // ✅ Après avoir la note, charger ses lignes
+      this.expenseApiService.getExpenseNoteLines(item.id).subscribe({
+        next: (lines) => {
+          // ✅ Attacher les lignes à la note
+          note.expenseLines = lines;
+          
+          // ✅ Vérifier si la note a une analyse IA stockée
+          if (note.aiAnalysisResult) {
+            // Déjà présent, pas besoin de le recharger
+            console.log('📊 Analyse IA présente dans la note');
+          }
+          
+          this.selectedNoteForPopup = note;
+          this.showDetailsPopup = true;
+          document.body.style.overflow = 'hidden';
+        },
+        error: (err) => {
+          console.error('❌ Erreur chargement lignes:', err);
+          // Même sans lignes, on affiche la note
+          this.selectedNoteForPopup = note;
+          this.showDetailsPopup = true;
+          document.body.style.overflow = 'hidden';
+        }
+      });
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement note:', err);
+      this.selectedNoteForPopup = item.originalItem as ExpenseNote;
+      this.showDetailsPopup = true;
+      document.body.style.overflow = 'hidden';
+    }
+  });
+}
   onPreviewFile(filename: string): void {
     console.log('📂 Preview fichier:', filename);
     if (this.selectedNoteForPopup) {
@@ -1107,75 +1158,198 @@ export class NoteArchiveComponent implements OnInit {
     }
     return '';
   }
-
-
-  exportToExcel(): void {
+async exportToExcel(): Promise<void> {
   if (this.filteredItems.length === 0) {
     this.showErrorNotification('Aucune donnée à exporter');
     return;
   }
 
-  const data = this.filteredItems.map(item => ({
-    'Type': item.type === 'ORDER' ? 'Ordre de paiement' : 'Note refusée',
-    'Référence': item.reference,
-    'Employé ID': item.employeeId,
-    'Employé Nom': item.employeeName,
-    'Projet ID': item.projectId || '',
-    'Projet Nom': this.getProjectName(item.projectId),
-    'Montant (TND)': item.amount,
-    'Montant (converti)': this.formatCurrency(item.amount),
-    'Décision': item.statusLabel,
-    'Date décision': this.formatDateForExport(item.decisionDate || item.createdAt),
-    'Statut remboursement': item.overallReimbursementStatus === 'FULL' ? 'Complet' : 
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Admin Dashboard';
+  workbook.created = new Date();
+  const worksheet = workbook.addWorksheet('Archive Notes Frais', {
+    pageSetup: { orientation: 'landscape', fitToPage: true }
+  });
+
+  // ==================== DÉFINIR LES COLONNES ====================
+  worksheet.columns = [
+    { header: 'Type', key: 'type', width: 18 },
+    { header: 'Référence', key: 'reference', width: 15 },
+    { header: 'Employé ID', key: 'employeeId', width: 15 },
+    { header: 'Employé Nom', key: 'employeeName', width: 25 },
+    { header: 'Projet ID', key: 'projectId', width: 10 },
+    { header: 'Projet Nom', key: 'projectName', width: 25 },
+    { header: 'Montant (TND)', key: 'amount', width: 15 },
+    { header: 'Montant (converti)', key: 'amountConverted', width: 15 },
+    { header: 'Décision', key: 'decision', width: 12 },
+    { header: 'Date décision', key: 'decisionDate', width: 15 },
+    { header: 'Statut remboursement', key: 'reimbursementStatus', width: 18 },
+    { header: 'Méthode paiement', key: 'paymentMethod', width: 18 },
+    { header: 'Motif refus', key: 'rejectionReason', width: 30 },
+    { header: 'Décidé par', key: 'decidedBy', width: 20 },
+    { header: 'Manager', key: 'manager', width: 20 },
+    { header: 'Date création', key: 'createdAt', width: 15 },
+    { header: 'Date paiement', key: 'paymentDate', width: 15 }
+  ];
+
+  // ==================== EN-TÊTE DU TABLEAU (BLEU) ====================
+  const headerRow = worksheet.getRow(1);
+  headerRow.eachCell(cell => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: '9B9E9E' }  // Bleu foncé
+    } as ExcelJS.Fill;
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };  // Blanc
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = {
+      top: { style: 'thin' },
+      left: { style: 'thin' },
+      bottom: { style: 'thin' },
+      right: { style: 'thin' }
+    };
+  });
+
+  // ==================== REMPLISSAGE DES DONNÉES ====================
+  this.filteredItems.forEach(item => {
+    const row = worksheet.addRow({
+      type: item.type === 'ORDER' ? 'Ordre de paiement' : 'Note refusée',
+      reference: item.reference,
+      employeeId: item.employeeId,
+      employeeName: item.employeeName,
+      projectId: item.projectId || '',
+      projectName: this.getProjectName(item.projectId),
+      amount: item.amount,
+      amountConverted: this.formatCurrency(item.amount),
+      decision: item.statusLabel,
+      decisionDate: this.formatDateForExport(item.decisionDate || item.createdAt),
+      reimbursementStatus: item.overallReimbursementStatus === 'FULL' ? 'Complet' : 
                            item.overallReimbursementStatus === 'PARTIAL' ? 'Partiel' : 
                            item.type === 'ORDER' ? 'Sans remboursement' : 'N/A',
-    'Méthode paiement': item.paymentMethod || '',
-    'Motif refus': item.rejectionReason || '',
-    'Décidé par': item.decisionBy || '',
-    'Manager': item.managerName || '',
-    'Date création': this.formatDateForExport(item.createdAt),
-    'Date paiement': this.formatDateForExport(item.paymentDate)
-  }));
+      paymentMethod: item.paymentMethod || '',
+      rejectionReason: item.rejectionReason || '',
+      decidedBy: item.decisionBy || '',
+      manager: item.managerName || '',
+      createdAt: this.formatDateForExport(item.createdAt),
+      paymentDate: this.formatDateForExport(item.paymentDate)
+    });
 
-  const worksheet = XLSX.utils.json_to_sheet(data);
+    // ==================== COULEUR DE FOND SELON LE STATUT ====================
+    let bgColor = 'FFFFFFFF';  // Blanc par défaut
+    let fontColor = 'FF000000'; // Noir par défaut
+    
+    if (item.type === 'ORDER') {
+      if (item.status === PaymentOrderStatus.PAYE) {
+        bgColor = 'FFD4EDDA';  // Vert clair pour PAYÉ
+        fontColor = 'FF155724'; // Vert foncé
+      } else if (item.status === PaymentOrderStatus.ANNULE) {
+        bgColor = 'FFF8D7DA';  // Rouge clair pour ANNULÉ
+        fontColor = 'FF721C24'; // Rouge foncé
+      }
+    } else if (item.type === 'NOTE') {
+      if (item.status === ExpenseStatus.REFUSEE) {
+        bgColor = 'FFFFF3CD';  // Jaune/Orange clair pour REFUSÉE
+        fontColor = 'FF856404'; // Orange foncé
+      }
+    }
 
-  // Ajustement des largeurs de colonnes
-  const colWidths = [
-    { wch: 18 }, // Type
-    { wch: 15 }, // Référence
-    { wch: 15 }, // Employé ID
-    { wch: 25 }, // Employé Nom
-    { wch: 10 }, // Projet ID
-    { wch: 25 }, // Projet Nom
-    { wch: 15 }, // Montant (TND)
-    { wch: 15 }, // Montant (converti)
-    { wch: 12 }, // Décision
-    { wch: 15 }, // Date décision
-    { wch: 18 }, // Statut remboursement
-    { wch: 18 }, // Méthode paiement
-    { wch: 30 }, // Motif refus
-    { wch: 20 }, // Décidé par
-    { wch: 20 }, // Manager
-    { wch: 15 }, // Date création
-    { wch: 15 }  // Date paiement
-  ];
-  worksheet['!cols'] = colWidths;
+    // Appliquer la couleur de fond à toute la ligne
+    row.eachCell(cell => {
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: bgColor }
+      } as ExcelJS.Fill;
+      cell.font = { color: { argb: fontColor }, size: 10 };
+      cell.alignment = { vertical: 'middle' };
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
 
-  // Mise en forme de l’en-tête (gras, fond gris clair)
-  const headerRange = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:A1');
-  for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
-    const cellAddress = XLSX.utils.encode_cell({ r: headerRange.s.r, c: C });
-    if (!worksheet[cellAddress]) continue;
-    worksheet[cellAddress].s = {
-      font: { bold: true, sz: 12 },
-      fill: { fgColor: { rgb: "FFE0E0E0" } }
-    };
-  }
+    // ==================== STYLE SPÉCIAL: MONTANTS (colonnes 7 et 8) ====================
+    const amountCell = row.getCell(7);
+    amountCell.font = { bold: true, color: { argb: fontColor }, size: 11 };
+    amountCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    amountCell.numFmt = '#,##0.000';
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Archive Notes Frais');
-  const fileName = `archive_notes_frais_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.xlsx`;
-  XLSX.writeFile(workbook, fileName);
+    const amountConvertedCell = row.getCell(8);
+    amountConvertedCell.font = { bold: true, color: { argb: fontColor }, size: 11 };
+    amountConvertedCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    amountConvertedCell.numFmt = '#,##0.000';
+
+    // ==================== STYLE SPÉCIAL: MOTIF REFUS (colonne 13) ====================
+    if (item.rejectionReason) {
+      const reasonCell = row.getCell(13);
+      reasonCell.font = { italic: true, color: { argb: 'FF856404' }, size: 10 };
+    }
+
+    // ==================== STYLE SPÉCIAL: STATUT REMBOURSEMENT (colonne 11) ====================
+    if (item.overallReimbursementStatus === 'FULL') {
+      const statusCell = row.getCell(11);
+      statusCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFD1ECF1' }
+      } as ExcelJS.Fill;
+      statusCell.font = { bold: true, color: { argb: 'FF0C5460' }, size: 11 };
+      statusCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    } else if (item.overallReimbursementStatus === 'PARTIAL') {
+      const statusCell = row.getCell(11);
+      statusCell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFFFF3CD' }
+      } as ExcelJS.Fill;
+      statusCell.font = { color: { argb: 'FF856404' }, size: 11 };
+      statusCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+
+    // ==================== CENTRER LES AUTRES COLONNES ====================
+    row.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };  // Décision
+    row.getCell(10).alignment = { horizontal: 'center', vertical: 'middle' }; // Date décision
+    row.getCell(16).alignment = { horizontal: 'center', vertical: 'middle' }; // Date création
+    row.getCell(17).alignment = { horizontal: 'center', vertical: 'middle' }; // Date paiement
+  });
+
+  // ==================== AJUSTEMENT AUTOMATIQUE DES LARGEURS ====================
+  worksheet.columns.forEach((column, colIndex) => {
+    let maxLength = 0;
+    const columnNumber = colIndex + 1;
+    worksheet.eachRow({ includeEmpty: true }, (row) => {
+      const cell = row.getCell(columnNumber);
+      const text = cell.text ? cell.text.toString() : '';
+      maxLength = Math.max(maxLength, text.length);
+    });
+    column.width = Math.min(maxLength + 2, 30);
+  });
+
+  // ==================== FILTRE AUTO ====================
+  const lastRow = this.filteredItems.length + 1;
+  const lastCol = 'Q';
+  worksheet.autoFilter = {
+    from: 'A1',
+    to: `${lastCol}${lastRow}`
+  };
+
+  // ==================== GELER LA PREMIÈRE LIGNE ====================
+  worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+  // ==================== GÉNÉRATION ET TÉLÉCHARGEMENT ====================
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  const date = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+  link.download = `archive_notes_frais_${date}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 
   this.showSuccessNotification(`Export Excel réussi (${this.filteredItems.length} lignes)`);
 }
@@ -1191,5 +1365,163 @@ private formatDateForExport(date: string | Date | undefined): string {
   const d = new Date(date);
   if (isNaN(d.getTime())) return '';
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+ // ========== CHATBOT METHODS ==========
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot:', message);
+
+  }
+  
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé');
+    // Optionnel: Sauvegarder l'état de fermeture dans localStorage
+    localStorage.setItem('chatbot_last_closed', new Date().toISOString());
+  }
+  
+  // ========== INITIALISATION CHATBOT ==========
+  private initializeChatbot(): void {
+    // Récupérer l'ID de l'admin connecté
+    this.adminId = this.authService.getEmployeeId() || 'admin_unknown';
+    
+    // Optionnel: Vérifier si le chatbot doit être automatiquement ouvert
+    const lastClosed = localStorage.getItem('chatbot_last_closed');
+    if (lastClosed) {
+      const hoursSinceClosed = (Date.now() - new Date(lastClosed).getTime()) / (1000 * 3600);
+      // Réouvrir automatiquement si plus de 24h
+      if (hoursSinceClosed > 24) {
+        this.showChatbot = true;
+      }
+    }
+  }
+// ==================== MÉTHODES POUR L'ANALYSE IA ====================
+
+/**
+ * Vérifie si la note a une analyse IA
+ */
+hasAiAnalysis(): boolean {
+  return !!this.selectedNoteForPopup?.aiAnalysisResult;
+}
+
+/**
+ * Récupère l'analyse IA parsée
+ */
+getParsedAiAnalysis(): any {
+  if (!this.selectedNoteForPopup?.aiAnalysisResult) return null;
+  
+  try {
+    return JSON.parse(this.selectedNoteForPopup.aiAnalysisResult);
+  } catch (error) {
+    console.error('❌ Erreur parsing analyse IA:', error);
+    return null;
+  }
+}
+
+/**
+ * Récupère toutes les anomalies (règles + IA)
+ */
+getAllAnomalies(): any[] {
+  const analysis = this.getParsedAiAnalysis();
+  if (!analysis) return [];
+  
+  const regles = analysis.comparison?.anomalies_regles || [];
+  const ia = analysis.comparison?.anomalies_ia || [];
+  return [...regles, ...ia];
+}
+
+/**
+ * Récupère les anomalies CRITICAL
+ */
+getCriticalAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'CRITICAL');
+}
+
+/**
+ * Récupère les anomalies HIGH
+ */
+getHighAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'HIGH');
+}
+
+/**
+ * Récupère les anomalies MEDIUM
+ */
+getMediumAnomalies(): any[] {
+  return this.getAllAnomalies().filter(a => a.priority?.toUpperCase() === 'MEDIUM');
+}
+
+/**
+ * Nombre total d'anomalies
+ */
+getTotalAnomaliesCount(): number {
+  return this.getAllAnomalies().length;
+}
+
+/**
+ * Récupère les lignes avec anomalies
+ */
+getAnomalyLines(): any[] {
+  if (!this.selectedNoteForPopup?.expenseLines) return [];
+  return this.selectedNoteForPopup.expenseLines.filter((line: any) => line['isAnomalyDepense'] === true);
+}
+
+/**
+ * Récupère le titre de l'anomalie
+ */
+getAnomalyTitle(anomaly: any): string {
+  if (anomaly.category === 'identite') return 'Incohérence identité';
+  if (anomaly.category === 'dates') return 'Problème de dates';
+  if (anomaly.category === 'projet') return 'Projet incorrect';
+  if (anomaly.category === 'departement') return 'Département incorrect';
+  if (anomaly.category === 'financier') return 'Montant anormal';
+  if (anomaly.category === 'semantic') return 'Incohérence sémantique';
+  if (anomaly.category === 'coherence_globale') return 'Incohérence globale';
+  return anomaly.category || 'Anomalie détectée';
+}
+
+/**
+ * Libellé de la priorité
+ */
+getAnomalyPriorityLabel(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'CRITIQUE';
+    case 'HIGH': return 'HAUTE';
+    case 'MEDIUM': return 'MOYENNE';
+    case 'LOW': return 'BASSE';
+    default: return 'MOYENNE';
+  }
+}
+
+/**
+ * Classe CSS pour la priorité
+ */
+getAnomalyPriorityClass(priority: string): string {
+  switch (priority?.toUpperCase()) {
+    case 'CRITICAL': return 'priority-critical';
+    case 'HIGH': return 'priority-high';
+    case 'MEDIUM': return 'priority-medium';
+    case 'LOW': return 'priority-low';
+    default: return 'priority-medium';
+  }
+}
+
+/**
+ * Vérifie s'il y a des anomalies critiques
+ */
+hasCriticalAnomalies(): boolean {
+  return this.getCriticalAnomalies().length > 0;
+}
+
+/**
+ * Vérifie s'il y a des anomalies hautes
+ */
+hasHighAnomalies(): boolean {
+  return this.getHighAnomalies().length > 0;
+}
+
+/**
+ * Vérifie s'il y a des anomalies moyennes
+ */
+hasMediumAnomalies(): boolean {
+  return this.getMediumAnomalies().length > 0;
 }
 }

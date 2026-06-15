@@ -282,4 +282,12 @@
     [isAdmin]="true"
     (close)="closeNoteDetailsPopup()">
 </app-details-popup>
+<!-- ===== AJOUTER LE CHATBOT ICI ===== -->
+<app-chatbot 
+    *ngIf="showChatbot" 
+    position="bottom-right" 
+    [autoOpen]="false" 
+    (messageSent)="onChatMessageSent($event)" 
+    (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>
 </div>
