@@ -656,4 +656,84 @@ export class ExpenseApiService {
       })
     );
   }
+  // =====================
+// AI SPECIFIC FIELDS EXTRACTION (via Gateway)
+// =====================
+/**
+ * Extrait exactement les champs demandés depuis une facture
+ * Appelle le gateway Spring Boot qui relaye vers Python
+ * 
+ * @param file - Le fichier facture (image, PDF, etc.)
+ * @param fields - Liste des champs à extraire (ex: ['numero_facture', 'nom_restaurant'])
+ * @returns Observable avec les champs extraits
+ */
+extractSpecificFields(file: File, fields: string[]): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('fields_json', JSON.stringify(fields));
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/extract-specific-fields`,
+    formData,
+    { headers }
+  ).pipe(
+    catchError(err => {
+      console.warn('⚠️ AI extraction spécifique indisponible:', err);
+      const fallbackFields: Record<string, any> = {};
+      fields.forEach(f => fallbackFields[f] = null);
+      return of({ fields: fallbackFields, error: 'Service IA indisponible', success: false });
+    })
+  );
+}
+// =====================
+// AI SPECIFIC FIELDS EXTRACTION WITH SELECT OPTIONS (via Gateway)
+// =====================
+/**
+ * Extrait exactement les champs demandés depuis une facture
+ * avec les options SELECT pour guider le LLM
+ * 
+ * @param file - Le fichier facture (image, PDF, etc.)
+ * @param fields - Liste des champs à extraire
+ * @param selectOptions - Dictionnaire des champs SELECT avec leurs options autorisées
+ * @returns Observable avec les champs extraits
+ */
+extractSpecificFieldsWithOptions(file: File, fields: string[], selectOptions: Record<string, string[]>): Observable<any> {
+  const token = this.getToken();
+  const employeeId = this.getEmployeeId();
+
+  let headers = new HttpHeaders({
+    'Authorization': `Bearer ${token}`
+  });
+  if (employeeId) {
+    headers = headers.set('X-Employee-Id', employeeId);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('fields_json', JSON.stringify(fields));
+  formData.append('select_options', JSON.stringify(selectOptions));
+
+  return this.http.post<any>(
+    `${this.BASE_URL}/ai/extract-specific-fields`,
+    formData,
+    { headers }
+  ).pipe(
+    catchError(err => {
+      console.warn('⚠️ AI extraction spécifique indisponible:', err);
+      const fallbackFields: Record<string, any> = {};
+      fields.forEach(f => fallbackFields[f] = null);
+      return of({ fields: fallbackFields, error: 'Service IA indisponible', success: false });
+    })
+  );
+}
 }

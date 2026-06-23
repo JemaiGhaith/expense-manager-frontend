@@ -959,41 +959,278 @@ export class AddNote implements OnInit {
     return file ? this.duplicateWarnings.find(w => w.filename === file.name) || null : null;
   }
 
-  // ==================== FIELD EXTRACTION ====================
-  private extractAndFillFields(file: File, lineIndex: number): void {
+// ==================== FIELD EXTRACTION ====================
+// ==================== FIELD EXTRACTION ====================
+// ==================== FIELD EXTRACTION ====================
+private extractAndFillFields(file: File, lineIndex: number): void {
   const line = this.expenseLines.at(lineIndex) as FormGroup;
   const categoryId = line.get('categoryId')?.value;
   if (!categoryId) return;
   
-  const categoryFields = this.getCategoryFields(categoryId).map(f => f.fieldName);
+  const categoryFieldsList = this.getCategoryFields(categoryId);
+  const categoryFields = categoryFieldsList.map(f => f.fieldName);
   const allFields = [...new Set([
     'amount', 'expenseDate', 'description', 'currency',
     'invoice_date', 'date_facture',
     ...categoryFields
   ])];
   
+  // 🔥 Récupérer les options SELECT
+  const selectOptions: Record<string, string[]> = {};
+  categoryFieldsList.forEach(f => {
+    if (f.fieldType === 'SELECT' && f.fieldOptions) {
+      const options = this.categoryService.parseFieldOptions(f.fieldOptions);
+      selectOptions[f.fieldName] = options;
+    }
+  });
+  
   console.log('═══════════════════════════════════════════════════════════════');
   console.log(`🔍 [EXTRACTION] Ligne ${lineIndex} - ${allFields.length} champs demandés`);
   console.log(`📋 Champs:`, allFields);
+  console.log(`📋 Options SELECT:`, selectOptions);
   
   this.isExtractingFields = true;
   
-  this.expenseApi.extractFieldsFromFile(file, allFields).subscribe({
+  // 🔥 Appeler avec les options SELECT
+  this.expenseApi.extractSpecificFieldsWithOptions(file, allFields, selectOptions).subscribe({
     next: (result: any) => {
       this.isExtractingFields = false;
       
+      const extractedFields = result?.fields || {};
+      console.log('📦 Champs extraits par le LLM:', extractedFields);
+      
+      // 🔥 DÉTECTION DE LA DEVOIR
+      let detectedCurrency: string | null = null;
+      
+      if (extractedFields['currency']) {
+        detectedCurrency = extractedFields['currency'].toString().trim().toUpperCase();
+      } else if (extractedFields['amount']) {
+        const amountStr = extractedFields['amount'].toString();
+        if (amountStr.includes('€') || amountStr.includes('EUR')) {
+          detectedCurrency = 'EUR';
+        } else if (amountStr.includes('$') || amountStr.includes('USD')) {
+          detectedCurrency = 'USD';
+        } else if (amountStr.includes('£')) {
+          detectedCurrency = 'GBP';
+        } else if (amountStr.includes('TND') || amountStr.includes('DT')) {
+          detectedCurrency = 'TND';
+        }
+      } else if (result?.structured?.total_ttc) {
+        const totalStr = result.structured.total_ttc.toString();
+        if (totalStr.includes('€') || totalStr.includes('EUR')) {
+          detectedCurrency = 'EUR';
+        } else if (totalStr.includes('$') || totalStr.includes('USD')) {
+          detectedCurrency = 'USD';
+        }
+      }
+      
+      if (detectedCurrency) {
+        if (detectedCurrency.includes('€') || detectedCurrency.includes('EUR')) detectedCurrency = 'EUR';
+        else if (detectedCurrency.includes('$') || detectedCurrency.includes('USD')) detectedCurrency = 'USD';
+        else if (detectedCurrency.includes('£')) detectedCurrency = 'GBP';
+        else if (detectedCurrency.includes('TND') || detectedCurrency.includes('DT')) detectedCurrency = 'TND';
+        
+        this.lineInvoiceCurrency.set(lineIndex, detectedCurrency);
+        
+        if (detectedCurrency !== 'TND') {
+          const rate = this.currencyService.getExchangeRate('TND', detectedCurrency);
+          this.lineRateToTND.set(lineIndex, rate);
+          console.log(`💰 [CURRENCY] Devise détectée: ${detectedCurrency}, taux: ${rate}`);
+        } else {
+          this.lineRateToTND.set(lineIndex, 1.0);
+          console.log(`💰 [CURRENCY] Devise détectée: ${detectedCurrency}`);
+        }
+      } else {
+        console.log(`⚠️ [CURRENCY] Aucune devise détectée pour ligne ${lineIndex}`);
+        this.lineInvoiceCurrency.set(lineIndex, 'TND');
+        this.lineRateToTND.set(lineIndex, 1.0);
+      }
+      
+      // Stocker les données extraites
       this.extractedDataPerLine.set(lineIndex, {
-        ocrText: result?.ocrText || '',
-        structuredJson: result?.structured || null
+        ocrText: result?.ocr_text || '',
+        structuredJson: result?.fields || {}
       });
       
-      this.applyExtractedFieldsGeneric(lineIndex, result?.fields || {});
+      // 🔥 RÉCUPÉRER LES CHAMPS SELECT DE LA CATÉGORIE (pour le fallback)
+      const selectFieldsMap = new Map<string, string[]>();
+      if (categoryId) {
+        const fieldsList = this.getCategoryFields(categoryId);
+        fieldsList.forEach(f => {
+          if (f.fieldType === 'SELECT' && f.fieldOptions) {
+            const options = this.categoryService.parseFieldOptions(f.fieldOptions);
+            selectFieldsMap.set(f.fieldName, options);
+          }
+        });
+      }
+      
+      // ✅ LISTE DES CHAMPS QUI DOIVENT RESTER DES CHAÎNES (IDENTIFIANTS)
+      const stringOnlyFields = [
+        'numero_facture', 'facture_num', 'invoice_number', 
+        'ref_billet', 'reference', 'ref', 'siret', 
+        'telephone', 'phone', 'code_postal', 'postal_code',
+        'immatriculation', 'plaque', 'license_plate',
+        'classe', 'class', 'type_repas', 'repas_type',
+        'transport_type' // si c'est un SELECT, il est déjà traité
+      ];
+      
+      // 🔥 ==== TRAITEMENT PRIORITAIRE DE LA DATE ====
+      let dateFound: string | null = null;
+      
+      if (extractedFields['invoice_date']) {
+        const parsed = this.parseDateFromString(extractedFields['invoice_date']);
+        if (parsed) dateFound = parsed;
+      }
+      if (!dateFound && extractedFields['date_facture']) {
+        const parsed = this.parseDateFromString(extractedFields['date_facture']);
+        if (parsed) dateFound = parsed;
+      }
+      
+      if (!dateFound && result?.structured) {
+        const structured = result.structured;
+        if (structured['invoice_date']) {
+          const parsed = this.parseDateFromString(structured['invoice_date']);
+          if (parsed) dateFound = parsed;
+        }
+        if (!dateFound && structured['date_facture']) {
+          const parsed = this.parseDateFromString(structured['date_facture']);
+          if (parsed) dateFound = parsed;
+        }
+        if (!dateFound && structured['date']) {
+          const parsed = this.parseDateFromString(structured['date']);
+          if (parsed) dateFound = parsed;
+        }
+        if (!dateFound && structured['transaction_date']) {
+          const parsed = this.parseDateFromString(structured['transaction_date']);
+          if (parsed) dateFound = parsed;
+        }
+      }
+      
+      if (!dateFound && extractedFields['expenseDate']) {
+        const parsed = this.parseDateFromString(extractedFields['expenseDate']);
+        if (parsed) dateFound = parsed;
+      }
+      
+      const expenseDateControl = line.get('expenseDate');
+      if (dateFound && expenseDateControl) {
+        expenseDateControl.setValue(dateFound, { emitEvent: false });
+        console.log(`📅 [expenseDate] FORCÉ = ${dateFound} (écrase l'ancienne valeur)`);
+        delete extractedFields['expenseDate'];
+        delete extractedFields['invoice_date'];
+        delete extractedFields['date_facture'];
+      } else if (expenseDateControl && !expenseDateControl.value) {
+        expenseDateControl.setValue(this.today, { emitEvent: false });
+        console.log(`📅 [expenseDate] = ${this.today} (valeur par défaut)`);
+      } else {
+        console.log(`📅 [expenseDate] conservée: ${expenseDateControl?.value}`);
+      }
+      
+      // 🔥 ==== TRAITEMENT DES AUTRES CHAMPS ====
+      Object.keys(extractedFields).forEach(fieldName => {
+        const control = line.get(fieldName);
+        if (!control) return;
+        
+        // ✅ Pour les autres champs, on garde la règle "ne pas écraser"
+        if (fieldName !== 'amount' && fieldName !== 'description') {
+          if (control.value && control.value !== '' && control.value !== 0 && control.value !== null) {
+            console.log(`⏭️ [${fieldName}] déjà rempli: ${control.value}`);
+            return;
+          }
+        }
+        
+        const value = extractedFields[fieldName];
+        if (value === null || value === undefined || value === '') return;
+        
+        // ✅ ===== PRIORITÉ 1: CHAMPS QUI DOIVENT RESTER DES CHAÎNES =====
+        if (stringOnlyFields.includes(fieldName)) {
+          const stringValue = value.toString().trim();
+          control.setValue(stringValue, { emitEvent: false });
+          console.log(`✅ [${fieldName}] = ${stringValue} (identifiant)`);
+          return;
+        }
+        
+        // ✅ ===== PRIORITÉ 2: TRAITEMENT SPÉCIAL POUR LE MONTANT =====
+        if (fieldName === 'amount') {
+          let numericValue: number | null = null;
+          
+          if (typeof value === 'number') {
+            numericValue = value;
+          } else if (typeof value === 'string') {
+            const cleaned = value.replace(',', '.').replace(/[^\d.-]/g, '');
+            numericValue = parseFloat(cleaned);
+          }
+          
+          if (numericValue !== null && !isNaN(numericValue) && numericValue > 0) {
+            const currencyCode = detectedCurrency || this.currentCurrency?.code || 'TND';
+            let amountInTND: number;
+            
+            if (currencyCode !== 'TND') {
+              amountInTND = this.currencyService.convertAmount(numericValue, currencyCode, 'TND');
+            } else {
+              amountInTND = numericValue;
+            }
+            
+            const displayAmount = this.convertFromTNDToCurrent(amountInTND);
+            const roundedAmount = this.roundToCurrency(displayAmount);
+            
+            control.setValue(roundedAmount, { emitEvent: false });
+            this.originalAmountsInTND.set(lineIndex, amountInTND);
+            console.log(`💰 [amount] = ${numericValue} ${currencyCode} → ${roundedAmount} ${this.currentCurrency?.code} (TND: ${amountInTND})`);
+          }
+          return;
+        }
+        
+        // ✅ ===== PRIORITÉ 3: TRAITEMENT SPÉCIAL POUR LES CHAMPS SELECT =====
+        if (selectFieldsMap.has(fieldName)) {
+          const allowedOptions = selectFieldsMap.get(fieldName)!;
+          
+          if (allowedOptions.includes(value)) {
+            control.setValue(value, { emitEvent: false });
+            console.log(`✅ [SELECT ${fieldName}] = ${value}`);
+          } else {
+            const matchedOption = this.findBestMatchOption(value, allowedOptions);
+            if (matchedOption) {
+              control.setValue(matchedOption, { emitEvent: false });
+              console.log(`✅ [SELECT ${fieldName}] "${value}" → "${matchedOption}" (fallback)`);
+            } else {
+              console.log(`❌ [SELECT ${fieldName}] "${value}" non trouvé dans:`, allowedOptions);
+            }
+          }
+          return;
+        }
+        
+        // ✅ ===== PRIORITÉ 4: CHAMPS NUMÉRIQUES (UNIQUEMENT LES VRAIS NOMBRES) =====
+        const trueNumericFields = ['km', 'kilometrage', 'nuit', 'personne', 'couverts', 'quantite', 'quantity'];
+        if (trueNumericFields.includes(fieldName)) {
+          let numericValue: number | null = null;
+          if (typeof value === 'number') {
+            numericValue = value;
+          } else if (typeof value === 'string') {
+            const cleaned = value.replace(',', '.').replace(/[^\d.-]/g, '');
+            numericValue = parseFloat(cleaned);
+          }
+          if (numericValue !== null && !isNaN(numericValue)) {
+            control.setValue(numericValue, { emitEvent: false });
+            console.log(`🔢 [${fieldName}] = ${numericValue}`);
+            return;
+          }
+        }
+        
+        // ✅ ===== CAS GÉNÉRAL (TEXTE) =====
+        if (typeof value === 'string') {
+          control.setValue(value, { emitEvent: false });
+          console.log(`✅ [${fieldName}] = ${value}`);
+        } else {
+          control.setValue(value, { emitEvent: false });
+          console.log(`✅ [${fieldName}] = ${value}`);
+        }
+      });
       
       console.log(`✅ [EXTRACTION] Terminée pour ligne ${lineIndex}`);
     },
     error: (err) => {
       this.isExtractingFields = false;
-      console.error(`❌ [EXTRACTION] Erreur ligne ${lineIndex}:`, err);
+      console.error(`❌ [EXTRACTION] Erreur:`, err);
     }
   });
 }
@@ -1351,195 +1588,378 @@ private applyExtractedFieldsGeneric(lineIndex: number, fields: Record<string, st
   const line = this.expenseLines.at(lineIndex) as FormGroup;
   if (!line) return;
 
-  let filledCount = 0;
-  const filledFields: Record<string, string> = {};
-
   const extractedData = this.extractedDataPerLine.get(lineIndex);
+  const structured = extractedData?.structuredJson || {};
   const ocrText = extractedData?.ocrText || '';
-  const structuredJson = extractedData?.structuredJson || null;
-
-  const allAvailableData: Record<string, any> = {};
-  Object.assign(allAvailableData, fields);
-  if (structuredJson && typeof structuredJson === 'object') {
-    Object.assign(allAvailableData, structuredJson);
-  }
-  if (ocrText) {
-    allAvailableData['_ocrText'] = ocrText;
-  }
-   // ✅ ========== AJOUTER CE BLOC ICI ==========
-  // Traitement PRIORITAIRE de la devise (avant tout)
-  let detectedCurrency: string | null = null;
   
-  // 1. Chercher dans les champs explicites 'currency'
-  if (fields['currency']) {
-    detectedCurrency = fields['currency'].toString().trim().toUpperCase();
-  }
-  // 2. Chercher dans structuredJson
-  else if (structuredJson?.currency) {
-    detectedCurrency = structuredJson.currency.toString().trim().toUpperCase();
-  }
-  // 3. Chercher dans le total_ttc (ex: "142.00€")
-  else if (structuredJson?.total_ttc) {
-    const totalStr = structuredJson.total_ttc.toString();
-    if (totalStr.includes('€') || totalStr.includes('EUR')) detectedCurrency = 'EUR';
-    else if (totalStr.includes('$') || totalStr.includes('USD')) detectedCurrency = 'USD';
-  }
-  // 4. Chercher dans les items
-  else if (structuredJson?.items && structuredJson.items.length > 0) {
-    for (const item of structuredJson.items) {
-      const price = item.price?.toString() || '';
-      if (price.includes('€') || price.includes('EUR')) {
-        detectedCurrency = 'EUR';
-        break;
-      }
-      if (price.includes('$') || price.includes('USD')) {
-        detectedCurrency = 'USD';
-        break;
-      }
-    }
-  }
+  // 🔥 Rassembler TOUTES les données disponibles
+  const allData: Record<string, any> = {};
   
-  // Si une devise a été détectée
-  if (detectedCurrency) {
-    // Nettoyer la devise
-    if (detectedCurrency.includes('€') || detectedCurrency.includes('EUR')) detectedCurrency = 'EUR';
-    else if (detectedCurrency.includes('$') || detectedCurrency.includes('USD')) detectedCurrency = 'USD';
-    else if (detectedCurrency.includes('£')) detectedCurrency = 'GBP';
-    else if (detectedCurrency.includes('TND') || detectedCurrency.includes('DT')) detectedCurrency = 'TND';
-    
-    // STOCKER dans les Maps !!!
-    this.lineInvoiceCurrency.set(lineIndex, detectedCurrency);
-    
-    // Calculer le taux de conversion
-    if (detectedCurrency !== 'TND') {
-      const rate = this.currencyService.getExchangeRate('TND', detectedCurrency);
-      this.lineRateToTND.set(lineIndex, rate);
-      console.log(`💰 [CURRENCY] Devise détectée: ${detectedCurrency}, taux: ${rate}`);
-    } else {
-      this.lineRateToTND.set(lineIndex, 1.0);
-      console.log(`💰 [CURRENCY] Devise détectée: ${detectedCurrency}`);
-    }
-    
-    filledFields['currency'] = detectedCurrency;
-    filledCount++;
-  } else {
-    console.log(`⚠️ [CURRENCY] Aucune devise détectée pour ligne ${lineIndex}`);
-  }
-  // ✅ ENRICHISSEMENT AUTOMATIQUE
-  this.enrichFromDocumentType(allAvailableData, structuredJson);
-  this.enrichFromBooleanFields(allAvailableData, structuredJson);
-  this.enrichFromOCR(allAvailableData, ocrText, structuredJson);
-  this.enrichFromItems(allAvailableData, structuredJson);
-
-  console.log(`📊 [GENERIC] Tous les champs disponibles (${Object.keys(allAvailableData).length}):`, 
-              Object.keys(allAvailableData));
-
-  // ==================== TRAITEMENT PRIORITAIRE DE LA DATE ====================
-  // Traiter expenseDate séparément et en priorité pour éviter les faux positifs
-  // ==================== TRAITEMENT PRIORITAIRE DE LA DATE ====================
-const expenseDateControl = line.get('expenseDate');
-if (expenseDateControl) {
-  console.log(`🔄 [expenseDate] recherche prioritaire...`);
-  let dateFound: any = null;
+  // Ajouter le structured complet
+  this.flattenObject(structured, allData, '');
   
-  // 1. Chercher dans les champs de date explicites (inclure check_in/check_out)
-  const dateFields = ['invoice_date', 'date_facture', 'invoiceDate', 'dateInvoice', 'facture_date', 'date', 'check_in', 'check_out', 'arrival_date', 'departure_date'];
-  for (const dateField of dateFields) {
-    if (allAvailableData[dateField]) {
-      dateFound = allAvailableData[dateField];
-      console.log(`🔍 [expenseDate] trouvé dans ${dateField}: ${dateFound}`);
-      break;
-    }
-  }
+  // Ajouter les fields
+  Object.assign(allData, fields);
   
-  // 2. Chercher dans structuredJson
-  if (!dateFound && structuredJson) {
-    for (const dateField of dateFields) {
-      if (structuredJson[dateField]) {
-        dateFound = structuredJson[dateField];
-        console.log(`🔍 [expenseDate] trouvé dans structured.${dateField}: ${dateFound}`);
-        break;
-      }
-    }
-  }
+  // Ajouter l'OCR text
+  allData['_ocrText'] = ocrText;
   
-  // 3. Chercher dans l'OCR avec des patterns améliorés
-  if (!dateFound && ocrText) {
-    const datePatterns = [
-      /Date\s+d['']arrivée\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i,
-      /Date\s+de\s+début\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i,
-      /Arrivée\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i,
-      /Check-in\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i,
-      /Date\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i,
-      /(\d{1,2}\/\d{1,2}\/\d{4})/,
-      /(\d{4}-\d{2}-\d{2})/
-    ];
-    for (const pattern of datePatterns) {
-      const match = ocrText.match(pattern);
-      if (match && match[1]) {
-        dateFound = match[1];
-        console.log(`🔍 [expenseDate] trouvé dans OCR: ${dateFound}`);
-        break;
-      }
-    }
-  }
+  console.log('📊 Toutes les données disponibles:', Object.keys(allData));
   
-  // 4. Si trouvé, parser et assigner
-  if (dateFound) {
-    const parsedDate = this.parseDateFromString(dateFound.toString());
-    if (parsedDate) {
-      expenseDateControl.setValue(parsedDate, { emitEvent: false });
-      filledFields['expenseDate'] = parsedDate;
-      filledCount++;
-      console.log(`✅ [expenseDate] = ${parsedDate}`);
-    } else {
-      console.log(`❌ [expenseDate] impossible de parser: ${dateFound}`);
-    }
-  } else {
-    console.log(`❌ [expenseDate] aucune date trouvée`);
-  }
-}
-
-  // ==================== TRAITEMENT DES AUTRES CHAMPS ====================
+  // Pour chaque champ du formulaire
   Object.keys(line.controls).forEach(controlName => {
-    // Ignorer categoryId et expenseDate (déjà traité)
-    if (controlName === 'categoryId' || controlName === 'expenseDate') return;
+    if (controlName === 'categoryId') return;
     
     const control = line.get(controlName);
-    if (!control) return;
-    
-    // Si déjà rempli, passer
-    if (control.value && control.value !== '' && control.value !== 0 && control.value !== null) {
-      console.log(`⏭️ [${controlName}] déjà rempli: ${control.value}`);
+    if (!control || (control.value && control.value !== '' && control.value !== 0 && control.value !== null)) {
       return;
     }
     
-    let foundValue: any = null;
+    // 🔥 Trouver la meilleure correspondance SANS hardcodage
+    const bestMatch = this.findBestMatchSemantic(controlName, allData);
     
-    // Recherche par correspondance
-    foundValue = this.findMatchingValue(controlName, allAvailableData);
-    // Si rien trouvé, utiliser la nouvelle méthode générique
-    if (foundValue === null || foundValue === undefined || foundValue === '') {
-      foundValue = this.findGenericMatch(controlName, allAvailableData);
-    }
-    if (foundValue !== null && foundValue !== undefined && foundValue !== '') {
-      const processedValue = this.processValueByType(controlName, foundValue, allAvailableData, lineIndex, control, filledFields);
-      if (processedValue !== null && processedValue !== '' && processedValue !== 0) {
-        filledCount++;
-      }
-    } else {
-      console.log(`❌ [${controlName}] Aucune valeur trouvée`);
+    if (bestMatch !== null && bestMatch !== undefined && bestMatch !== '') {
+      this.assignValueToControl(control, controlName, bestMatch, lineIndex);
     }
   });
-  
-  // Traitement SELECT
-  this.handleSelectFields(line, allAvailableData, filledFields);
+}
 
-  if (Object.keys(filledFields).length > 0) {
-    this.extractionResults.set(lineIndex, filledFields);
-    line.markAsTouched();
-    console.log(`📊 [RÉSUMÉ] ${Object.keys(filledFields).length} champ(s) rempli(s):`, filledFields);
+/**
+ * Aplatit un objet JSON récursivement
+ * Ex: { items: [{ price: "1.849€" }] } → { "items_0_price": "1.849€" }
+ */
+private flattenObject(obj: any, result: Record<string, any>, prefix: string): void {
+  if (!obj || typeof obj !== 'object') return;
+  
+  for (const [key, value] of Object.entries(obj)) {
+    const newKey = prefix ? `${prefix}_${key}` : key;
+    
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      this.flattenObject(value, result, newKey);
+    } else if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        if (item && typeof item === 'object') {
+          this.flattenObject(item, result, `${newKey}_${index}`);
+        } else {
+          result[`${newKey}_${index}`] = item;
+        }
+      });
+    } else {
+      result[newKey] = value;
+    }
   }
+}
+
+/**
+ * Trouve la meilleure correspondance sémantique pour un champ
+ * SANS aucune map hardcodée
+ */
+private findBestMatchSemantic(targetField: string, dataSource: Record<string, any>): any {
+  // 🔥 RÈGLE SPÉCIALE POUR PRODUIT (avant tout)
+  if (targetField === 'produit') {
+    // Chercher dans items_0_name
+    if (dataSource['items_0_name']) {
+      console.log(`🎯 [produit] trouvé dans items_0_name = ${dataSource['items_0_name']}`);
+      return dataSource['items_0_name'];
+    }
+    // Chercher dans product_name
+    if (dataSource['product_name']) {
+      console.log(`🎯 [produit] trouvé dans product_name = ${dataSource['product_name']}`);
+      return dataSource['product_name'];
+    }
+    // Chercher dans name
+    if (dataSource['name']) {
+      console.log(`🎯 [produit] trouvé dans name = ${dataSource['name']}`);
+      return dataSource['name'];
+    }
+  }
+  const targetNormalized = this.normalizeForComparison(targetField);
+  let bestMatch: { value: any; score: number; key: string } = { value: null, score: 0, key: '' };
+  
+  for (const [sourceKey, sourceValue] of Object.entries(dataSource)) {
+    if (!sourceValue || sourceKey === '_ocrText') continue;
+    
+    const sourceNormalized = this.normalizeForComparison(sourceKey);
+    let nameScore = 0;
+    
+    // 🔥 PRIORITÉ ABSOLUE : Correspondance exacte du nom
+    if (sourceNormalized === targetNormalized) {
+      nameScore = 200;  // Score très élevé
+      console.log(`✨ [EXACT MATCH] ${targetField} == ${sourceKey}`);
+    }
+    // Correspondance après normalisation
+    else if (sourceNormalized.replace(/[_-]/g, '') === targetNormalized.replace(/[_-]/g, '')) {
+      nameScore = 150;
+    }
+    // La clé source contient exactement le target (ex: "transaction_number" contient "transaction")
+    else if (sourceNormalized.includes(targetNormalized) && targetNormalized.length > 3) {
+      nameScore = 100;
+    }
+    // Le target est contenu dans la source
+    else if (targetNormalized.includes(sourceNormalized) && sourceNormalized.length > 3) {
+      nameScore = 85;
+    }
+    // Similarité standard
+    else {
+      nameScore = this.calculateSimilarityScore(targetNormalized, sourceNormalized);
+    }
+    
+    // Bonus/Pénalités basés sur la valeur
+    let valueBonus = 0;
+    
+    // 🔥 Pour les numéros de transaction : la valeur doit ressembler à un format TXN-XXXXXX
+    if (targetField.includes('transaction') || targetField === 'numero_transaction') {
+      const valueStr = sourceValue.toString();
+      // Bonus pour format TXN-XXXXXX
+      if (/[A-Z]{3,}-[A-Z0-9]+/.test(valueStr)) {
+        valueBonus += 50;
+        console.log(`💰 [BONUS TRANSACTION] ${sourceKey} a le bon format: ${valueStr}`);
+      }
+      // Pénalité pour les valeurs trop courtes (comme "3")
+      if (valueStr.length < 5) {
+        valueBonus -= 40;
+      }
+    }
+    
+    // 🔥 Pour les numéros de pompe : la valeur doit être un petit nombre
+    if (targetField.includes('pompe') || targetField === 'pump_number') {
+      const valueStr = sourceValue.toString();
+      if (valueStr.length <= 3 && /^\d+$/.test(valueStr)) {
+        valueBonus += 30;
+      }
+      if (valueStr.length > 5) {
+        valueBonus -= 30;
+      }
+    }
+    
+    // Bonus standard pour les nombres/unités
+    if (this.isLikelyNumber(targetField) && this.isNumberValue(sourceValue)) {
+      valueBonus += 20;
+    }
+    if (this.isLikelyDate(targetField) && this.isDateValue(sourceValue)) {
+      valueBonus += 20;
+    }
+    
+    // Bonus unités
+    valueBonus += this.getUnitMatchBonus(targetField, sourceValue);
+    
+    const totalScore = nameScore + valueBonus;
+    
+    // 🔥 Seuil augmenté pour éviter les faux positifs
+    if (totalScore > bestMatch.score && totalScore > 60) {
+      bestMatch = { value: sourceValue, score: totalScore, key: sourceKey };
+    }
+  }
+  
+  if (bestMatch.value) {
+    console.log(`🎯 [${targetField}] ← ${bestMatch.key} (score: ${bestMatch.score}) = ${bestMatch.value}`);
+    return this.extractNumericIfNeeded(targetField, bestMatch.value);
+  }
+  
+  return null;
+}
+
+/**
+ * Normalise une chaîne pour la comparaison (sans accents, sans caractères spéciaux)
+ */
+private normalizeForComparison(str: string): string {
+  return str.toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Calcule un score de similarité entre deux chaînes
+ */
+private calculateSimilarityScore(str1: string, str2: string): number {
+  if (str1 === str2) return 100;
+  if (str1.includes(str2) || str2.includes(str1)) return 85;
+  
+  // Distance de Levenshtein
+  const distance = this.levenshteinDistance(str1, str2);
+  const maxLen = Math.max(str1.length, str2.length);
+  const similarity = (maxLen - distance) / maxLen;
+  
+  return similarity * 70;
+}
+
+/**
+ * Distance de Levenshtein
+ */
+private levenshteinDistance(a: string, b: string): number {
+  const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
+  
+  for (let i = 0; i <= a.length; i++) matrix[0][i] = i;
+  for (let j = 0; j <= b.length; j++) matrix[j][0] = j;
+  
+  for (let j = 1; j <= b.length; j++) {
+    for (let i = 1; i <= a.length; i++) {
+      const cost = a[i-1] === b[j-1] ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j][i-1] + 1,
+        matrix[j-1][i] + 1,
+        matrix[j-1][i-1] + cost
+      );
+    }
+  }
+  
+  return matrix[b.length][a.length];
+}
+
+/**
+ * Détermine si un champ est probablement un nombre
+ */
+private isLikelyNumber(fieldName: string): boolean {
+  const numberIndicators = ['prix', 'price', 'montant', 'amount', 'quantite', 'quantity', 'km', 'litre', 'tva', 'vat', 'total', 'numero', 'number'];
+  const lower = fieldName.toLowerCase();
+  return numberIndicators.some(ind => lower.includes(ind));
+}
+
+/**
+ * Détermine si un champ est probablement une date
+ */
+private isLikelyDate(fieldName: string): boolean {
+  const dateIndicators = ['date', 'jour', 'day', 'time', 'heure'];
+  const lower = fieldName.toLowerCase();
+  return dateIndicators.some(ind => lower.includes(ind));
+}
+
+/**
+ * Détermine si un champ est probablement du texte
+ */
+private isLikelyText(fieldName: string): boolean {
+  const textIndicators = ['description', 'objet', 'motif', 'name', 'nom', 'vehicle', 'driver'];
+  const lower = fieldName.toLowerCase();
+  return textIndicators.some(ind => lower.includes(ind));
+}
+
+/**
+ * Vérifie si une valeur ressemble à un nombre
+ */
+private isNumberValue(value: any): boolean {
+  if (typeof value === 'number') return true;
+  if (typeof value !== 'string') return false;
+  const cleaned = value.replace(',', '.').replace(/[^\d.-]/g, '');
+  return /^\d+\.?\d*$/.test(cleaned);
+}
+
+/**
+ * Vérifie si une valeur ressemble à une date
+ */
+private isDateValue(value: any): boolean {
+  if (typeof value !== 'string') return false;
+  return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}/.test(value) ||
+         /^\d{4}-\d{2}-\d{2}/.test(value) ||
+         /[a-z]+\s+\d{1,2},\s+\d{4}/i.test(value);
+}
+
+/**
+ * Bonus basé sur les unités dans la valeur
+ */
+private getUnitMatchBonus(fieldName: string, value: any): number {
+  if (!value || typeof value !== 'string') return 0;
+  
+  const lowerField = fieldName.toLowerCase();
+  const lowerValue = value.toLowerCase();
+  
+  // Prix avec unité (€/L, €/kg)
+  if (lowerField.includes('prix') && lowerValue.includes('€/')) return 40;
+  
+  // Quantité avec unité (L, kg)
+  if (lowerField.includes('quantite') && (lowerValue.includes('l') || lowerValue.includes('kg'))) return 40;
+  
+  // Kilométrage
+  if (lowerField.includes('km') && lowerValue.includes('km')) return 35;
+  
+  // Numéro (alphanumérique)
+  if (lowerField.includes('numero') && /^[a-z0-9\-]+$/i.test(lowerValue)) return 30;
+  
+  return 0;
+}
+
+/**
+ * Extrait la partie numérique si le champ en a besoin
+ */
+private extractNumericIfNeeded(fieldName: string, value: any): any {
+  if (!this.isLikelyNumber(fieldName)) return value;
+  
+  const str = value.toString();
+  const match = str.match(/(\d+[.,]\d+|\d+)/);
+  
+  if (match) {
+    const num = parseFloat(match[1].replace(',', '.'));
+    return isNaN(num) ? value : num;
+  }
+  
+  return value;
+}
+
+/**
+ * Assigne une valeur à un contrôle
+ */
+private assignValueToControl(control: AbstractControl, fieldName: string, value: any, lineIndex: number): void {
+  const lowerField = fieldName.toLowerCase();
+  
+  // Gestion spéciale pour les dates
+  if (lowerField.includes('date') && typeof value === 'string') {
+    const parsed = this.parseDateFromString(value);
+    if (parsed) {
+      control.setValue(parsed, { emitEvent: false });
+      console.log(`✅ [${fieldName}] = ${parsed}`);
+      return;
+    }
+  }
+  
+  // Gestion spéciale pour les montants
+  if (lowerField === 'amount' || lowerField.includes('montant')) {
+    const amount = this.parseAmountValue(value, lineIndex);
+    if (amount !== null) {
+      control.setValue(amount, { emitEvent: false });
+      console.log(`💰 [${fieldName}] = ${amount}`);
+      return;
+    }
+  }
+  
+  // Assignation normale
+  control.setValue(value, { emitEvent: false });
+  console.log(`✅ [${fieldName}] = ${value}`);
+}
+
+private parseAmountValue(value: any, lineIndex: number): number | null {
+  let numValue: number | null = null;
+  
+  if (typeof value === 'number') {
+    numValue = value;
+  } else if (typeof value === 'string') {
+    const cleaned = value.replace(',', '.').replace(/[^\d.-]/g, '');
+    numValue = parseFloat(cleaned);
+  }
+  
+  if (numValue && !isNaN(numValue) && numValue > 0) {
+    // Détecter la devise automatiquement
+    const currencyMatch = value.toString().match(/[€$£]/);
+    let currencyCode = 'TND';
+    if (currencyMatch) {
+      if (currencyMatch[0] === '€') currencyCode = 'EUR';
+      else if (currencyMatch[0] === '$') currencyCode = 'USD';
+      else if (currencyMatch[0] === '£') currencyCode = 'GBP';
+    }
+    
+    // Stocker la devise détectée
+    this.lineInvoiceCurrency.set(lineIndex, currencyCode);
+    
+    // Convertir si nécessaire
+    if (currencyCode !== 'TND') {
+      const rate = this.currencyService.getExchangeRate('TND', currencyCode);
+      this.lineRateToTND.set(lineIndex, rate);
+      return this.convertFromTNDToCurrent(this.currencyService.convertAmount(numValue, currencyCode, 'TND'));
+    }
+    
+    return numValue;
+  }
+  
+  return null;
 }
 private enrichFromDocumentType(allAvailableData: Record<string, any>, structuredJson: any): void {
   if (!structuredJson?.document_type) return;
@@ -1801,10 +2221,85 @@ private findMatchingValue(controlName: string, allAvailableData: Record<string, 
 private enrichFromItems(allAvailableData: Record<string, any>, structuredJson: any): void {
   if (!structuredJson?.items || !Array.isArray(structuredJson.items)) return;
   
-  // Parcourir tous les items pour extraire des informations
+  // ✅ Extraire le premier item (le plus important)
+  const firstItem = structuredJson.items[0];
+  if (firstItem) {
+    // Prix unitaire (€/L, €/kg, etc.)
+    if (firstItem.price && !allAvailableData['prix_litre'] && !allAvailableData['price_per_unit']) {
+      const priceMatch = firstItem.price.toString().match(/(\d+[.,]\d+)/);
+      if (priceMatch) {
+        const price = parseFloat(priceMatch[1].replace(',', '.'));
+        allAvailableData['prix_litre'] = price;
+        allAvailableData['price_per_unit'] = price;
+        console.log(`🔄 [ITEMS] prix_litre = ${price} (depuis item.price)`);
+      }
+    }
+    
+    // Nom du produit
+    if (firstItem.name && !allAvailableData['produit'] && !allAvailableData['product']) {
+      allAvailableData['produit'] = firstItem.name;
+      allAvailableData['product'] = firstItem.name;
+      console.log(`🔄 [ITEMS] produit = ${firstItem.name}`);
+    }
+  }
+  
+  // ✅ Extraire la quantité depuis quantity_liters ou quantity_kg
+  if (structuredJson.quantity_liters && !allAvailableData['quantite']) {
+    const quantityMatch = structuredJson.quantity_liters.toString().match(/(\d+[.,]\d+)/);
+    if (quantityMatch) {
+      const quantity = parseFloat(quantityMatch[1].replace(',', '.'));
+      allAvailableData['quantite'] = quantity;
+      console.log(`🔄 [ITEMS] quantite = ${quantity} L (depuis quantity_liters)`);
+    }
+  }
+  
+  if (structuredJson.quantity_kg && !allAvailableData['quantite']) {
+    const quantityMatch = structuredJson.quantity_kg.toString().match(/(\d+[.,]\d+)/);
+    if (quantityMatch) {
+      const quantity = parseFloat(quantityMatch[1].replace(',', '.'));
+      allAvailableData['quantite'] = quantity;
+      console.log(`🔄 [ITEMS] quantite = ${quantity} kg (depuis quantity_kg)`);
+    }
+  }
+  
+  // ✅ Extraire le kilométrage
+  if (structuredJson.mileage && !allAvailableData['kilometrage']) {
+    const kmMatch = structuredJson.mileage.toString().match(/(\d+(?:\s?\d+)?)/);
+    if (kmMatch) {
+      let km = kmMatch[1].replace(/\s/g, '');
+      allAvailableData['kilometrage'] = parseInt(km, 10);
+      console.log(`🔄 [ITEMS] kilometrage = ${allAvailableData['kilometrage']} km`);
+    }
+  }
+  
+  // ✅ Extraire la raison/objet
+  if (structuredJson.reason && !allAvailableData['objet'] && !allAvailableData['reason']) {
+    allAvailableData['objet'] = structuredJson.reason;
+    allAvailableData['reason'] = structuredJson.reason;
+    console.log(`🔄 [ITEMS] objet = ${structuredJson.reason}`);
+  }
+  
+  // ✅ Extraire le numéro de pompe
+  if (structuredJson.pump_number && !allAvailableData['numero_pompe']) {
+    allAvailableData['numero_pompe'] = structuredJson.pump_number;
+    console.log(`🔄 [ITEMS] numero_pompe = ${structuredJson.pump_number}`);
+  }
+  
+  // ✅ Extraire le numéro de transaction
+  if (structuredJson.transaction_number && !allAvailableData['numero_transaction']) {
+    allAvailableData['numero_transaction'] = structuredJson.transaction_number;
+    console.log(`🔄 [ITEMS] numero_transaction = ${structuredJson.transaction_number}`);
+  }
+  
+  // ✅ Extraire le véhicule
+  if (structuredJson.vehicle && !allAvailableData['vehicule']) {
+    allAvailableData['vehicule'] = structuredJson.vehicle;
+    console.log(`🔄 [ITEMS] vehicule = ${structuredJson.vehicle}`);
+  }
+  
+  // Parcourir tous les items pour des informations supplémentaires
   for (const item of structuredJson.items) {
     const itemName = item.name?.toLowerCase() || '';
-    const itemPrice = item.price?.toString() || '';
     
     // Détecter des quantités dans les noms d'items
     const quantityMatch = itemName.match(/^(\d+)\s*x\s*/) || itemName.match(/(\d+)\s*(?:personnes?|couverts?|repas)/);
@@ -1840,7 +2335,6 @@ private enrichFromItems(allAvailableData: Record<string, any>, structuredJson: a
       }
     }
     
-    // La quantité la plus fréquente est probablement le nombre de personnes
     let maxFreq = 0;
     let mostFrequentQty = 1;
     for (const [qty, freq] of quantities) {
@@ -2888,62 +3382,80 @@ private findGenericMatch(controlName: string, allAvailableData: Record<string, a
   const normalizedTarget = this.normalizeString(controlName);
   let bestMatch: { value: any; score: number; key: string } = { value: null, score: 0, key: '' };
   
-  // 2. Parcourir TOUTES les données disponibles (fields, structuredJson, etc.)
+  // Liste des noms de champs "génériques" à pénaliser
+  const genericFields = ['description', 'libelle', 'label', 'note', 'comment', 'remarks'];
+  
   for (const [key, value] of Object.entries(allAvailableData)) {
-    if (!value || key === '_ocrText') continue;
+    if (!value || key === '_ocrText' || key === 'items') continue;
     
     const normalizedKey = this.normalizeString(key);
     let score = 0;
     
-    // ✅ Correspondance exacte normalisée
+    // ✅ CORRESPONDANCE EXACTE (priorité maximale)
     if (normalizedKey === normalizedTarget) {
       score = 100;
     }
-    // ✅ Une clé contient l'autre (ex: "destination" ↔ "destination_ville")
-    else if (normalizedKey.includes(normalizedTarget) || normalizedTarget.includes(normalizedKey)) {
-      score = 80 - Math.abs(normalizedKey.length - normalizedTarget.length);
+    // ✅ Correspondance après suppression des underscores/tirets
+    else if (normalizedKey.replace(/[_-]/g, '') === normalizedTarget.replace(/[_-]/g, '')) {
+      score = 95;
     }
-    // ✅ Similarité Levenshtein-like
+    // ✅ La clé cible est contenue dans la clé source (ex: "prix" dans "prix_litre")
+    else if (normalizedKey.includes(normalizedTarget)) {
+      score = 85;
+    }
+    // ✅ La clé source est contenue dans la clé cible (ex: "pump" dans "pump_number")
+    else if (normalizedTarget.includes(normalizedKey)) {
+      score = 80;
+    }
+    // ✅ Similarité Levenshtein
     else {
       const maxLen = Math.max(normalizedKey.length, normalizedTarget.length);
       const commonChars = this.countCommonChars(normalizedKey, normalizedTarget);
       score = (commonChars / maxLen) * 70;
     }
     
-    // Bonus pour les correspondances sémantiques basées sur le type de champ
-    if (controlName.match(/date|jour/i) && key.match(/date|jour|quand/i)) score += 15;
-    if (controlName.match(/montant|prix|total|amount/i) && key.match(/montant|prix|total|amount|ttc|ht/i)) score += 15;
-    if (controlName.match(/description|objet|motif/i) && key.match(/description|objet|motif|libellé/i)) score += 15;
-    if (controlName.match(/type|catégorie|nature/i) && key.match(/type|catégorie|nature|kind/i)) score += 15;
-    if (controlName.match(/origine|depart|de/i) && key.match(/origine|depart|from|de/i)) score += 15;
-    if (controlName.match(/destination|arrivee|vers|à/i) && key.match(/destination|arrivee|vers|to|à/i)) score += 15;
+    // ✅ BONUS/PÉNALITÉ basés sur le type de champ
+    // Bonus si le nom du champ correspond au type de données attendu
+    if (this.isNumericField(controlName) && this.looksLikeNumber(value)) {
+      score += 15;
+    }
+    if (this.isDateField(controlName) && this.looksLikeDate(value)) {
+      score += 15;
+    }
+    if (this.isTextField(controlName) && typeof value === 'string' && value.length > 5) {
+      score += 10;
+    }
     
-    // Bonus si la valeur ressemble à ce qu'on attend (date, nombre, etc.)
-    if (controlName.toLowerCase().includes('date') && this.looksLikeDate(value)) score += 10;
-    if (controlName.toLowerCase().includes('montant') && this.looksLikeNumber(value)) score += 10;
+    // ✅ PÉNALITÉ pour les champs génériques (description, etc.)
+    if (genericFields.includes(normalizedKey)) {
+      score -= 30; // Pénalité forte
+      console.log(`⚠️ [PENALTY] Champ générique ${key} pénalisé pour ${controlName}`);
+    }
     
-    if (score > bestMatch.score && score > 30) { // Seuil minimum de confiance
+    // ✅ PÉNALITÉ si la valeur contient trop d'espaces (probablement une phrase entière)
+    if (typeof value === 'string' && value.includes(' ') && value.split(' ').length > 8) {
+      if (!this.isTextField(controlName)) {
+        score -= 25;
+      }
+    }
+    
+    // ✅ BONUS si la valeur correspond exactement à un pattern attendu pour ce champ
+    const patternBonus = this.getPatternBonusForField(controlName, value);
+    score += patternBonus;
+    
+    if (score > bestMatch.score && score > 30) {
       bestMatch = { value, score, key };
     }
   }
   
-  // 3. Recherche OCR sémantique (dernier recours)
+  // Recherche OCR sémantique
   if (!bestMatch.value) {
     const ocrText = allAvailableData['_ocrText'] || '';
     if (ocrText) {
-      // Chercher dans l'OCR un pattern qui pourrait correspondre au champ
-      const patterns = this.generateSearchPatterns(controlName);
-      for (const pattern of patterns) {
-        const match = ocrText.match(pattern);
-        if (match && match[1]) {
-          let value = match[1].trim();
-          // Nettoyer la valeur
-          value = value.split(/[\n\r]/)[0].trim();
-          if (value.length > 0 && value.length < 200) {
-            console.log(`🔍 [OCR GENERIC] ${controlName} = ${value} (via pattern: ${pattern})`);
-            return value;
-          }
-        }
+      const extracted = this.extractValueFromOCRByFieldType(controlName, ocrText);
+      if (extracted !== null) {
+        console.log(`🔍 [OCR INFERRED] ${controlName} = ${extracted}`);
+        return extracted;
       }
     }
   }
@@ -2956,6 +3468,152 @@ private findGenericMatch(controlName: string, allAvailableData: Record<string, a
   return null;
 }
 
+// ✅ Méthodes helper pour déterminer le type de champ
+private isNumericField(fieldName: string): boolean {
+  const numericPatterns = ['prix', 'price', 'montant', 'amount', 'quantite', 'quantity', 'km', 'kilometre', 'taux', 'rate', 'numero', 'number'];
+  const lower = fieldName.toLowerCase();
+  return numericPatterns.some(p => lower.includes(p));
+}
+
+private isDateField(fieldName: string): boolean {
+  const datePatterns = ['date', 'jour', 'day'];
+  const lower = fieldName.toLowerCase();
+  return datePatterns.some(p => lower.includes(p));
+}
+
+private isTextField(fieldName: string): boolean {
+  const textPatterns = ['description', 'libelle', 'objet', 'motif', 'comment', 'note'];
+  const lower = fieldName.toLowerCase();
+  return textPatterns.some(p => lower.includes(p));
+}
+
+// ✅ Bonus basé sur le pattern de la valeur
+private getPatternBonusForField(fieldName: string, value: any): number {
+  if (!value) return 0;
+  const str = value.toString();
+  const lowerField = fieldName.toLowerCase();
+  
+  // Prix au litre : pattern "X,XXX €/L" ou "X.XXX €/L"
+  if (lowerField.includes('prix') && /^\d+[.,]\d+\s*€\/L/.test(str)) {
+    return 40;
+  }
+  
+  // Quantité : pattern "XX,XX L" ou "XX.XX L"
+  if (lowerField.includes('quantite') && /^\d+[.,]\d+\s*L(?!\/)/.test(str)) {
+    return 40;
+  }
+  
+  // Numéro : pattern purement numérique ou alphanumérique court
+  if (lowerField.includes('numero') && /^[A-Z0-9\-]+$/i.test(str) && str.length < 30) {
+    return 30;
+  }
+  
+  // Kilométrage : pattern numérique suivi de "km"
+  if (lowerField.includes('km') && /\d+\s*km/i.test(str)) {
+    return 35;
+  }
+  
+  return 0;
+}
+
+// ✅ Extraction intelligente depuis l'OCR basée sur le type de champ
+private extractValueFromOCRByFieldType(fieldName: string, ocrText: string): any {
+  const lowerField = fieldName.toLowerCase();
+  
+  // Prix unitaire (€/L, €/kg, etc.)
+  if (lowerField.includes('prix') || lowerField.includes('price')) {
+    const unitPriceMatch = ocrText.match(/(\d+[.,]\d+)\s*€\s*\/\s*[A-Z]/i);
+    if (unitPriceMatch) {
+      return parseFloat(unitPriceMatch[1].replace(',', '.'));
+    }
+  }
+  
+  // Quantité (L, kg, unités)
+  if (lowerField.includes('quantite') || lowerField.includes('quantity')) {
+    const quantityMatch = ocrText.match(/(\d+[.,]\d+)\s*(?:L|kg|unités?)/i);
+    if (quantityMatch) {
+      return parseFloat(quantityMatch[1].replace(',', '.'));
+    }
+  }
+  
+  // Numéro (pompe, transaction, etc.)
+  if (lowerField.includes('numero') || lowerField.includes('number')) {
+    const patterns = [
+      /N[°°]\s*[Pp]ompe\s*:?\s*(\d+)/i,
+      /N[°°]\s*[Tt]ransaction\s*:?\s*([A-Z0-9\-]+)/i,
+      /N[°°]\s*(\d+)/i
+    ];
+    for (const pattern of patterns) {
+      const match = ocrText.match(pattern);
+      if (match) return match[1];
+    }
+  }
+  
+  // Véhicule
+  if (lowerField.includes('vehicule') || lowerField.includes('vehicle')) {
+    const match = ocrText.match(/Véhicule\s*:?\s*([^\n]{5,50})/i);
+    if (match) return match[1].trim();
+  }
+  
+  return null;
+}
+private sanitizeAvailableData(allAvailableData: Record<string, any>): void {
+  // Liste des en-têtes à supprimer (mais pas les données réelles)
+  const headersToRemove = ['Produit', 'Quantité', 'Prix/litre', 'Montant', 'Product', 'Quantity', 'Price', 'Amount'];
+  
+  for (const header of headersToRemove) {
+    const lowerHeader = header.toLowerCase();
+    for (const [key, value] of Object.entries(allAvailableData)) {
+      // Ne supprimer que si c'est EXACTEMENT l'en-tête et pas une vraie valeur
+      if (key.toLowerCase() === lowerHeader && 
+          typeof value === 'string' && 
+          value.length < 20 &&
+          (value === header || value.toLowerCase() === header.toLowerCase())) {
+        console.log(`🧹 [SANITIZE] Suppression de l'en-tête: ${key} = ${value}`);
+        delete allAvailableData[key];
+      }
+    }
+  }
+  
+  // Ne pas supprimer les valeurs qui sont des nombres ou des données importantes
+  // Garder les champs utiles comme quantity_liters, mileage, etc.
+  const keepPatterns = [/liters?/, /mileage/, /pump/, /transaction/, /vehicle/, /driver/];
+  
+  for (const [key, value] of Object.entries(allAvailableData)) {
+    // Si c'est une valeur suspecte (ressemble à un nom de champ)
+    if (typeof value === 'string' && value.length < 30 && value.length > 0) {
+      let shouldKeep = false;
+      
+      // Vérifier si c'est un pattern à garder
+      for (const pattern of keepPatterns) {
+        if (pattern.test(key) || pattern.test(value)) {
+          shouldKeep = true;
+          break;
+        }
+      }
+      
+      // Vérifier si c'est une valeur numérique ou une donnée utile
+      if (/^\d+[.,]?\d*\s*(?:L|km|€)?$/.test(value)) {
+        shouldKeep = true;
+      }
+      
+      // Vérifier si c'est un nom de champ
+      let isFieldName = false;
+      for (const [otherKey] of Object.entries(allAvailableData)) {
+        if (key !== otherKey && value.toLowerCase() === otherKey.toLowerCase()) {
+          isFieldName = true;
+          break;
+        }
+      }
+      
+      // Supprimer seulement si c'est un nom de champ ET pas une donnée utile
+      if (isFieldName && !shouldKeep) {
+        console.log(`🧹 [SANITIZE] Suppression suspecte: ${key} = "${value}"`);
+        delete allAvailableData[key];
+      }
+    }
+  }
+}
 /**
  * Compte les caractères communs entre deux chaînes (ordre non requis)
  */

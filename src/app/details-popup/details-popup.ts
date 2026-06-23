@@ -2804,28 +2804,50 @@ getInvoiceComparisonAnalyses(): any[] {
     const comparison = this.getInvoiceComparison(line.id!);
     
     if (comparison) {
-      // ✅ CORRECTION ICI - lire invoice_currency directement
-      let invoiceAmount = null;
-      let invoiceCurrency = 'TND';
+      let invoiceAmount: number | null = null;
+      let invoiceCurrency: string = 'TND'; // fallback
       
-      // Lire le montant depuis invoice_value
+      // ---- Extraction du montant ----
       if (comparison.comparisons?.amount?.invoice_value) {
-        const invoiceValueStr = comparison.comparisons.amount.invoice_value.toString();
-        // Extraire juste le nombre (sans devise)
-        const amountMatch = invoiceValueStr.match(/^[\d.,]+/);
+        const raw = comparison.comparisons.amount.invoice_value.toString().trim();
+        const amountMatch = raw.match(/(\d+[\.,]?\d*)/);
         if (amountMatch) {
           invoiceAmount = parseFloat(amountMatch[0].replace(',', '.'));
         }
       }
       
-      // ✅ LIRE LA DEVISE DIRECTEMENT depuis invoice_currency
-      if (comparison.comparisons?.amount?.invoice_currency) {
-        invoiceCurrency = comparison.comparisons.amount.invoice_currency.toString().toUpperCase();
+      // ---- Extraction de la devise : PRIORITÉ à currency_conversion ----
+      if (comparison.currency_conversion?.invoice_currency) {
+        invoiceCurrency = comparison.currency_conversion.invoice_currency.toUpperCase();
+      } else if (comparison.comparisons?.amount?.invoice_value) {
+        // Fallback : extraire depuis la chaîne (symbole ou code ISO)
+        const raw = comparison.comparisons.amount.invoice_value.toString().trim();
+        const symbolMap: Record<string, string> = {
+          '€': 'EUR',
+          '$': 'USD',
+          '£': 'GBP',
+          '¥': 'JPY',
+          'CHF': 'CHF',
+        };
+        let found = false;
+        for (const [symbol, code] of Object.entries(symbolMap)) {
+          if (raw.includes(symbol)) {
+            invoiceCurrency = code;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          const codeMatch = raw.match(/\b([A-Z]{3})\b/);
+          if (codeMatch) {
+            invoiceCurrency = codeMatch[1].toUpperCase();
+          }
+        }
+        // Si toujours rien, on garde 'TND' par défaut
       }
       
       console.log(`🔍 Ligne ${index + 1}:`, {
         original: comparison.comparisons?.amount?.invoice_value,
-        invoice_currency: comparison.comparisons?.amount?.invoice_currency,
         extractedAmount: invoiceAmount,
         extractedCurrency: invoiceCurrency
       });
