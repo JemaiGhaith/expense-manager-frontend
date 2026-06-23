@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
+import { ChatbotService } from './chatbot.service';
 
 @Injectable({
   providedIn: 'root'
@@ -12,11 +13,33 @@ export class AuthService {
   private isAuthenticated: boolean = false;
   private userProfile: any = null;
   private userRoles: string[] = [];
+  private chatbotService = inject(ChatbotService); // Add this
 
   constructor() {
     this.initialize();
   }
-
+  // auth.service.ts - Add this method
+getEmail(): string {
+  try {
+    // Try to get from userProfile
+    if (this.userProfile && this.userProfile.email) {
+      return this.userProfile.email;
+    }
+    
+    // Try to get from tokenParsed
+    const tokenParsed = this.keycloak.tokenParsed;
+    if (tokenParsed) {
+      const email = tokenParsed['email'];
+      if (email) return email;
+    }
+    
+    // Fallback
+    return '';
+  } catch (e) {
+    console.error('Error getting email:', e);
+    return '';
+  }
+}
   private async initialize(): Promise<void> {
     try {
       this.isAuthenticated = await this.keycloak.init({
@@ -117,8 +140,22 @@ export class AuthService {
     }
   }
 
-  async logout(): Promise<void> {
+   async logout(): Promise<void> {
     try {
+      // ✅ Clear chatbot session data BEFORE logout
+      console.log('🚪 Logging out - clearing chatbot session');
+      this.chatbotService.clearAllSessionData();
+      
+      // Clear auth data
+      this.isAuthenticated = false;
+      this.userProfile = null;
+      this.userRoles = [];
+      
+      // Clear localStorage items
+      localStorage.removeItem('kc_token');
+      localStorage.removeItem('employeeId');
+      localStorage.removeItem('departmentId');
+      
       const redirectUri = `${window.location.origin}`;
       await this.keycloak.logout({ redirectUri });
     } catch (error) {
@@ -128,6 +165,9 @@ export class AuthService {
   }
 
   private forceClearAndRedirect(): void {
+    // ✅ Clear chatbot session data
+    this.chatbotService.clearAllSessionData();
+    
     this.isAuthenticated = false;
     this.userProfile = null;
     this.userRoles = [];

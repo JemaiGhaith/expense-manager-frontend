@@ -79,88 +79,64 @@
 <!-- ===== LAYOUT PRINCIPAL AVEC SIDEBAR ===== -->
 <div class="manager-layout container-fluid p-0" style="margin-top: 0 !important;">
 
+  
   <!-- ===== SIDEBAR ===== -->
   <aside class="sidebar bg-white border-end border-light-subtle d-flex flex-column" style="height: calc(100vh - 70px);">
     <ng-scrollbar style="height: 100%;">
       <div class="navbar-content p-4">
-        <!-- Navigation -->
         <ul class="nav flex-column mb-5">
           <li class="nav-item mb-2">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
             <div class="nav-group ps-3">
-              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home"
-                routerLinkActive="active">
-                <i class="feather icon-home me-3 text-primary"></i>
-                <span>Accueil</span>
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/" >
+                <i class="feather icon-home me-3 text-primary"></i><span>Accueil</span>
               </a>
-              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes"
-                routerLinkActive="active">
-                <i class="feather icon-file-text me-3 text-primary"></i>
-                <span>Les notes de frais</span>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
+                <i class="feather icon-file-text me-3 text-primary"></i><span>les notes de frais</span>
               </a>
             </div>
           </li>
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
             <div class="nav-group ps-3">
-              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" href="#rules">
-                <i class="feather icon-info me-3 text-info"></i>
-                <span>Règles de remboursement</span>
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="['/manager-rules']">
+                <i class="feather icon-info me-3 text-info"></i><span>Règles de remboursement</span>
               </a>
-              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
-                <i class="feather icon-mail me-3 text-info"></i>
-                <span>Contact</span>
-              </a>
+             <!--  <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+                <i class="feather icon-mail me-3 text-info"></i><span>Contact</span>
+              </a> -->
             </div>
           </li>
-          <!-- ===== SECTION MON COMPTE ===== -->
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
             <div class="nav-group ps-3">
-              <!-- BOUTON PROFIL (actif) -->
-              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/manager-profile"
-                routerLinkActive="active">
-                <i class="feather icon-user me-3 text-primary"></i>
-                <span>Mon Profil</span>
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/manager-profile" routerLinkActive="active">
+                <i class="feather icon-user me-3 text-primary"></i><span>Mon Profil</span>
               </a>
-              <!-- BOUTON PARAMÈTRES -->
               <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()">
-                <i class="feather icon-settings me-3 text-primary"></i>
-                <span>Paramètres</span>
+                <i class="feather icon-settings me-3 text-primary"></i><span>Paramètres</span>
               </a>
             </div>
           </li>
           <li class="nav-item mb-5">
-            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/"
-              target="_blank">
-              <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
-              <span>Support</span>
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
+              <i class="feather icon-sunset me-3" style="color: #de511a;"></i><span>Support</span>
               <i class="feather icon-external-link ms-auto text-muted small"></i>
             </a>
           </li>
         </ul>
-
-        <!-- Support Card -->
         <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
           <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
           <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
           <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
-          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold"
-            style="color: #de511a;">
-            Contacter le support
-          </a>
+          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">Contacter le support</a>
         </div>
-
-        <!-- Version -->
         <div class="version text-center">
-          <span class="badge bg-light text-muted fw-normal px-3 py-2">
-            Gestion des notes de frais
-          </span>
+          <span class="badge bg-light text-muted fw-normal px-3 py-2">Gestion des notes de frais</span>
         </div>
       </div>
     </ng-scrollbar>
   </aside>
-
   <!-- ===== MAIN CONTENT ===== -->
   <main class="main-content py-4 px-lg-4">
     <div class="container-fluid">

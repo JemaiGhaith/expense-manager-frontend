@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ProjectResponse, ProjectStatus } from '../../../../model/project.model';
+import { DepartmentResponse } from '../../../../model/department.model';
 
 @Component({
   selector: 'app-project-details-popup',
@@ -70,7 +71,7 @@ import { ProjectResponse, ProjectStatus } from '../../../../model/project.model'
                 <span class="info-value">
                   <span class="department-badge">
                     <i class="feather icon-grid me-1"></i>
-                    {{ departmentName || 'Département #' + project.departmentId }}
+                    {{ getDepartmentName(project.departmentId) }}
                   </span>
                   <button class="action-btn ms-2" (click)="onViewDepartment(project.departmentId)"
                     title="Voir les détails du département">
@@ -472,6 +473,7 @@ import { ProjectResponse, ProjectStatus } from '../../../../model/project.model'
 })
 export class ProjectDetailsPopupComponent {
   @Input() project: ProjectResponse | null = null;
+  @Input() departments: DepartmentResponse[] = []; // ✅ nouvelle propriété
   @Input() show = false;
   @Input() currencySymbol = 'TND';
   @Input() departmentName: string = '';
@@ -504,7 +506,16 @@ export class ProjectDetailsPopupComponent {
       default: return 'icon-help-circle';
     }
   }
+getDepartmentName(departmentId: number | string | undefined): string {
+    if (!departmentId) return '';
 
+    const targetId = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+    const dept = this.departments.find(d => {
+      const deptId = typeof d.id === 'string' ? parseInt(d.id, 10) : d.id;
+      return deptId === targetId;
+    });
+    return dept ? dept.name : `Département #${targetId}`;
+  }
   getProjectStatusLabel(status: ProjectStatus | string): string {
     switch (status) {
       case 'ACTIF': return 'Actif';

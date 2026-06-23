@@ -1,4 +1,4 @@
-import { Component, EventEmitter, inject, OnInit, Output } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, inject, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +11,7 @@ import {
   ReimbursementLimit,
   LineReimbursement,
   PaymentMethod
-} from '../../../../../model/reimbursement.model'; // ✅ Utiliser le même modèle
+} from '../../../../../model/reimbursement.model';
 import { ReimbursementLineItemComponent } from '../reimbursement-line-item/reimbursement-line-item';
 import { PaymentConfirmationModalComponent } from '../payment-confirmation-modal/payment-confirmation-modal';
 import { UserApiService, UserDto } from '../../../../../../services/user-api.service';
@@ -23,6 +23,7 @@ import { ProjectDetailsPopupComponent } from '../../projects/project-details-pop
 import { DepartmentResponse } from '../../../../../model/department.model';
 import { DepartmentAdminService } from '../../../../../../services/department-admin.service';
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
+import { NotificationService } from '../../../../../../services/notification.service';
 
 @Component({
   selector: 'app-reimbursement-form',
@@ -35,15 +36,13 @@ import { Currency, CurrencyService } from '../../../../../../services/currency.s
     ReimbursementLineItemComponent,
     PaymentConfirmationModalComponent,
     UserDetailsModalComponent,
-    ProjectDetailsPopupComponent,    // ✅ ADDED
-
+    ProjectDetailsPopupComponent,
     DepartmentDetailsPopupComponent
   ]
 })
 export class ReimbursementFormComponent implements OnInit {
   showDetailsPopup = false;
   selectedNote: ExpenseNote | null = null;
-  // Department details popup - AJOUTÉ
   showDepartmentDetailsPopup = false;
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
@@ -63,20 +62,26 @@ export class ReimbursementFormComponent implements OnInit {
   showPaymentModal = false;
   createdOrderId: number | null = null;
 
-  // ==================== USER DETAILS MODAL ====================
   showUserDetailsModal: boolean = false;
   selectedUserForModal: UserDto | null = null;
   loadingUserDetails: boolean = false;
   employeeNames: Record<string, string> = {};
 
-  // ==================== PROJECT DETAILS POPUP ====================
   showProjectDetailsPopup = false;
   selectedProject: ProjectResponse | null = null;
   fullProjects: ProjectResponse[] = [];
   private departmentService = inject(DepartmentAdminService);
+  
   // ==================== DEVISE ====================
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
+
+  // ==================== MODAL DE REFUS ====================
+  showRejectModal: boolean = false;
+  rejectComment: string = '';
+  isRejecting: boolean = false;
+  projectRemainingBudget: number = 0;   // budget restant (récupéré de l'API)
+  budgetExceeded: boolean = false;      // true si total à rembourser > budget restant
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -84,34 +89,63 @@ export class ReimbursementFormComponent implements OnInit {
     private expenseApiService: ExpenseApiService,
     private userService: UserApiService,
     private projectService: ProjectAdminService,
-    private currencyService: CurrencyService
-
-
+    private currencyService: CurrencyService,
+    private notificationService: NotificationService,
+    private cdr: ChangeDetectorRef
   ) { }
 
   ngOnInit(): void {
     this.route.params.subscribe(params => {
       this.noteId = +params['noteId'];
       if (this.noteId) {
+        this.initializeCurrency();
         this.loadNoteDetails();
       }
     });
   }
 
+  // ==================== MÉTHODES DE DEVISE ====================
+  private initializeCurrency(): void {
+    this.currencies = this.currencyService.getCurrencies();
+    this.currencyService.currentCurrency$.subscribe(currency => {
+      this.currentCurrency = currency;
+    });
+    const employeeId = localStorage.getItem('employeeId');
+    if (employeeId) {
+      this.currencyService.loadUserPreference(employeeId);
+    }
+  }
+
+  convertAmount(amountInTND: number): number {
+    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amountInTND) {
+      return amountInTND;
+    }
+    return this.currencyService.convertAmount(amountInTND, 'TND', this.currentCurrency.code);
+  }
+
+  formatCurrency(amountInTND: number): string {
+    const converted = this.convertAmount(amountInTND);
+    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
+      style: 'currency',
+      currency: this.currentCurrency?.code || 'TND',
+      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
+      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
+    }).format(converted);
+  }
+
+  // ==================== CHARGEMENT DES DONNÉES ====================
   loadNoteDetails(): void {
     this.loading = true;
-
-    // ✅ Cast explicite vers le type attendu
     this.expenseApiService.getExpenseNoteById(this.noteId).subscribe({
       next: (note: any) => {
         this.note = note as ExpenseNote;
-        // Charger les noms
         this.loadEmployeeName();
         this.loadProjectName();
         this.expenseApiService.getExpenseNoteLines(this.noteId).subscribe({
           next: (lines: any) => {
             this.lines = lines as ExpenseLine[];
             this.loadLimits();
+            this.loadProjectRemainingBudget();   // ← ajouter
           },
           error: (err) => {
             console.error('❌ Erreur chargement lignes:', err);
@@ -139,6 +173,7 @@ export class ReimbursementFormComponent implements OnInit {
             comment: ''
           };
         });
+        this.updateBudgetExceeded();   // ← AJOUTER ICI (avant loading = false)
         this.loading = false;
       },
       error: (err) => {
@@ -148,19 +183,29 @@ export class ReimbursementFormComponent implements OnInit {
       }
     });
   }
-
-  onLineChange(lineId: number, amount: number | null, comment: string): void {
-    this.lineReimbursements[lineId] = {
-      lineId,
-      reimbursedAmount: amount,
-      comment
-    };
+goToProjectBudget(): void {
+  if (this.note?.projectId) {
+    this.router.navigate(['/dashboard/projects-dashboard']);
   }
+}
+  onLineChange(lineId: number, amount: number | null, comment: string): void {
+  this.lineReimbursements[lineId] = { lineId, reimbursedAmount: amount, comment };
+  this.updateBudgetExceeded();   // ← AJOUTER CETTE LIGNE
+}
 
-  calculateTotal(): number {
+  // ==================== CALCULS POUR LE BASCULEMENT ====================
+  get totalReimbursedAmount(): number {
     return Object.values(this.lineReimbursements).reduce((sum, line) => {
       return sum + (line.reimbursedAmount || 0);
     }, 0);
+  }
+
+  get shouldRejectInsteadOfOrder(): boolean {
+    return this.totalReimbursedAmount === 0;
+  }
+
+  calculateTotal(): number {
+    return this.totalReimbursedAmount;
   }
 
   getSelectedLinesCount(): number {
@@ -169,37 +214,133 @@ export class ReimbursementFormComponent implements OnInit {
     ).length;
   }
 
-  formatCurrency(amount: number): string {
-    return this.reimbursementService.formatCurrency(amount);
+  // ==================== GESTION DU REFUS (MODAL) ====================
+openRejectModal(defaultComment: string): void {
+  console.log('🟡 openRejectModal - avant :', this.showRejectModal);
+  this.showRejectModal = true;
+  console.log('🟢 openRejectModal - après :', this.showRejectModal);
+  this.rejectComment = defaultComment;
+  document.body.style.overflow = 'hidden';
+  // Force la détection de changement
+  this.cdr.detectChanges();
+}
+
+  closeRejectModal(): void {
+    this.showRejectModal = false;
+    this.rejectComment = '';
+    this.isRejecting = false;
+    document.body.style.overflow = 'auto';
   }
 
-  onSubmit(): void {
+  confirmReject(): void {
+    if (!this.note) return;
+
+    const comment = this.rejectComment.trim();
+    if (!comment) {
+      this.showErrorNotification('Le commentaire est obligatoire pour le refus');
+      return;
+    }
+
+    this.isRejecting = true;
+
+    const displayCurrency = this.currentCurrency?.code || 'TND';
+    const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency);
+
+    this.expenseApiService.adminRejectExpenseNote(
+      this.note.id!,
+      comment,
+      displayCurrency,
+      exchangeRate
+    ).subscribe({
+      next: () => {
+        this.isRejecting = false;
+        this.closeRejectModal();
+
+        // Notification
+        this.notificationService.addDecisionNotification({
+          employeeId: this.note.employeeId,
+          noteId: this.note.id!,
+          noteReference: `NOT-${this.note.id}`,
+          amount: this.note.totalAmount || 0,
+          decisionType: 'rejected',
+          reason: comment,
+          decisionBy: 'Admin'
+        });
+
+        this.showSuccessNotification(`Note #${this.note.id} refusée avec succès`);
+        // Redirection vers la liste des notes validées (qui ne contiendra plus cette note)
+        this.router.navigate(['/dashboard/archive']);
+      },
+      error: (err) => {
+        console.error('❌ Erreur rejet:', err);
+        this.isRejecting = false;
+        this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+      }
+    });
+  }
+
+  private showSuccessNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification success';
+    notification.innerHTML = `<i class="feather icon-check-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+  }
+
+  private showErrorNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification error';
+    notification.innerHTML = `<i class="feather icon-alert-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+  }
+
+  // ==================== CRÉATION DE L'ORDRE ====================
+onSubmit(): void {
+  // 1️⃣ Cas prioritaire : aucun montant à rembourser → proposition de refus
+  if (this.shouldRejectInsteadOfOrder) {
+    this.openRejectModal('Aucun montant à rembourser pour toutes les lignes – refus automatique.');
+    return;
+  }
+
+  // 2️⃣ Cas normal : création d’un ordre de paiement
+  if (this.getSelectedLinesCount() === 0) {
+    this.showErrorNotification('Veuillez sélectionner au moins une ligne à rembourser.');
+    return;
+  }
+
+  this.createPaymentOrder();
+}
+
+  private createPaymentOrder(): void {
     const selectedLines = Object.values(this.lineReimbursements).filter(
       line => line.reimbursedAmount && line.reimbursedAmount > 0
     );
 
-    if (selectedLines.length === 0) {
-      this.error = 'Veuillez sélectionner au moins une ligne à rembourser';
-      return;
-    }
-
-    this.submitting = true;
-    this.error = null;
+    const selectedCurrency = this.currentCurrency;
+    const exchangeRate = selectedCurrency?.code === 'TND' ? 1 : 
+      this.currencyService.getExchangeRate('TND', selectedCurrency?.code || 'TND');
 
     const request = {
       expenseNoteId: this.noteId,
-      lines: selectedLines
+      lines: selectedLines.map(line => ({
+        lineId: line.lineId,
+        reimbursedAmount: line.reimbursedAmount,
+        comment: line.comment
+      })),
+      displayCurrency: selectedCurrency?.code || 'TND',
+      exchangeRate: exchangeRate
     };
 
+    this.submitting = true;
     this.reimbursementService.createPaymentOrder(request).subscribe({
       next: (order) => {
         this.createdOrderId = order.id;
-        this.orderCreated.emit(order.id); // ✅ Émettre l'événement
         this.showPaymentModal = true;
         this.submitting = false;
       },
       error: (err) => {
-        this.error = err.error?.message || 'Erreur lors de la création de l\'ordre';
+        this.error = err.error?.message || 'Erreur lors de la création';
         this.submitting = false;
       }
     });
@@ -215,13 +356,14 @@ export class ReimbursementFormComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.showPaymentModal = false;
-      this.router.navigate(['/dashboard/note-archive'], {
-        queryParams: {
-          orderId: this.createdOrderId,  // Optionnel: pour mettre en évidence l'ordre créé
-          confirmed: 'true',              // Optionnel: pour afficher un message de succès
-          timestamp: new Date().getTime() // Pour éviter le cache
-        }
-      });      },
+        this.router.navigate(['/dashboard/archive'], {
+          queryParams: {
+            orderId: this.createdOrderId,
+            confirmed: 'true',
+            timestamp: new Date().getTime()
+          }
+        });
+      },
       error: (err) => {
         this.error = err.error?.message || 'Erreur lors de la confirmation du paiement';
       }
@@ -237,15 +379,9 @@ export class ReimbursementFormComponent implements OnInit {
     this.router.navigate(['/dashboard/validated-notes']);
   }
 
-
-
-  //================================= MODALS =====================================================
-  /**
- * Ouvre le modal des détails de l'utilisateur
- */
+  // ==================== MODALS (UTILISATEUR, PROJET, DÉPARTEMENT) ====================
   openUserDetails(employeeId: string, event: Event): void {
     event.stopPropagation();
-
     this.loadingUserDetails = true;
 
     this.userService.getUserById(employeeId).subscribe({
@@ -255,15 +391,12 @@ export class ReimbursementFormComponent implements OnInit {
         this.loadingUserDetails = false;
         document.body.style.overflow = 'hidden';
 
-        // Mettre à jour le cache du nom
         const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
         this.employeeNames[employeeId] = fullName || user.username || employeeId;
       },
       error: (err) => {
         console.error('❌ Erreur chargement détails utilisateur:', err);
         this.loadingUserDetails = false;
-
-        // Fallback avec utilisateur par défaut
         this.selectedUserForModal = {
           id: employeeId,
           username: employeeId,
@@ -280,18 +413,12 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Ferme le modal des détails utilisateur
-   */
   closeUserDetailsModal(): void {
     this.showUserDetailsModal = false;
     this.selectedUserForModal = null;
     document.body.style.overflow = 'auto';
   }
 
-  /**
-   * Affiche les détails du projet
-   */
   viewProjectDetails(projectId: number): void {
     if (!projectId) return;
 
@@ -307,32 +434,20 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Ferme le popup des détails du projet
-   */
   closeProjectDetailsPopup(): void {
     this.showProjectDetailsPopup = false;
     this.selectedProject = null;
     document.body.style.overflow = 'auto';
   }
 
-
-
-  /**
-   * Récupère le nom du projet
-   */
   getProjectName(projectId: number): string {
-    // À implémenter selon votre logique
     return `Projet #${projectId}`;
   }
+
   viewDepartmentDetails(departmentId: number | undefined): void {
     if (!departmentId) return;
 
-    console.log('🔍 Voir détails du département:', departmentId);
-
     this.loadingDepartmentDetails = true;
-
-    // Chercher d'abord dans la liste existante
     const existingDept = this.departments.find(d => d.id === departmentId);
 
     if (existingDept) {
@@ -341,15 +456,12 @@ export class ReimbursementFormComponent implements OnInit {
       this.loadingDepartmentDetails = false;
       document.body.style.overflow = 'hidden';
     } else {
-      // Charger depuis l'API si pas trouvé
       this.departmentService.getDepartmentById(departmentId).subscribe({
         next: (department) => {
           this.selectedDepartment = department;
           this.showDepartmentDetailsPopup = true;
           this.loadingDepartmentDetails = false;
           document.body.style.overflow = 'hidden';
-
-          // Ajouter au cache
           if (!this.departments.find(d => d.id === department.id)) {
             this.departments.push(department);
           }
@@ -362,57 +474,12 @@ export class ReimbursementFormComponent implements OnInit {
     }
   }
 
-
-  // ==================== MÉTHODES DE DEVISE ====================
-
-  private initializeCurrency(): void {
-    this.currencies = this.currencyService.getCurrencies();
-    this.currencyService.currentCurrency$.subscribe(currency => {
-      this.currentCurrency = currency;
-    });
-
-    const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.loadUserPreference(employeeId);
-    }
+  closeDepartmentDetailsPopup(): void {
+    this.showDepartmentDetailsPopup = false;
+    this.selectedDepartment = null;
+    document.body.style.overflow = 'auto';
   }
 
-  changeCurrency(currencyCode: string): void {
-    this.currencyService.setCurrentCurrency(currencyCode);
-    const employeeId = localStorage.getItem('employeeId');
-    if (employeeId) {
-      this.currencyService.saveUserPreference(employeeId, currencyCode);
-    }
-  }
-
-  getConvertedAmount(amount: number): number {
-    if (!this.currentCurrency || this.currentCurrency.code === 'TND' || !amount) {
-      return amount;
-    }
-    return this.currencyService.convertAmount(amount, 'TND', this.currentCurrency.code);
-  }
-
-  formatAmount(amount: number | null | undefined, showSymbol: boolean = true): string {
-    if (amount === null || amount === undefined) {
-      amount = 0;
-    }
-
-    if (showSymbol) {
-      const currency = this.currentCurrency !== null ? this.currentCurrency : undefined;
-      return this.currencyService.formatAmount(amount, currency, 'TND');
-    }
-
-    return new Intl.NumberFormat(this.currentCurrency?.locale || 'fr-TN', {
-      minimumFractionDigits: this.currentCurrency?.decimalPlaces || 3,
-      maximumFractionDigits: this.currentCurrency?.decimalPlaces || 3
-    }).format(amount);
-  }
-
-  // ==================== CHARGEMENT DES NOMS ====================
-
-  /**
-   * Charge le nom de l'employé
-   */
   loadEmployeeName(): void {
     if (!this.note?.employeeId) return;
 
@@ -428,9 +495,6 @@ export class ReimbursementFormComponent implements OnInit {
     });
   }
 
-  /**
-   * Charge le nom du projet
-   */
   loadProjectName(): void {
     if (!this.note?.projectId) return;
 
@@ -443,9 +507,94 @@ export class ReimbursementFormComponent implements OnInit {
       }
     });
   }
-  closeDepartmentDetailsPopup(): void {
-    this.showDepartmentDetailsPopup = false;
-    this.selectedDepartment = null;
-    document.body.style.overflow = 'auto';
+// 1. Méthode pour ouvrir le justificatif
+viewReceipt(line: any) {
+  const filePath = line['duplicate_matched_file'] || line['receiptUrl'];
+  if (filePath) {
+    window.open(filePath, '_blank');
   }
+}
+
+// 2. Méthode utilitaire pour récupérer le plafond (gère les types)
+getLimitAmount(lineId: number | string): number {
+  const id = typeof lineId === 'string' ? parseInt(lineId, 10) : lineId;
+  const limit = this.limits[id];
+  if (typeof limit === 'number') return limit;
+  if (limit && typeof limit === 'object') {
+    return (limit as any).amount ?? (limit as any).value ?? 0;
+  }
+  return 0;
+}
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * @param line La ligne de frais (non utilisé ici mais peut servir)
+ * @param filePath Chemin absolu ou relatif du fichier
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * Utilise la même logique que DetailsPopup.onPreviewFile()
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne
+ * Gère les chemins absolus (Windows) et les convertit en chemins relatifs
+ * pour l'appel à l'API.
+ */
+/**
+ * Ouvre ou télécharge le justificatif d'une ligne (identique à DetailsPopup.openDuplicateFile)
+ */
+onOpenReceipt(line: ExpenseLine, filePath: string): void {
+  // 1. Extraire le nom du fichier et le type de dossier
+  const fileName = filePath.split(/[\\/]/).pop() || '';
+  const fileType = filePath.toLowerCase().includes('accords') ? 'accords' : 'factures';
+  const relativePath = `${fileType}/${fileName}`;
+
+  // 2. Déterminer l'employeeId (priorité à celui extrait du chemin)
+  let employeeId = this.note.employeeId;
+  const idMatch = filePath.match(/uploads[\\/]([a-f0-9-]+)[\\/]/i);
+  if (idMatch && idMatch[1]) {
+    employeeId = idMatch[1];
+  }
+
+  // 3. Appeler le service sans encodage manuel (il le fait déjà)
+  if (this.expenseApiService.isPreviewable(relativePath)) {
+    this.expenseApiService.openFile(employeeId, relativePath)
+      .catch(err => console.error('Erreur ouverture justificatif:', err));
+  } else {
+    this.expenseApiService.downloadFile(employeeId, relativePath).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      },
+      error: (err) => console.error('Erreur téléchargement justificatif:', err)
+    });
+  }
+}
+private loadProjectRemainingBudget(): void {
+  if (!this.note?.projectId) {
+    console.warn('Pas de projectId, budget restant non chargé');
+    return;
+  }
+  console.log('Chargement budget restant pour projet', this.note.projectId);
+  this.projectService.getProjectRemainingBudget(this.note.projectId).subscribe({
+    next: (remaining) => {
+      console.log('Budget restant reçu:', remaining);
+      this.projectRemainingBudget = remaining;
+      this.updateBudgetExceeded();
+    },
+    error: (err) => {
+      console.error('Erreur chargement budget restant:', err);
+      this.projectRemainingBudget = -1; // valeur impossible pour indiquer erreur
+      this.updateBudgetExceeded();
+    }
+  });
+}
+private updateBudgetExceeded(): void {
+  this.budgetExceeded = (this.totalReimbursedAmount > this.projectRemainingBudget);
+}
 }

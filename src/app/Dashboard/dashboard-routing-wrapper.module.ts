@@ -9,13 +9,13 @@ const routes: Routes = [
     path: '',
     component: AdminComponent,
     children: [
-      { path: '', redirectTo: 'analytics', pathMatch: 'full' },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       
       // Dashboard
-      {
+     /*  {
         path: 'analytics',
         loadComponent: () => import('./demo/dashboard/dash-analytics.component').then(c => c.DashAnalyticsComponent)
-      },
+      }, */
       {
         path: 'component',
         loadChildren: () => import('./demo/ui-element/ui-basic.module').then(m => m.UiBasicModule)
@@ -36,7 +36,10 @@ const routes: Routes = [
         path: 'sample-page',
         loadComponent: () => import('./demo/other/sample-page/sample-page.component').then(c => c.SamplePageComponent)
       },
-
+{
+        path: '',
+        loadComponent: () => import('./demo/pages/admin-dashboard/admin-dashboard').then(c => c.AdminDashboard)
+      },
       // ✅ GESTION DES REMBOURSEMENTS
       {
         path: 'validated-notes',
@@ -47,7 +50,7 @@ const routes: Routes = [
         loadComponent: () => import('./demo/pages/reimbursements/reimbursement-list/reimbursement-list').then(c => c.ReimbursementListComponent)
       },
       {
-        path: 'note-archive',
+        path: 'archive',
         loadComponent: () => import('./demo/pages/reimbursements/note-archive/note-archive').then(c => c.NoteArchiveComponent)
       },
       {
@@ -95,8 +98,17 @@ const routes: Routes = [
       {
         path: 'admin-profile',
         loadComponent: () => import('./demo/pages/admin-profile/admin-profile').then(c => c.AdminProfileComponent)
-      }
-    ]
+      },
+      {
+        path: 'notifications',
+        loadComponent: () => import('./theme/layout/admin/nav-bar/nav-right/admin-notification-history/admin-notification-history')
+          .then(c => c.AdminNotificationHistoryComponent)
+      },
+      {
+        path: 'projects-dashboard',
+        loadComponent: () => import('./demo/pages/admin-project-dashboard/admin-project-dashboard')
+          .then(c => c.AdminProjectDashboardComponent)
+      },    ]
   },
 
   // Routes pour Guest (sans navigation)

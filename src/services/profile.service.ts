@@ -31,17 +31,19 @@ export class ProfileService {
 
   constructor(private http: HttpClient) {}
 
- getMyProfile(): Observable<UserProfile> {
+ // profile.service.ts
+getMyProfile(): Observable<UserProfile> {
     const userId = this.getUserIdFromToken();
     if (!userId) {
-      throw new Error('Utilisateur non authentifié');
+        throw new Error('Utilisateur non authentifié');
     }
     
     const token = localStorage.getItem('kc_token');
+    // ✅ UTILISER VOTRE API BACKEND
     return this.http.get<UserProfile>(`${this.BASE_URL}/${userId}`, {
-      headers: { Authorization: `Bearer ${token || ''}` }
+        headers: { Authorization: `Bearer ${token || ''}` }
     });
-  }
+}
 updateProfile(profileData: any): Observable<any> {
   const userId = this.getUserIdFromToken();
   if (!userId) {

@@ -19,6 +19,10 @@ import { EmployeeProfileComponent } from './profiles/employee-profile/employee-p
 import { Rules } from './rules/rules';
 import { PasswordChangeGuard } from './guards/password-change.guard';
 import { EmployeeProjectsComponent } from './employee-projects.component/employee-projects.component';
+import { Chatbot } from './chatbot/chatbot';
+import { NotificationHistoryComponent } from './notification-history/notification-history';
+import { EmployeeRulesComponent } from './rules/employee-rules/employee-rules';
+import { ManagerRulesComponent } from './rules/manager-rules/manager-rules';
 
 export const routes: Routes = [
   {
@@ -70,6 +74,10 @@ export const routes: Routes = [
     path: 'rules',
     component: Rules,
   },
+      {
+    path: 'chatbot',
+    component: Chatbot,
+  },
     {
     path: 'category-list',
     component: CategoryListComponent,
@@ -83,7 +91,12 @@ export const routes: Routes = [
     path: 'department-list',
     component: DepartmentListComponent,
   },
-   
+  {
+    path: 'notifications',
+    component: NotificationHistoryComponent,
+  },
+  { path: 'employee-rules', component: EmployeeRulesComponent },
+  { path: 'manager-rules', component: ManagerRulesComponent },
   {
     path: 'dashboard',
     canActivate: [canActivateAuthRole],

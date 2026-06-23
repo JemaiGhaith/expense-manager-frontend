@@ -2,19 +2,20 @@
   <div class="col-sm-12">
     <div class="card">
       <div class="card-header">
-        <div class="d-flex justify-content-between align-items-center">
-          <h5>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h5 class="mb-0">
             <i class="feather icon-file-text me-2"></i>
             Détails de l'ordre #{{ orderId }}
           </h5>
-          <div>
-            <button class="btn btn-outline-secondary me-2" (click)="goBack()">
+          
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary" (click)="goBack()">
               <i class="feather icon-arrow-left me-2"></i>
               Retour
             </button>
             <button 
               *ngIf="order?.status === 'EN_ATTENTE'"
-              class="btn btn-success me-2" 
+              class="btn btn-success" 
               (click)="confirmPayment()"
             >
               <i class="feather icon-check-circle me-2"></i>
@@ -43,131 +44,142 @@
         </div>
 
         <!-- ORDER DETAILS -->
-        <div *ngIf="!loading && order" class="row">
-          <!-- INFORMATIONS GÉNÉRALES -->
-          <div class="col-md-6 mb-4">
-            <div class="card h-100">
-              <div class="card-header bg-light">
-                <h6 class="mb-0">Informations générales</h6>
-              </div>
-              <div class="card-body">
-                <table class="table table-sm">
-                  <tr>
-                    <th style="width: 120px;">N° Ordre:</th>
-                    <td class="fw-bold">#{{ order.id }}</td>
-                  </tr>
-                  <tr>
-                    <th>N° Note:</th>
-                    <td>
-                      <a [routerLink]="['/dashboard/expenses', order.expenseNoteId]" class="text-primary">
+        <div *ngIf="!loading && order">
+          
+          <!-- INFORMATIONS GÉNÉRALES ET PAIEMENT - EN LIGNE -->
+          <div class="row g-4 mb-4">
+            
+            <!-- INFORMATIONS GÉNÉRALES -->
+            <div class="col-md-6">
+              <div class="card h-100 border-0 shadow-sm">
+                <div class="card-header bg-light py-2">
+                  <h6 class="mb-0 fw-semibold">
+                    <i class="feather icon-info me-2"></i>
+                    Informations générales
+                  </h6>
+                </div>
+                <div class="card-body p-3">
+                  <div class="row g-2">
+                    <div class="col-5 text-muted">N° Ordre:</div>
+                    <div class="col-7 fw-bold">#{{ order.id }}</div>
+                    
+                    <div class="col-5 text-muted">N° Note:</div>
+                    <div class="col-7">
+                      <a href="javascript:void(0)" (click)="openNoteDetails(order.expenseNoteId)" class="text-primary">
                         #{{ order.expenseNoteId }}
                       </a>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Employé:</th>
-                    <td>
-                      <div>{{ order.employeeName }}</div>
-                      <small class="text-muted">{{ order.employeeId }}</small>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Montant total:</th>
-                    <td class="fw-bold text-success">{{ formatCurrency(order.totalAmount) }}</td>
-                  </tr>
-                  <tr>
-                    <th>Statut:</th>
-                    <td>
+                    </div>
+                    
+                    <div class="col-5 text-muted">Employé:</div>
+                    <div class="col-7">
+                      <div class="fw-bold">{{ order.employeeName || 'Nom non disponible' }}</div>
+                      <small class="text-muted">ID: {{ order.employeeId }}</small>
+                    </div>
+                    
+                    <div class="col-5 text-muted">Montant total:</div>
+                    <div class="col-7 fw-bold text-success">{{ formatCurrency(order.totalAmount) }}</div>
+                    
+                    <div class="col-5 text-muted">Statut:</div>
+                    <div class="col-7">
                       <span [class]="'badge ' + getStatusBadgeClass(order.status)">
                         {{ getStatusLabel(order.status) }}
                       </span>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Date création:</th>
-                    <td>{{ formatDate(order.createdAt) }}</td>
-                  </tr>
-                </table>
+                    </div>
+                    
+                    <div class="col-5 text-muted">Date création:</div>
+                    <div class="col-7">{{ formatDate(order.createdAt) }}</div>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- INFORMATIONS DE PAIEMENT -->
-          <div class="col-md-6 mb-4">
-            <div class="card h-100">
-              <div class="card-header bg-light">
-                <h6 class="mb-0">Informations de paiement</h6>
-              </div>
-              <div class="card-body">
-                <table class="table table-sm">
-                  <tr>
-                    <th style="width: 120px;">Méthode:</th>
-                    <td>{{ getMethodLabel(order.paymentMethod) }}</td>
-                  </tr>
-                  <tr *ngIf="order.paymentReference">
-                    <th>Référence:</th>
-                    <td>{{ order.paymentReference }}</td>
-                  </tr>
-                  <tr *ngIf="order.paymentDate">
-                    <th>Date paiement:</th>
-                    <td>{{ formatDate(order.paymentDate) }}</td>
-                  </tr>
-                  <tr *ngIf="order.adminComment">
-                    <th>Commentaire:</th>
-                    <td>{{ order.adminComment }}</td>
-                  </tr>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- DÉTAIL DES LIGNES REMBOURSÉES -->
-          <div class="col-12">
-            <div class="card">
-              <div class="card-header bg-light">
-                <h6 class="mb-0">Détail des remboursements</h6>
-              </div>
-              <div class="card-body p-0">
-                <div class="table-responsive">
-                  <table class="table table-hover mb-0">
-                    <thead class="table-light">
-                      <tr>
-                        <th>Description</th>
-                        <th>Catégorie</th>
-                        <th class="text-end">Montant original</th>
-                        <th class="text-end">Montant remboursé</th>
-                        <th class="text-center">Type</th>
-                        <th>Commentaire</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr *ngFor="let line of order.reimbursedLines">
-                        <td>{{ line.description || '-' }}</td>
-                        <td>{{ line.categoryName }}</td>
-                        <td class="text-end">{{ formatCurrency(line.originalAmount) }}</td>
-                        <td class="text-end fw-bold text-success">
-                          {{ formatCurrency(line.reimbursedAmount) }}
-                        </td>
-                        <td class="text-center">
-                          <span [class]="'badge ' + (line.isFullyReimbursed ? 'bg-success' : 'bg-warning')">
-                            {{ line.isFullyReimbursed ? 'Total' : 'Partiel' }}
-                          </span>
-                        </td>
-                        <td>{{ line.adminComment || '-' }}</td>
-                      </tr>
-                    </tbody>
-                    <tfoot class="table-light">
-                      <tr>
-                        <th colspan="3" class="text-end">TOTAL:</th>
-                        <th class="text-end">{{ formatCurrency(order.totalAmount) }}</th>
-                        <th colspan="2"></th>
-                      </tr>
-                    </tfoot>
-                  </table>
+            <!-- INFORMATIONS DE PAIEMENT -->
+            <div class="col-md-6">
+              <div class="card h-100 border-0 shadow-sm">
+                <div class="card-header bg-light py-2">
+                  <h6 class="mb-0 fw-semibold">
+                    <i class="feather icon-credit-card me-2"></i>
+                    Informations de paiement
+                  </h6>
+                </div>
+                <div class="card-body p-3">
+                  <div class="row g-2">
+                    <div class="col-5 text-muted">Méthode:</div>
+                    <div class="col-7">{{ getMethodLabel(order.paymentMethod) }}</div>
+                    
+                    <div class="col-5 text-muted" *ngIf="order.paymentReference">Référence:</div>
+                    <div class="col-7" *ngIf="order.paymentReference">{{ order.paymentReference }}</div>
+                    
+                    <div class="col-5 text-muted" *ngIf="order.paymentDate">Date paiement:</div>
+                    <div class="col-7" *ngIf="order.paymentDate">{{ formatDate(order.paymentDate) }}</div>
+                    
+                    <div class="col-5 text-muted" *ngIf="order.adminComment">Commentaire:</div>
+                    <div class="col-7" *ngIf="order.adminComment">{{ order.adminComment }}</div>
+                    
+                    <div class="col-12 text-muted fst-italic" *ngIf="!order.paymentMethod && !order.paymentReference && !order.paymentDate">
+                      <i class="feather icon-info me-1"></i> Aucune information de paiement disponible
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <!-- DÉTAIL DES LIGNES -->
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light py-2">
+              <h6 class="mb-0 fw-semibold">
+                <i class="feather icon-list me-2"></i>
+                Détail des remboursements
+              </h6>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light">
+                    <tr class="text-nowrap">
+                      <th class="ps-3">Description</th>
+                      <th>Catégorie</th>
+                      <th class="text-end">Montant original</th>
+                      <th class="text-end">Montant remboursé</th>
+                      <th class="text-center">Type</th>
+                      <th class="pe-3">Commentaire</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let line of allExpenseLines; let i = index" [class.table-light]="i % 2 === 0">
+                      <td class="ps-3">{{ getLineDescription(line) }}</td>
+                      <td><span class="badge bg-light text-dark">{{ getLineCategory(line) }}</span></td>
+                      <td class="text-end">{{ formatCurrency(getLineOriginalAmount(line)) }}</td>
+                      <td class="text-end fw-semibold" 
+                          [class.fw-bold]="getLineTypeForLine(line) === 'Total'"
+                          [class.text-danger]="getLineTypeForLine(line) === 'Non'"
+                          [class.text-success]="getLineTypeForLine(line) === 'Total'"
+                          [class.text-warning]="getLineTypeForLine(line) === 'Partiel'">
+                        {{ formatCurrency(getReimbursedAmountForLine(line)) }}
+                      </td>
+                      <td class="text-center">
+                        <span [class]="'badge ' + getLineTypeBadgeClassForLine(line)" 
+                              style="min-width: 65px; display: inline-block;">
+                          {{ getLineTypeForLine(line) }}
+                        </span>
+                      </td>
+                      <td class="pe-3">{{ getLineCommentForLine(line) }}</td>
+                    </tr>
+                  </tbody>
+                  <tfoot class="table-light fw-semibold">
+                    <tr>
+                      <th colspan="2" class="ps-3">TOTAL</th>
+                      <th class="text-end">{{ formatCurrency(order.totalAmount) }}</th>
+                      <th class="text-end">{{ formatCurrency(order.totalAmount) }}</th>
+                      <th colspan="2" class="pe-3"></th>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+          
         </div>
       </div>
     </div>
@@ -184,3 +196,18 @@
   (onConfirm)="onPaymentConfirm($event)"
   (onSkip)="showPaymentModal = false"
 ></app-payment-confirmation-modal>
+<app-details-popup
+  *ngIf="showDetailsPopup"
+  [show]="showDetailsPopup"
+  [note]="selectedNoteForPopup"
+  [isAdmin]="false"
+  [isManager]="true"
+  [projects]="projects"
+  [users]="getUsersObject()"
+  [expenseApi]="expenseApi"
+  [reimbursedAmountsByNote]="reimbursedAmountsByNote"  
+  [projectBudgets]="projectBudgets"
+  [projectExpenseTotals]="projectExpenseTotals"
+  (close)="closeDetailsPopup()"
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>

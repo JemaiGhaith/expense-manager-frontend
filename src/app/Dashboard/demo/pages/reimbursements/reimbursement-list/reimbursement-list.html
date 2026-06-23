@@ -21,7 +21,32 @@
           </span>
         </div>
       </div>
+<!-- STATS -->
+      <div class="stats-section">
 
+        <div class="stat-card">
+          <div class="stat-label">Total ordres</div>
+          <div class="stat-value">{{ totalOrders }}</div>
+        </div>
+
+        <div class="stat-card warning">
+          <div class="stat-label">En attente</div>
+          <div class="stat-value">{{ pendingOrders }}</div>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Payés</div>
+          <div class="stat-value">{{ paidOrders }}</div>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">
+            {{ formatCurrency(totalAmount) }}
+          </div>
+        </div>
+
+      </div>
       <!-- FILTERS -->
       <div class="filters-section">
         <div class="row g-3">
@@ -75,32 +100,7 @@
 
       </div>
 
-      <!-- STATS -->
-      <div class="stats-section">
-
-        <div class="stat-card">
-          <div class="stat-label">Total ordres</div>
-          <div class="stat-value">{{ totalOrders }}</div>
-        </div>
-
-        <div class="stat-card warning">
-          <div class="stat-label">En attente</div>
-          <div class="stat-value">{{ pendingOrders }}</div>
-        </div>
-
-        <div class="stat-card success">
-          <div class="stat-label">Payés</div>
-          <div class="stat-value">{{ paidOrders }}</div>
-        </div>
-
-        <div class="stat-card primary">
-          <div class="stat-label">Montant total</div>
-          <div class="stat-value">
-            {{ formatCurrency(totalAmount) }}
-          </div>
-        </div>
-
-      </div>
+    
 
       <!-- LOADING -->
       <div *ngIf="loading" class="loading-state">
@@ -217,3 +217,10 @@
 <app-user-details-modal *ngIf="showUserDetailsModal" [user]="selectedUserForModal" (close)="closeUserDetailsModal()"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-user-details-modal>
+<app-chatbot 
+    *ngIf="showChatbot" 
+    position="bottom-right" 
+    [autoOpen]="false" 
+    (messageSent)="onChatMessageSent($event)" 
+    (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

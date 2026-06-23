@@ -8,7 +8,8 @@ export interface ExpenseNote {
   projectId: number;
   status?: ExpenseStatus;
   totalAmount?: number;
-  
+  reimbursedAmount?: number;  // ← Ajouter cette ligne
+
   // ✅ Ancien champ (pour compatibilité)
   managerComment?: string;
   
@@ -28,6 +29,8 @@ export interface ExpenseNote {
   rejectedBy?: string;
   rejectedAt?: Date | string;
   rejectionReason?: string;
+
+  aiAnalysisResult :string;
 }
 
 export interface ExpenseLine {

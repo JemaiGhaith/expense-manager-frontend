@@ -11,6 +11,8 @@ import { ProjectAdminService } from '../../services/project-admin.service';
 import { UiStateService } from '../../services/ui-state.service';
 import { AppNotification } from '../model/notification.model';
 import { ProjectResponseDTO } from '../model/project.model';
+import { Chatbot } from '../chatbot/chatbot';
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 
 
 interface CalendarDay {
@@ -23,7 +25,7 @@ interface CalendarDay {
 @Component({
   selector: 'app-employee-projects-calendar',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, Chatbot,NotificationBellComponent],
   templateUrl: './employee-projects.component.html',
   styleUrls: ['./employee-projects.component.scss']
 })
@@ -33,6 +35,7 @@ export class EmployeeProjectsComponent implements OnInit, OnDestroy {
   private currencyService = inject(CurrencyService);
   public ui = inject(UiStateService);
   private router = inject(Router);
+  showChatbot = true;
 
   employeeId: string = '';
   employeeName: string = '';
@@ -546,5 +549,17 @@ getTopProject(): string {
   async confirmLogout(): Promise<void> {
     this.ui.showLogoutConfirm = false;
     await this.authService.logout();
+  }
+  //chatbot
+    // Méthode appelée quand un message est envoyé
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot depuis MyExpenseNotes:', message);
+    // Vous pouvez ajouter des analytics ou logging ici
+  }
+  
+  // Méthode appelée quand le chatbot est fermé
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé depuis MyExpenseNotes');
+    // Vous pouvez sauvegarder l'état ou effectuer des actions
   }
 }

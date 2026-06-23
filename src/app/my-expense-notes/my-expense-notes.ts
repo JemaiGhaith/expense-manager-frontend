@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ExpenseApiService } from '../../services/expense-api.service';
 import { CommonModule } from '@angular/common';
@@ -15,6 +15,8 @@ import { Category, ExpenseNote } from '../model/expense-note.model';
 import { CategoryService } from '../../services/category.service'; // ✅ AJOUT IMPORTANT
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { Currency, CurrencyService } from '../../services/currency.service';
+import { Chatbot } from '../chatbot/chatbot'; // ✅ AJOUTER L'IMPORT
+import { NotificationBellComponent } from '../notification-bell/notification-bell';
 
 @Component({
   selector: 'app-my-expense-notes',
@@ -25,7 +27,10 @@ import { Currency, CurrencyService } from '../../services/currency.service';
     ReactiveFormsModule,
     FormsModule,
     DetailsPopup,
-    CurrencyConvertPipe // Add this
+    CurrencyConvertPipe ,// Add this
+    Chatbot, // ✅ AJOUTER DANS LES IMPORTS
+    NotificationBellComponent , // ADD THIS LINE
+    
   ],
   templateUrl: './my-expense-notes.html',
   styleUrls: ['./my-expense-notes.scss'],
@@ -35,8 +40,11 @@ export class MyExpenseNotes implements OnInit {
   private keycloakService = inject(KeycloakService);
   private notificationService = inject(NotificationService);
   private categoryService = inject(CategoryService); // ✅ AJOUT
+  private cdr = inject(ChangeDetectorRef);
   private jumpToLastPage = false;
-
+  showChatbot = true;
+  private pendingHighlightId: number | null = null;  // ⭐ à ajouter
+  highlightedNoteId: number | null = null; 
   employeeId!: string;
   employeeName: string = '';
   notes: any[] = [];
@@ -45,7 +53,7 @@ export class MyExpenseNotes implements OnInit {
   loading = true;
   categories: Category[] = [];
   projects: Project[] = [];
-  
+  paginatedNotes: any[] = [];   // à côté de notes, currentPage, totalPages...
   // Pagination
   currentPage = 1;
   itemsPerPage = 5;
@@ -63,7 +71,6 @@ export class MyExpenseNotes implements OnInit {
   startDate: string = '';
   endDate: string = '';
   projectFilter: number | null = null;
-
   // Currency properties
   currencies: Currency[] = [];
   currentCurrency: Currency | null = null;
@@ -72,7 +79,10 @@ export class MyExpenseNotes implements OnInit {
     showLogoutConfirm: false,
     showNotifications: false 
   };
-
+// Propriétés pour le modal de suppression
+showDeleteModal = false;
+selectedNoteForDelete: any = null;
+isDeleting = false;
   constructor(
     public uiState: UiStateService,
     private route: ActivatedRoute,
@@ -88,32 +98,33 @@ export class MyExpenseNotes implements OnInit {
   // Category map
   categoryMap = new Map<number, string>();
 
-  async ngOnInit(): Promise<void> { 
+  async ngOnInit(): Promise<void> {
     await this.initializeUserData();
 
-  this.route.queryParams.subscribe(params => {
-    if (params['fromAdd'] === '1') {
-      this.jumpToLastPage = true;
-    }
-    
-    // ✅ NOUVEAU : Vérifier si on vient de la page projets avec un projet sélectionné
-    if (params['project']) {
-      const projectId = Number(params['project']);
-      console.log('🔍 Filtrage par projet depuis les projets:', projectId);
-      
-      // Appliquer le filtre projet
-      setTimeout(() => {
-        this.projectFilter = projectId;
-        this.onFilterChange();
-      }, 1000); // Petit délai pour laisser les projets charger
-    }
-  });
+    this.route.queryParams.subscribe(params => {
+      if (params['fromAdd'] === '1') {
+        this.jumpToLastPage = true;
+      }
+      if (params['project']) {
+        const projectId = Number(params['project']);
+        console.log('🔍 Filtrage par projet depuis les projets:', projectId);
+        setTimeout(() => {
+          this.projectFilter = projectId;
+          this.onFilterChange();
+        }, 1000);
+      }
 
-  // ✅ Charge les catégories avec CategoryService
-  await this.loadCategories();
-  await this.loadProjects();
-  this.loadNotes();
-}
+      // ⭐ NOUVEAU : récupérer l'ID de la note à surligner
+      if (params['highlight']) {
+        this.pendingHighlightId = Number(params['highlight']);
+        console.log(`🔔 Note à surligner après chargement : ${this.pendingHighlightId}`);
+      }
+    });
+
+    await this.loadCategories();
+    await this.loadProjects();
+    this.loadNotes();
+  }
 
 private async initializeUserData(): Promise<void> {
   try {
@@ -220,12 +231,11 @@ changeCurrency(currencyCode: string): void {
     switchMap(notes => {
       this.allNotes = notes;
       if (notes.length === 0) {
-        // Si pas de notes, on retourne un observable qui émet un tableau vide
         return of([]);
       }
       const notesWithExpenseLines$ = notes.map(note =>
         this.expenseService.getExpenseLines(note.id!).pipe(
-          catchError(() => of([])), // en cas d'erreur sur une ligne, on met un tableau vide
+          catchError(() => of([])),
           map(lines => ({
             ...note,
             expenseLines: lines,
@@ -236,8 +246,9 @@ changeCurrency(currencyCode: string): void {
       return forkJoin(notesWithExpenseLines$);
     }),
     finalize(() => {
-      // Quoi qu'il arrive, on arrête le chargement
       this.loading = false;
+      // ✅ Appeler le surlignement APRÈS que loading soit false
+      this.applyHighlightAfterLoad();
     })
   ).subscribe({
     next: (notesWithLines) => {
@@ -249,15 +260,84 @@ changeCurrency(currencyCode: string): void {
         this.notes = this.allNotes;
         this.applyFilters();
         this.generateNotifications();
+        // ❌ Supprimer l'appel ici
       } catch (e) {
         console.error('Exception dans le traitement des notes:', e);
       }
     },
     error: (err) => {
       console.error('Erreur lors du chargement des notes:', err);
-      // Le finalize s'occupe de loading = false
     }
   });
+}
+private applyHighlightAfterLoad(): void {
+  console.log('🌟 [highlight] pendingHighlightId =', this.pendingHighlightId, 'loading =', this.loading);
+  if (this.pendingHighlightId !== null && !this.loading) {
+    console.log('🌟 [highlight] Lancement du surlignement dans 300ms');
+    setTimeout(() => {
+      this.scrollToAndHighlightNote(this.pendingHighlightId);
+      this.pendingHighlightId = null;
+    }, 300);
+  } else {
+    console.log('🌟 [highlight] Condition non remplie, différé');
+  }
+}
+scrollToAndHighlightNote(noteId: number | null): void {
+  console.log('🔍 [scroll] Début avec noteId =', noteId);
+  if (noteId === null) return;
+
+  const note = this.allNotes.find(n => n.id === noteId);
+  console.log('🔍 [scroll] Note trouvée dans allNotes ?', !!note);
+  if (!note) return;
+
+  const noteIndex = this.filteredNotes.findIndex(n => n.id === noteId);
+  console.log('🔍 [scroll] Index dans filteredNotes =', noteIndex);
+  if (noteIndex === -1) {
+    console.warn('⚠️ Note non trouvée dans filteredNotes, tentative de réinitialisation des filtres');
+    this.clearFilters();
+    setTimeout(() => this.scrollToAndHighlightNote(noteId), 500);
+    return;
+  }
+
+  const pageOfNote = Math.floor(noteIndex / this.itemsPerPage) + 1;
+  console.log('🔍 [scroll] Page calculée =', pageOfNote, 'page actuelle =', this.currentPage);
+  if (pageOfNote !== this.currentPage) {
+    this.currentPage = pageOfNote;
+    this.applyPagination();
+    console.log('🔄 [scroll] Changement de page effectué');
+  }
+
+  setTimeout(() => {
+    const selector = `tr[data-note-id="${noteId}"]`;
+    console.log('🔍 [scroll] Recherche DOM avec sélecteur :', selector);
+    const targetRow = document.querySelector(selector);
+    console.log('🔍 [scroll] Élément trouvé ?', targetRow);
+    if (targetRow) {
+      console.log('✅ [scroll] Application de la classe note-highlight-persistent');
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+      targetRow.classList.add('note-highlight-persistent');
+      // ... le reste
+    } else {
+      console.error('❌ [scroll] Aucun élément trouvé avec', selector);
+      // Vérifions le contenu du DOM
+      const allRows = document.querySelectorAll('tr');
+      console.log('📋 [scroll] Toutes les lignes du tableau :', Array.from(allRows).map(row => row.getAttribute('data-note-id')));
+    }
+  }, 250);
+}
+private applyHighlight(element: HTMLElement, noteId: number): void {
+  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  element.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+  element.classList.add('note-highlight-persistent');
+  this.highlightedNoteId = noteId;
+
+  const removeHighlight = () => {
+    element.classList.remove('note-highlight-persistent');
+    element.classList.add('note-highlight-visited');
+    element.removeEventListener('click', removeHighlight);
+  };
+  element.addEventListener('click', removeHighlight);
 }
   // ====================
   // NOTIFICATIONS
@@ -454,46 +534,43 @@ applyFilters(): void {
   // PAGINATION
   // ====================
   updatePagination(): void {
-    this.totalPages = Math.max(Math.ceil(this.filteredNotes.length / this.itemsPerPage), 1);
-
-    if (this.jumpToLastPage && this.totalPages > 0) {
-      this.currentPage = this.totalPages;
-      this.jumpToLastPage = false;
-    }
-    
-    this.updatePaginatedNotes();
+  this.totalPages = Math.max(Math.ceil(this.filteredNotes.length / this.itemsPerPage), 1);
+  if (this.jumpToLastPage && this.totalPages > 0) {
+    this.currentPage = this.totalPages;
+    this.jumpToLastPage = false;
   }
+  this.applyPagination();   // au lieu de updatePaginatedNotes()
+}
 
   updatePaginatedNotes(): void {
     const start = (this.currentPage - 1) * this.itemsPerPage;
     this.notes = this.filteredNotes.slice(start, start + this.itemsPerPage);
   }
-
-  get paginatedNotes() {
-    const start = (this.currentPage - 1) * this.itemsPerPage;
-    return this.filteredNotes.slice(start, start + this.itemsPerPage);
-  }
-
-  goToPage(page: number): void {
+applyPagination(): void {
+  const start = (this.currentPage - 1) * this.itemsPerPage;
+  this.paginatedNotes = this.filteredNotes.slice(start, start + this.itemsPerPage);
+  this.cdr.detectChanges();  // Force la mise à jour immédiate du DOM
+}
+ goToPage(page: number): void {
     if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-      this.updatePaginatedNotes();
+        this.currentPage = page;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
-  nextPage(): void {
+nextPage(): void {
     if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-      this.updatePaginatedNotes();
+        this.currentPage++;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
-  previousPage(): void {
+previousPage(): void {
     if (this.currentPage > 1) {
-      this.currentPage--;
-      this.updatePaginatedNotes();
+        this.currentPage--;
+        this.applyPagination();   // ← au lieu de updatePaginatedNotes()
     }
-  }
+}
 
   get pages(): (number | string)[] {
     const total = this.totalPages;
@@ -637,7 +714,7 @@ applyFilters(): void {
   isNumber(value: number | string): value is number {
     return typeof value === 'number';
   }
-  deleteNote(noteId: number): void {
+ /* deleteNote(noteId: number): void {
   if (confirm('Êtes-vous sûr de vouloir supprimer cette note ?')) {
     this.expenseService.deleteNote(noteId, this.employeeId).subscribe({
       next: () => {
@@ -651,8 +728,74 @@ applyFilters(): void {
       }
     });
   }
-}editNote(noteId: number): void {
+}*/
+deleteNote(noteId: number): void {
+    const note = this.allNotes.find(n => n.id === noteId);
+    if (!note) {
+        alert('❌ Note introuvable');
+        return;
+    }
+    this.selectedNoteForDelete = note;
+    this.showDeleteModal = true;
+}
+
+closeDeleteModal(): void {
+    this.showDeleteModal = false;
+    this.selectedNoteForDelete = null;
+    this.isDeleting = false;
+}
+
+confirmDeleteNote(): void {
+    if (!this.selectedNoteForDelete) return;
+    this.isDeleting = true;
+
+    this.expenseService.deleteNote(this.selectedNoteForDelete.id, this.employeeId).subscribe({
+        next: () => {
+            this.closeDeleteModal();
+            // Recharger la liste
+            this.loadNotes();
+            // Optionnel : afficher une notification de succès
+            this.showSuccessNotification('Note supprimée avec succès');
+        },
+        error: (err) => {
+            console.error('❌ Erreur suppression:', err);
+            this.isDeleting = false;
+            const message = err.error?.message || 'Erreur inconnue';
+            this.showErrorNotification(`Erreur lors de la suppression : ${message}`);
+        }
+    });
+}
+
+private showSuccessNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification success';
+    notification.innerHTML = `<i class="feather icon-check-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+}
+
+private showErrorNotification(message: string): void {
+    const notification = document.createElement('div');
+    notification.className = 'toast-notification error';
+    notification.innerHTML = `<i class="feather icon-alert-circle"></i><span>${message}</span>`;
+    document.body.appendChild(notification);
+    setTimeout(() => notification.remove(), 3000);
+}
+editNote(noteId: number): void {
   // Redirige vers le composant d'ajout avec l'ID en paramètre
   this.router.navigate(['/add-note'], { queryParams: { id: noteId } });
 }
+
+  //chatbot
+  // Méthode appelée quand un message est envoyé
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot depuis MyExpenseNotes:', message);
+    // Vous pouvez ajouter des analytics ou logging ici
+  }
+  
+  // Méthode appelée quand le chatbot est fermé
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé depuis MyExpenseNotes');
+    // Vous pouvez sauvegarder l'état ou effectuer des actions
+  }
 }

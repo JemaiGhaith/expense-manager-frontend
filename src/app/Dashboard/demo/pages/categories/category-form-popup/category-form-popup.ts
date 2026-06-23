@@ -747,6 +747,7 @@ export class CategoryFormPopupComponent implements OnInit {
     this.submitting = true;
     this.error = '';
     this.updateFormFields();
+    console.log('🔍 Champs avant envoi :', JSON.stringify(this.formData.fields));
     const action = this.editMode && this.category?.id
       ? this.categoryService.updateCategory(this.category.id, this.formData)
       : this.categoryService.createCategory(this.formData);

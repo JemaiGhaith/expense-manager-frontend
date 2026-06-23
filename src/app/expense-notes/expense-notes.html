@@ -15,6 +15,7 @@
 
       <!-- Right: User Menu avec sélecteur de devise -->
       <div class="d-flex align-items-center">
+                <app-notification-bell></app-notification-bell>
 
         <!-- CURRENCY SELECTOR avec icône Bootstrap -->
         <div class="dropdown me-3">
@@ -108,14 +109,14 @@
           <li class="nav-item mb-4">
             <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
             <div class="nav-group ps-3">
-              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="['/rules']">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" [routerLink]="['/manager-rules']">
                 <i class="feather icon-info me-3 text-info"></i>
                 <span>Règles de remboursement</span>
               </a>
-              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+             <!--  <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
                 <i class="feather icon-mail me-3 text-info"></i>
                 <span>Contact</span>
-              </a>
+              </a> -->
             </div>
           </li>
           <!-- Dans la sidebar, après Documentation et avant Support -->
@@ -236,11 +237,90 @@
           </div>
         </div>
       </div>
+<!-- ===== CONSOMMATION PAR PROJET (INDIVIDUELLE) ===== -->
+<div class="budget-alerts mb-4" *ngIf="filteredEmployeeId && !loading && employeeProjectStats.length > 0">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+      <div class="d-flex align-items-center">
+        <div class="alert-icon me-3">
+          <i class="feather icon-bar-chart-2 fs-4" style="color: #de511a;"></i>
+        </div>
+        <div>
+          <h5 class="mb-0 fw-semibold">
+            Consommation par projet
+            <span class="text-muted ms-2">({{ filteredEmployeeName }})</span>
+          </h5>
+          <p class="text-muted small mb-0">
+            Montants consommés par cet employé uniquement
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-1">
+      <div class="row g-4">
+        <div *ngFor="let project of employeeProjectStats" class="col-md-6 col-lg-4">
+          <div class="budget-card p-3 rounded-3 border" 
+               [ngClass]="{
+                 'budget-critical': project.usage >= 100,
+                 'budget-warning': project.usage >= 80 && project.usage < 100,
+                 'budget-info': project.usage >= 70 && project.usage < 80,
+                 'budget-normal': project.usage < 70
+               }">
+            <!-- En-tête -->
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h6 class="fw-semibold mb-1">{{ project.name }}</h6>
+                <span class="badge" [ngClass]="getProjectStatusBadgeClassFromString(project.status)">
+                  {{ getProjectStatusLabelFromString(project.status) }}
+                </span>
+              </div>
+              <span class="budget-percentage fw-bold">{{ project.usage }}%</span>
+            </div>
 
+            <!-- Progress bar -->
+            <div class="progress mb-2" style="height: 10px; border-radius: 10px;">
+              <div class="progress-bar" 
+                   [ngClass]="{
+                     'bg-danger': project.usage >= 100,
+                     'bg-warning': project.usage >= 80 && project.usage < 100,
+                     'bg-info': project.usage >= 70 && project.usage < 80,
+                     'bg-success': project.usage < 70
+                   }"
+                   [style.width.%]="project.usage > 100 ? 100 : project.usage">
+              </div>
+            </div>
+
+            <!-- Détails -->
+            <div class="d-flex justify-content-between small">
+              <span class="text-muted">
+                <i class="feather icon-dollar-sign me-1"></i>
+                {{ getConvertedAmount(project.totalExpenses) | number:'1.2-2' }} / 
+                {{ getConvertedAmount(project.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+              <span class="fw-medium" [ngClass]="{
+                'text-danger': project.usage >= 100,
+                'text-warning': project.usage >= 80 && project.usage < 100,
+                'text-info': project.usage >= 70 && project.usage < 80,
+                'text-success': project.usage < 70
+              }">
+                {{ project.remaining >= 0 ? 'Reste' : 'Dépassement' }}: 
+                {{ getConvertedAmount(Math.abs(project.remaining)) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Message si aucun projet -->
+      <div *ngIf="employeeProjectStats.length === 0" class="text-center py-4">
+        <i class="feather icon-inbox text-muted fs-1 mb-3"></i>
+        <p class="text-muted mb-0">Aucun projet trouvé pour cet employé.</p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ===== ALERTES BUDGET PROJET (PROJETS CRITIQUES UNIQUEMENT) ===== -->
-<div class="budget-alerts mb-4" *ngIf="!loading && criticalProjectsList.length > 0">
-  <div class="card border-0 shadow-sm">
+<div class="budget-alerts mb-4" *ngIf="!filteredEmployeeId && !loading && criticalProjectsList.length > 0">  <div class="card border-0 shadow-sm">
     <div class="card-header bg-white py-3">
       <div class="d-flex align-items-center">
         <div class="alert-icon me-3">
@@ -249,8 +329,7 @@
         <div>
           <h5 class="mb-0 fw-semibold">Alertes budgets projets</h5>
           <p class="text-muted small mb-0">
-            {{ criticalProjects.length }} projet(s) avec budget critique (≥70%)
-          </p>
+              {{ criticalProjectsList.length }} projet(s) avec budget critique (≥70%)          </p>
         </div>
       </div>
     </div>
@@ -430,64 +509,117 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let note of paginatedNotes" (click)="selectNote(note)" style="cursor: pointer;"
-                    [class.table-warning]="hasPlafondDepassement(note)" [class.table-danger]="noteHasBudgetAlert(note)">
-                    <td class="fw-semibold">#{{ note.id }}</td>
-                    <td>{{ formatUserId(note.employeeId) }}</td>
-                    <td>
-                      <span class="employee-name-link"
-                        (click)="$event.stopPropagation(); openUserDetailsPopup(note.employeeId)">
-                        {{ users[note.employeeId] || 'Chargement...' }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="project-name-link"
-                        (click)="$event.stopPropagation(); viewProjectDetails(note.projectId)">
-                        {{ getProjectName(note.projectId) }}
-                      </span>
-                    </td>
-                    <td>{{ note.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
-                    <td class="fw-bold">{{ getConvertedAmount(note.totalAmount || 0) | number:'1.2-2' }} {{
-                      currentCurrency?.symbol }}</td>
-                    <td>
-                      <span class="badge" [ngClass]="getStatusClass(note.status)">
-                        {{ getStatusText(note.status) }}
-                      </span>
-                    </td>
-                    <td>
-                      <!-- Indicateur de dépassement de plafond -->
-                      <div *ngIf="hasPlafondDepassement(note)" class="alert-indicator d-inline-block me-1">
-                        <span class="badge bg-warning text-dark"
-                          [attr.title]="getNbLignesDepassement(note) + ' ligne(s) dépasse(nt) le plafond'"
-                          style="cursor: help;">
-                          <i class="feather icon-alert-triangle me-1"></i>
-                          {{ getNbLignesDepassement(note) }}
-                        </span>
-                      </div>
+<tr *ngFor="let note of paginatedNotes"
+    [attr.data-note-id]="note.id"
+    (click)="selectNote(note)"
+    style="cursor: pointer;"
+    [class.table-warning]="hasPlafondDepassement(note)"
+    [class.table-danger]="note.status === ExpenseStatus.VALIDEE && noteHasBudgetAlert(note)"
+    [class.table-ai-duplicate]="hasDuplicateAlert(note) && !hasPlafondDepassement(note) && !noteHasBudgetAlert(note)">
+    <td class="fw-semibold">{{ note.id }}</td>
+    <td>{{ formatUserId(note.employeeId) }}</td>
+    <td>
+      <span class="employee-name-link"
+        (click)="$event.stopPropagation(); openUserDetailsPopup(note.employeeId)">
+        {{ users[note.employeeId] || 'Chargement...' }}
+      </span>
+    </td>
+    <td>
+      <span class="project-name-link"
+        (click)="$event.stopPropagation(); viewProjectDetails(note.projectId)">
+        {{ getProjectName(note.projectId) }}
+      </span>
+    </td>
+    <td>{{ note.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+    <td class="fw-bold">{{ getConvertedAmount(note.totalAmount || 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</td>
+    <td>
+      <span class="badge" [ngClass]="getStatusClass(note.status)">
+        {{ getStatusText(note.status) }}
+      </span>
+    </td>
+    <td class="alert-cell">
+      <!-- Badge 1: NOTE EXCESSIVE (Expensify style) -->
+      <div *ngIf="noteExceedsProjectBudget(note)" class="alert-indicator d-inline-block me-1">
+        <span class="badge bg-danger"
+          [attr.title]="'⚠️ Cette note seule (' + (note.totalAmount | number:'1.2-2') + ' TND) dépasse le budget du projet (' + (getProjectBudget(Number(note.projectId)) | number:'1.2-2') + ' TND)'">
+          <i class="feather icon-alert-octagon me-1"></i>
+          Note excessive
+        </span>
+      </div>
 
-                      <!-- Indicateur de dépassement de budget projet -->
-                      <div *ngIf="noteHasBudgetAlert(note)" class="alert-indicator d-inline-block">
-                        <span class="badge bg-danger"
-                          [attr.title]="'Le montant de cette note (' + (note.totalAmount | number:'1.2-2') + ' TND) dépasse le budget du projet (' + (getProjectBudget(Number(note.projectId)) | number:'1.2-2') + ' TND)'"
-                          style="cursor: help;">
-                          <i class="feather icon-alert-octagon me-1"></i>
-                          Budget
-                        </span>
-                      </div>
+      <!-- Badge 2: BUDGET PROJET DÉPASSÉ (SAP Concur style - total) -->
+      <div *ngIf="!noteExceedsProjectBudget(note) && projectTotalExceedsBudget(note.projectId)" 
+           class="alert-indicator d-inline-block me-1">
+        <span class="badge bg-warning text-dark"
+          [attr.title]="'⚠️ Budget projet dépassé de ' + (getBudgetDepassementAmount(Number(note.projectId)) | number:'1.2-2') + ' TND'">
+          <i class="feather icon-alert-triangle me-1"></i>
+          Budget dépassé
+        </span>
+      </div>
 
-                      <!-- Aucune alerte -->
-                      <span *ngIf="!hasPlafondDepassement(note) && !noteHasBudgetAlert(note)" class="text-muted small">
-                        <i class="feather icon-check-circle text-success"></i>
-                      </span>
-                    </td>
+      <!-- Badge 3: ALERTE PROGRESSIVE (SAP Concur style - 70% ou 85%) -->
+      <div *ngIf="!noteExceedsProjectBudget(note) && !projectTotalExceedsBudget(note.projectId) && getBudgetAlertLevel(note.projectId) !== 'OK'" 
+           class="alert-indicator d-inline-block me-1">
+        <span class="badge" 
+              [ngClass]="{
+                'bg-info': getBudgetAlertLevel(note.projectId) === 'WARNING',
+                'bg-warning text-dark': getBudgetAlertLevel(note.projectId) === 'CRITICAL'
+              }"
+              [attr.title]="getBudgetLevelTooltip(note)">
+          <i class="feather" 
+             [ngClass]="{
+               'icon-alert-triangle': getBudgetAlertLevel(note.projectId) === 'WARNING',
+               'icon-alert-octagon': getBudgetAlertLevel(note.projectId) === 'CRITICAL'
+             }" 
+             class="me-1"></i>
+          {{ getBudgetAlertLevel(note.projectId) === 'WARNING' ? '70% utilisé' : '85% critique' }}
+        </span>
+      </div>
 
-                    <td>
-                      <button class="btn btn-outline-primary btn-sm"
-                        (click)="selectNote(note); $event.stopPropagation()">
-                        <i class="feather icon-eye me-1"></i> Voir
-                      </button>
-                    </td>
-                  </tr>
+      <!-- Indicateur de dépassement de plafond -->
+      <div *ngIf="hasPlafondDepassement(note)" class="alert-indicator d-inline-block me-1">
+        <span class="badge bg-warning text-dark"
+          [attr.title]="getNbLignesDepassement(note) + ' ligne(s) dépasse(nt) le plafond'"
+          style="cursor: help;">
+          <i class="feather icon-alert-triangle me-1"></i>
+          {{ getNbLignesDepassement(note) }}
+        </span>
+      </div>
+
+      <!-- Indicateur d'anomalie de dépense IA -->
+      <div *ngIf="hasAnomalyDepense(note)" class="alert-indicator d-inline-block me-1">
+        <span class="badge" 
+              [ngClass]="getAnomalyBadgeClass(note)"
+              [attr.title]="getAnomalyMessage(note)"
+              style="cursor: help;">
+          <i class="feather icon-alert-octagon me-1"></i>
+          Anomalie {{ getNbAnomalies(note) }}
+        </span>
+      </div>
+
+      <!-- Indicateur doublon IA -->
+      <div *ngIf="hasDuplicateAlert(note)" class="alert-indicator d-inline-block me-1">
+        <span class="badge ai-duplicate-badge"
+              [attr.title]="getNbDuplicateAlerts(note) + ' doublon(s) détecté(s) par l\'IA'"
+              style="cursor: help;">
+          <i class="feather icon-copy" style="font-size: 10px; margin-right: 3px;"></i>
+          {{ getNbDuplicateAlerts(note) }}
+        </span>
+      </div>
+
+      <!-- Aucune alerte -->
+      <span *ngIf="!hasPlafondDepassement(note) && !noteExceedsProjectBudget(note) && !projectTotalExceedsBudget(note.projectId) && getBudgetAlertLevel(note.projectId) === 'OK' && !hasDuplicateAlert(note) && !hasAnomalyDepense(note)"
+            class="text-muted small">
+        <i class="feather icon-check-circle text-success"></i>
+      </span>
+    </td>
+    <td>
+      <button class="btn btn-outline-primary btn-sm"
+        (click)="selectNote(note); $event.stopPropagation()">
+        <i class="feather icon-eye me-1"></i> Voir
+      </button>
+    </td>
+</tr>
                 </tbody>
               </table>
             </div>
@@ -547,7 +679,9 @@
 <!-- ===== DÉTAILS POPUP COMPONENT ===== -->
 <app-details-popup [note]="selectedNote" [show]="showDetailsPopup" [projects]="projects" [users]="users"
   [expenseApi]="expenseApi" [isManager]="isCurrentUserManager" [projectBudgets]="projectBudgets"
-  [projectExpenseTotals]="projectExpenseTotals" (close)="onDetailsPopupClose()" (validate)="onValidateNote($event)"
+  [projectExpenseTotals]="projectExpenseTotals" [projectValidatedTotals]="projectValidatedTotals"
+  [reimbursedAmountsByNote]="reimbursedAmountsByNote"
+(close)="onDetailsPopupClose()" (validate)="onValidateNote($event)"
   (reject)="onRejectNote($event)" (previewFile)="onPreviewFile($event)">
 </app-details-popup>
 
@@ -557,6 +691,7 @@
   [show]="showProjectDetailsPopup"
   [currencySymbol]="currentCurrency?.symbol || 'TND'"
   (close)="closeProjectDetailsPopup()"
+  [departments]="departments"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-project-details-popup>
 
@@ -619,9 +754,17 @@
         <button class="btn btn-outline-secondary" (click)="closeRejectModal()">
           Annuler
         </button>
-        <button class="btn btn-danger" (click)="rejectNote()" [disabled]="!rejectComment.trim()">
-          Confirmer le refus
-        </button>
+        <button class="btn btn-danger" 
+        (click)="rejectNote()" 
+        [disabled]="!rejectComment.trim() || isRejecting">
+  <span *ngIf="!isRejecting">
+    Confirmer le refus
+  </span>
+  <span *ngIf="isRejecting">
+    <span class="spinner-border spinner-border-sm me-2"></span>
+    Refus en cours...
+  </span>
+</button>
       </div>
     </div>
   </div>
@@ -630,25 +773,83 @@
 <!-- Backdrop avec z-index cohérent -->
 <div class="modal-backdrop fade show" *ngIf="showRejectModal" style="z-index: 9999 !important;"
   (click)="closeRejectModal()"></div>
-
-<!-- ===== MODAL VALIDATION ===== -->
+<!-- ===== MODAL VALIDATION AVEC PRÉDICTION (BOOTSTRAP ICONS) ===== -->
 <div class="modal fade" id="validateModal" tabindex="-1" aria-hidden="true" [class.show]="showValidateModal"
   [style.display]="showValidateModal ? 'block' : 'none'" style="z-index: 10000 !important;">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow-lg">
       <div class="modal-header border-bottom">
         <h5 class="modal-title fw-bold text-success">
-          <i class="feather icon-check-circle me-2"></i>Valider la note
+          <i class="bi bi-check-circle me-2"></i>Valider la note
         </h5>
         <button type="button" class="btn-close" (click)="closeValidateModal()"></button>
       </div>
 
       <div class="modal-body p-4">
-        <div class="alert alert-success mb-4">
-          <i class="feather icon-check-circle me-2"></i>
-          Vous êtes sur le point de valider la note #{{ selectedNote?.id }}.
+        <!-- ALERTE PRÉDICTIVE -->
+        <div class="alert" 
+             [ngClass]="{
+               'alert-success': validationPrediction && !validationPrediction.willExceed && validationPrediction.newUsage < 70,
+               'alert-info': validationPrediction && !validationPrediction.willExceed && validationPrediction.newUsage >= 70 && validationPrediction.newUsage < 85,
+               'alert-warning': validationPrediction && !validationPrediction.willExceed && validationPrediction.newUsage >= 85,
+               'alert-danger': validationPrediction && validationPrediction.willExceed
+             }" 
+             *ngIf="validationPrediction">
+          
+          <div *ngIf="!validationPrediction.willExceed">
+            <i class="bi" 
+               [ngClass]="{
+                 'bi-check-circle': validationPrediction.newUsage < 70,
+                 'bi-exclamation-triangle': validationPrediction.newUsage >= 70 && validationPrediction.newUsage < 85,
+                 'bi-exclamation-octagon': validationPrediction.newUsage >= 85
+               }" 
+               class="me-2"></i>
+            
+            <strong *ngIf="validationPrediction.newUsage < 70">✅ Validation OK</strong>
+            <strong *ngIf="validationPrediction.newUsage >= 70 && validationPrediction.newUsage < 85">⚠️ Validation avec alerte</strong>
+            <strong *ngIf="validationPrediction.newUsage >= 85">🔴 Validation critique</strong>
+            
+            <p class="mt-2 mb-0">
+              Après validation, le projet utilisera <strong>{{ validationPrediction.newUsage | number:'1.0-0' }}%</strong> du budget<br>
+              Restant: <strong>{{ getConvertedAmount(validationPrediction.budget - validationPrediction.newTotal) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</strong>
+            </p>
+          </div>
+
+          <div *ngIf="validationPrediction.willExceed">
+            <i class="bi bi-exclamation-octagon me-2"></i>
+            <strong>⚠️ ATTENTION DÉPASSEMENT PRÉVU !</strong>
+            <p class="mt-2 mb-0">
+              Cette note de <strong>{{ getConvertedAmount(selectedNote?.totalAmount || 0) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</strong> 
+              fera passer le projet de <strong>{{ validationPrediction.currentUsage | number:'1.0-0' }}%</strong> à 
+              <strong class="text-danger">{{ validationPrediction.newUsage | number:'1.0-0' }}%</strong>,<br>
+              dépassant le budget de <strong class="text-danger">{{ getConvertedAmount(validationPrediction.overage) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</strong>
+            </p>
+          </div>
         </div>
 
+        <!-- Barre de progression prévisionnelle -->
+        <div class="mb-4" *ngIf="validationPrediction">
+          <label class="form-label small fw-semibold">Utilisation après validation</label>
+          <div class="progress" style="height: 25px; border-radius: 8px;">
+            <div class="progress-bar" 
+                 [ngClass]="{
+                   'bg-success': validationPrediction.newUsage < 70,
+                   'bg-info': validationPrediction.newUsage >= 70 && validationPrediction.newUsage < 85,
+                   'bg-warning': validationPrediction.newUsage >= 85 && validationPrediction.newUsage < 100,
+                   'bg-danger': validationPrediction.newUsage >= 100
+                 }"
+                 [style.width.%]="validationPrediction.newUsage > 100 ? 100 : validationPrediction.newUsage"
+                 role="progressbar">
+              {{ validationPrediction.newUsage | number:'1.0-0' }}%
+            </div>
+          </div>
+          <div class="d-flex justify-content-between small mt-1">
+            <span>Budget: {{ getConvertedAmount(validationPrediction.budget) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+            <span>Nouveau total: {{ getConvertedAmount(validationPrediction.newTotal) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+          </div>
+        </div>
+
+        <!-- Détails de la note -->
         <div class="mb-4">
           <h6 class="fw-semibold mb-2">Détails de la note</h6>
           <div class="card bg-light border-0">
@@ -668,9 +869,10 @@
           </div>
         </div>
 
+        <!-- Commentaire optionnel -->
         <div class="mb-3">
           <label class="form-label fw-semibold">
-            <i class="feather icon-message-square me-1"></i>Commentaire (optionnel)
+            <i class="bi bi-chat me-1"></i>Commentaire (optionnel)
           </label>
           <textarea class="form-control" rows="3" placeholder="Vous pouvez ajouter un commentaire (optionnel)..."
             [(ngModel)]="validateComment"></textarea>
@@ -682,18 +884,35 @@
         <button class="btn btn-outline-secondary" (click)="closeValidateModal()">
           Annuler
         </button>
-        <button class="btn btn-success" (click)="validateNoteWithComment()">
-          <i class="feather icon-check-circle me-2"></i>Confirmer la validation
-        </button>
+        <button class="btn" 
+        [ngClass]="{
+          'btn-success': validationPrediction && !validationPrediction.willExceed,
+          'btn-warning': validationPrediction && validationPrediction.willExceed
+        }" 
+        (click)="validateNoteWithComment()"
+        [disabled]="isValidating">
+  <span *ngIf="!isValidating">
+    <i class="bi" 
+       [ngClass]="{
+         'bi-check-circle': validationPrediction && !validationPrediction.willExceed,
+         'bi-exclamation-triangle': validationPrediction && validationPrediction.willExceed
+       }" 
+       class="me-2"></i>
+    {{ validationPrediction?.willExceed ? 'Valider malgré le dépassement' : 'Confirmer la validation' }}
+  </span>
+  <span *ngIf="isValidating">
+    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+    Validation en cours...
+  </span>
+</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Backdrop avec z-index cohérent -->
+<!-- Backdrop -->
 <div class="modal-backdrop fade show" *ngIf="showValidateModal" style="z-index: 9999 !important;"
   (click)="closeValidateModal()"></div>
-
 <!-- ===== LOGOUT MODAL ===== -->
 <div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
   <div class="modal-dialog modal-dialog-centered">
@@ -721,7 +940,8 @@
 
 <!-- ===== NOUVEAU POPUP DÉTAILS UTILISATEUR ===== -->
 <app-user-details-modal *ngIf="showNewUserDetailsPopup" [user]="selectedUserForNewPopup"
-  (close)="closeNewUserDetailsPopup()"  (viewDepartment)="viewDepartmentDetails($event)">
+  (close)="closeNewUserDetailsPopup()"   [departments]="departments"
+ (viewDepartment)="viewDepartmentDetails($event)">
 >
 </app-user-details-modal>
 
@@ -735,3 +955,13 @@
     </div>
   </div>
 </div>
+<!-- Votre contenu existant -->
+
+<!-- AJOUTEZ LE CHATBOT À LA FIN DU TEMPLATE -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

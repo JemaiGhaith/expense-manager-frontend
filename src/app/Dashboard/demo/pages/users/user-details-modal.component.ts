@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { UserDto } from '../../../../../services/user-api.service';
 import { ProjectResponseDTO } from '../../../../model/project.model';
 import { ProjectAdminService } from '../../../../../services/project-admin.service';
+import { DepartmentResponse } from '../../../../model/department.model';
 
 @Component({
   selector: 'app-user-details-modal',
@@ -779,6 +780,7 @@ import { ProjectAdminService } from '../../../../../services/project-admin.servi
 })
 export class UserDetailsModalComponent implements OnInit, OnDestroy {
   @Input() user: UserDto | null = null;
+  @Input() departments: DepartmentResponse[] = []; // ✅ nouvelle propriété
   @Output() close = new EventEmitter<void>();
   @Output() viewDepartment = new EventEmitter<number>(); // ✅ Add Output for department click
 
@@ -850,10 +852,20 @@ export class UserDetailsModalComponent implements OnInit, OnDestroy {
     return 'Employé';
   }
 
-  getDepartmentName(departmentId: number | undefined): string {
-    if (!departmentId) return '';
-    return `Département #${departmentId}`;
-  }
+  getDepartmentName(departmentId: number | string | undefined): string {
+  if (!departmentId) return '';
+
+  // Convertit l'ID de l'utilisateur en nombre
+  const targetId = typeof departmentId === 'string' ? parseInt(departmentId, 10) : departmentId;
+
+  // Convertit l'ID du département en nombre pour la comparaison
+  const dept = this.departments.find(d => {
+    const deptId = typeof d.id === 'string' ? parseInt(d.id, 10) : d.id;
+    return deptId === targetId;
+  });
+
+  return dept ? dept.name : `Département #${targetId}`;
+}
 
   getStatusLabel(status: string | undefined): string {
     switch (status) {

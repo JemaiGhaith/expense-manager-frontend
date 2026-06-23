@@ -15,72 +15,14 @@
         <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
                         <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
 
-        <li><a [routerLink]="['/rules']" >Règles de remboursement</a></li>
-        <li><a href="#contact">Contact</a></li>
+        <li><a [routerLink]="['/employee-rules']" >Règles de remboursement</a></li>
       </ul>
       <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
     </nav>
 
     <!-- User Profile & Notifications -->
     <div class="user-profile d-flex align-items-center gap-3">
-      
-      <!-- Notifications Dropdown -->
-      <div class="dropdown position-relative">
-        <button class="btn btn-link text-dark p-0 position-relative" type="button" 
-                id="notificationDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="feather icon-bell fs-5"></i>
-          <span *ngIf="notificationCount > 0" 
-                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                style="font-size: 0.6rem; padding: 0.25em 0.5em;">
-            {{ notificationCount }}
-          </span>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" 
-            style="width: 320px;" aria-labelledby="notificationDropdown">
-          <li class="dropdown-header bg-light py-3 px-4 border-bottom">
-            <h6 class="mb-0 fw-semibold">Notifications</h6>
-            <small class="text-muted">{{ notificationCount }} non lue(s)</small>
-          </li>
-          <li class="dropdown-notifications">
-            <div style="max-height: 300px; overflow-y: auto;">
-              <div *ngFor="let notification of notifications" 
-                   class="notification-item px-4 py-3 border-bottom">
-                <div class="d-flex align-items-start">
-                  <div class="me-3">
-                    <span class="badge" 
-                          [ngClass]="{
-                            'bg-danger': notification.type === 'rejected',
-                            'bg-warning': notification.type === 'pending',
-                            'bg-success': notification.type === 'approved',
-                            'bg-info': notification.type === 'missing_docs'
-                          }">
-                      <i class="feather" 
-                         [ngClass]="{
-                           'icon-x-circle': notification.type === 'rejected',
-                           'icon-clock': notification.type === 'pending',
-                           'icon-check-circle': notification.type === 'approved',
-                           'icon-paperclip': notification.type === 'missing_docs'
-                         }"></i>
-                    </span>
-                  </div>
-                  <div class="flex-grow-1">
-                    <h6 class="mb-1 fw-semibold">{{ notification.title }}</h6>
-                    <p class="mb-1 small text-muted">{{ notification.message }}</p>
-                    <small class="text-muted">{{ notification.time }}</small>
-                  </div>
-                </div>
-              </div>
-              <div *ngIf="notifications.length === 0" class="text-center py-4">
-                <i class="feather icon-bell-off display-6 text-muted opacity-25 mb-3"></i>
-                <p class="text-muted mb-0">Aucune notification</p>
-              </div>
-            </div>
-          </li>
-          <li class="dropdown-footer bg-light py-2 px-4">
-            <a href="#" class="btn btn-sm btn-outline-primary w-100">Voir toutes les notifications</a>
-          </li>
-        </ul>
-      </div>
+        <app-notification-bell></app-notification-bell>
 
       <!-- User Profile Dropdown (NOW WITH CURRENCY SELECTOR) -->
       <div class="dropdown">
@@ -268,13 +210,13 @@
     </div>
 
     <!-- TABLE avec bouton Nouvelle note intégré dans l'en-tête -->
-    <div *ngIf="!loading && notes.length > 0" class="card shadow-sm">
+    <div *ngIf="!loading && paginatedNotes.length > 0" class="card shadow-sm">
       <div class="table-responsive">
         <table class="table align-middle mb-0">
           <thead class="table-light">
             <!-- En-têtes de colonnes -->
         <tr>
-          <th>#</th>
+          <th>ID</th>
           <th>Projet</th>
           <th>Date</th>
           <th>Total</th>
@@ -289,8 +231,8 @@
         </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let note of paginatedNotes">
-              <td class="fw-semibold">#{{ note.id }}</td>
+            <tr *ngFor="let note of paginatedNotes" [attr.data-note-id]="note.id">
+              <td class="fw-semibold">{{ note.id }}</td>
               <td>{{ note.projectName || getProjectName(note.projectId) }}</td>
               <td>{{ note.createdAt | date:'dd/MM/yyyy' }}</td>
               <td class="fw-bold" style="color: #de511a;">
@@ -323,7 +265,7 @@
     </div>
 
     <!-- PAGINATION -->
-    <div *ngIf="!loading && notes.length > 0" class="pagination-container mt-4">
+    <div *ngIf="!loading && paginatedNotes.length > 0" class="pagination-container mt-4">
       <nav>
         <ul class="pagination justify-content-center">
           <!-- Bouton précédent -->
@@ -351,7 +293,7 @@
           </li>
         </ul>
         <div class="mt-3 text-muted small text-center">
-          Affichage de {{ notes.length }} note(s) sur {{ filteredNotes.length }} - Page {{ currentPage }}/{{ totalPages }}
+          Affichage de {{ paginatedNotes.length }} note(s) sur {{ filteredNotes.length }} - Page {{ currentPage }}/{{ totalPages }}
         </div>
       </nav>
     </div>
@@ -383,7 +325,76 @@
 
   </div>
 </main>
+<!-- ===== MODAL DE CONFIRMATION DE SUPPRESSION (MODERNE) ===== -->
+<div class="delete-modal-overlay" *ngIf="showDeleteModal" (click)="closeDeleteModal()">
+  <div class="delete-modal-container" (click)="$event.stopPropagation()">
+    <div class="delete-modal-content">
+      
+      <!-- Bouton fermer -->
+      <button class="delete-modal-close" (click)="closeDeleteModal()">
+        <i class="bi bi-x-lg"></i>
+      </button>
 
+      <!-- Icône animée (corbeille) -->
+    <!-- Icône animée -->
+<div class="delete-modal-icon">
+  <div class="icon-circle">
+    <i class="feather icon-trash-2"></i>
+  </div>
+</div>
+
+      <!-- Titre -->
+      <h3 class="delete-modal-title">Confirmer la suppression</h3>
+
+      <!-- Message principal -->
+      <p class="delete-modal-description">
+        Êtes-vous sûr de vouloir supprimer cette note de frais ?
+      </p>
+
+      <!-- Avertissement (irréversible) -->
+      <div class="delete-modal-warning">
+        <i class="bi bi-exclamation-triangle-fill" style="font-size: 18px;"></i>
+        <span>Cette action est <strong>irréversible</strong> : la note et ses justificatifs seront définitivement perdus.</span>
+      </div>
+
+      <!-- Détails de la note -->
+      <div class="delete-modal-details" *ngIf="selectedNoteForDelete">
+        <div class="detail-row">
+          <span class="detail-label">Note n°</span>
+          <span class="detail-value">{{ selectedNoteForDelete.id }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Projet</span>
+          <span class="detail-value">{{ getProjectName(selectedNoteForDelete.projectId) }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Montant</span>
+          <span class="detail-value amount">{{ (selectedNoteForDelete.totalAmount || getNoteTotal(selectedNoteForDelete)) | currencyConvert:'TND' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Date de création</span>
+          <span class="detail-value">{{ selectedNoteForDelete.createdAt | date:'dd/MM/yyyy' }}</span>
+        </div>
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="delete-modal-actions">
+        <button class="delete-modal-btn cancel" (click)="closeDeleteModal()">
+          <i class="bi bi-x-lg"></i> Annuler
+        </button>
+        <button class="delete-modal-btn confirm" (click)="confirmDeleteNote()" [disabled]="isDeleting">
+          <span *ngIf="!isDeleting">
+            <i class="bi bi-trash3"></i> Supprimer définitivement
+          </span>
+          <span *ngIf="isDeleting">
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Suppression...
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- GLOBAL LOGOUT POPUP -->
 <div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
   <div class="logout-popup">
@@ -405,3 +416,11 @@
   (close)="onPopupClose()"
   (previewFile)="onPreviewFile($event)">
 </app-details-popup>
+<!-- ✅ AJOUTER LE CHATBOT ICI (APRÈS LE POPUP) -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

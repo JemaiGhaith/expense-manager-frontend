@@ -27,7 +27,7 @@ export const NavigationItems: NavigationItem[] = [
     children: [
       {
         id: 'dashboard',
-        title: 'Dashboard',
+        title: 'Tableau de bord',
         type: 'item',
         url: '/dashboard/analytics',
         icon: 'feather icon-home',
@@ -44,9 +44,9 @@ export const NavigationItems: NavigationItem[] = [
     type: 'group',
     icon: 'icon-group',
     children: [
-       {
+      {
         id: 'validated-notes',
-        title: 'Notes à rembourser',
+        title: 'Notes à traiter',
         type: 'item',
         url: '/dashboard/validated-notes',
         icon: 'feather icon-check-circle',
@@ -61,13 +61,12 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-clock',
         classes: 'nav-item',
         breadcrumbs: true,
-
       },
       {
-        id: 'note-archive',
-        title: 'Archive des notes',
+        id: 'archive',
+        title: 'Archive administrative',
         type: 'item',
-        url: '/dashboard/note-archive',
+        url: '/dashboard/archive',
         icon: 'feather icon-folder',
         classes: 'nav-item',
         breadcrumbs: true,
@@ -158,6 +157,15 @@ export const NavigationItems: NavigationItem[] = [
     icon: 'icon-group',
     children: [
       {
+        id: 'projects-dashboard',
+        title: 'Suivi des budgets et consommations',
+        type: 'item',
+        url: '/dashboard/projects-dashboard',
+        icon: 'feather icon-bar-chart-2',
+        classes: 'nav-item',
+        breadcrumbs: true
+      },
+      {
         id: 'projects',
         title: 'Projets',
         type: 'item',
@@ -184,137 +192,6 @@ export const NavigationItems: NavigationItem[] = [
         icon: 'feather icon-tag',
         classes: 'nav-item',
         breadcrumbs: true
-      }
-    ]
-  },
-
-  // ===== AUTHENTIFICATION =====
-  {
-    id: 'authentication',
-    title: 'Authentication',
-    type: 'group',
-    icon: 'icon-group',
-    children: [
-      {
-        id: 'signup',
-        title: 'Sign up',
-        type: 'item',
-        url: '/dashboard/auth/register',
-        icon: 'feather icon-at-sign',
-        classes: 'nav-item',
-        breadcrumbs: false
-      },
-      {
-        id: 'signin',
-        title: 'Sign in',
-        type: 'item',
-        url: '/dashboard/auth/login',
-        icon: 'feather icon-log-in',
-        classes: 'nav-item',
-        breadcrumbs: false
-      }
-    ]
-  },
-
-  // ===== CHART =====
-  {
-    id: 'chart',
-    title: 'Chart',
-    type: 'group',
-    icon: 'icon-group',
-    children: [
-      {
-        id: 'apexchart',
-        title: 'ApexChart',
-        type: 'item',
-        url: '/dashboard/chart',
-        icon: 'feather icon-pie-chart',
-        classes: 'nav-item'
-      }
-    ]
-  },
-
-  // ===== FORMS & TABLES =====
-  {
-    id: 'forms-tables',
-    title: 'Forms & Tables',
-    type: 'group',
-    icon: 'icon-group',
-    children: [
-      { 
-        id: 'forms', 
-        title: 'Basic Forms', 
-        type: 'item', 
-        url: '/dashboard/forms', 
-        icon: 'feather icon-file-text', 
-        classes: 'nav-item' 
-      },
-      { 
-        id: 'tables', 
-        title: 'Tables', 
-        type: 'item', 
-        url: '/dashboard/tables', 
-        icon: 'feather icon-server', 
-        classes: 'nav-item' 
-      }
-    ]
-  },
-
-  // ===== OTHER =====
-  {
-    id: 'other',
-    title: 'Other',
-    type: 'group',
-    icon: 'icon-group',
-    children: [
-      {
-        id: 'sample-page',
-        title: 'Sample Page',
-        type: 'item',
-        url: '/dashboard/sample-page',
-        icon: 'feather icon-sidebar',
-        classes: 'nav-item'
-      },
-      {
-        id: 'menu-level',
-        title: 'Menu Levels',
-        type: 'collapse',
-        icon: 'feather icon-menu',
-        classes: 'nav-item pcoded-hasmenu',
-        children: [
-          { 
-            id: 'menu-level-2-1', 
-            title: 'Menu Level 2.1', 
-            type: 'item', 
-            url: '/dashboard/menu/2.1', 
-            external: true, 
-            classes: 'nav-item' 
-          },
-          {
-            id: 'menu-level-2-2',
-            title: 'Menu Level 2.2',
-            type: 'collapse',
-            classes: 'nav-item pcoded-hasmenu',
-            children: [
-              { 
-                id: 'menu-level-2-2-1', 
-                title: 'Menu Level 2.2.1', 
-                type: 'item', 
-                url: '/dashboard/menu/2.2.1', 
-                external: true, 
-                classes: 'nav-item' 
-              },
-              { 
-                id: 'menu-level-2-2-2', 
-                title: 'Menu Level 2.2.2', 
-                type: 'item', 
-                url: '/dashboard/menu/2.2.2', 
-                external: true, 
-                classes: 'nav-item' 
-              }
-            ]
-          }
-        ]
       }
     ]
   }

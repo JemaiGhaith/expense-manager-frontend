@@ -21,6 +21,29 @@
           </span>
         </div>
       </div>
+<!-- STATS -->
+      <div class="stats-section">
+
+        <div class="stat-card">
+          <div class="stat-label">Total validées</div>
+          <div class="stat-value">{{ filteredNotes.length }}</div>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">
+            {{ formatCurrency(getTotalAmount()) }}
+          </div>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Employés concernés</div>
+          <div class="stat-value">
+            {{ getUniqueEmployeesCount() }}
+          </div>
+        </div>
+
+      </div>
 
       <!-- FILTERS -->
       <div class="filters-section">
@@ -81,30 +104,7 @@
         </div>
       </div>
 
-      <!-- STATS -->
-      <div class="stats-section">
-
-        <div class="stat-card">
-          <div class="stat-label">Total validées</div>
-          <div class="stat-value">{{ filteredNotes.length }}</div>
-        </div>
-
-        <div class="stat-card success">
-          <div class="stat-label">Montant total</div>
-          <div class="stat-value">
-            {{ formatCurrency(getTotalAmount()) }}
-          </div>
-        </div>
-
-        <div class="stat-card primary">
-          <div class="stat-label">Employés concernés</div>
-          <div class="stat-value">
-            {{ getUniqueEmployeesCount() }}
-          </div>
-        </div>
-
-      </div>
-
+      
       <!-- LOADING -->
       <div *ngIf="loading" class="loading-state">
         <div class="spinner-border text-primary"></div>
@@ -138,7 +138,10 @@
           </thead>
 
           <tbody>
-            <tr *ngFor="let note of paginatedNotes">
+            <tr *ngFor="let note of paginatedNotes"
+          [attr.data-note-id]="note.id"
+          (click)="viewNoteDetails(note)"
+          style="cursor: pointer;">
               <td class="note-id">#{{ note.id }}</td>
 
              <td>
@@ -244,7 +247,7 @@
       <div class="comment-section">
         <label for="rejectComment" class="comment-label">
           <i class="feather icon-message-square"></i>
-          Commentaire (optionnel)
+          Commentaire obligatoire
         </label>
         <textarea 
           id="rejectComment"
@@ -316,6 +319,7 @@
   [project]="selectedProject"
   [show]="showProjectDetailsPopup"
   [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  [departments]="departments"
   (close)="closeProjectDetailsPopup()"
   (viewDepartment)="viewDepartmentDetails($event)">
 </app-project-details-popup>
@@ -330,11 +334,16 @@
   [show]="showDetailsPopup"
   [note]="selectedNote"
   [isAdmin]="true"
+  [projects]="projects"
+  [users]="employeeNames"
+  [expenseApi]="expenseApi"
+  [projectBudgets]="getProjectBudgetsMap()"
+  [projectExpenseTotals]="calculateProjectExpenseTotals()"
   (close)="closeDetails()"
   (validate)="goToReimbursement($event.id)"
   (reject)="rejectNote($event)"
-  (previewFile)="onPreviewFile($event)">  <!-- ✅ AJOUTER CETTE LIGNE -->
-></app-details-popup>
+  (previewFile)="onPreviewFile($event)">
+</app-details-popup>
 
 <!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
 <app-department-details-popup
@@ -343,3 +352,10 @@
   [loading]="loadingDepartmentDetails"
   (close)="closeDepartmentDetailsPopup()">
 </app-department-details-popup>
+<app-chatbot 
+    *ngIf="showChatbot" 
+    position="bottom-right" 
+    [autoOpen]="false" 
+    (messageSent)="onChatMessageSent($event)" 
+    (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>

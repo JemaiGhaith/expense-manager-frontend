@@ -52,3 +52,87 @@
 .text-danger {
   color: #dc3545 !important;
 }
+:host {
+  display: block;
+}
+
+.card {
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  transition: all 0.2s ease;
+  &:hover {
+    border-color: #de511a;
+    box-shadow: 0 8px 20px rgba(222, 81, 26, 0.08);
+  }
+}
+
+.btn-group .btn {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.text-success {
+  color: #10b981 !important;
+}
+.text-warning {
+  color: #f59e0b !important;
+}
+.text-danger {
+  color: #ef4444 !important;
+}
+:host {
+  display: block;
+}
+
+.card {
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  transition: all 0.2s ease;
+  &:hover {
+    border-color: #de511a;
+    box-shadow: 0 8px 20px rgba(222, 81, 26, 0.08);
+  }
+}
+
+.btn-group .btn {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.text-success {
+  color: #10b981 !important;
+}
+.text-warning {
+  color: #f59e0b !important;
+}
+.text-danger {
+  color: #ef4444 !important;
+}
+
+/* Badges supplémentaires */
+.badge {
+  font-weight: 500;
+  padding: 0.35em 0.65em;
+  border-radius: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bg-success {
+  background-color: #10b981 !important;
+  color: white;
+}
+.bg-danger {
+  background-color: #ef4444 !important;
+  color: white;
+}
+.bg-warning {
+  background-color: #f59e0b !important;
+  color: #1e293b;
+}
+
+/* Tooltip personnalisé (optionnel, l'attribut title suffit) */
+[title] {
+  cursor: help;
+}

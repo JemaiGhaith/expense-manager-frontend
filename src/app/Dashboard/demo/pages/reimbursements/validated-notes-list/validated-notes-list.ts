@@ -1,6 +1,6 @@
 import { Component, OnInit, HostListener, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ExpenseApiService } from '../../../../../../services/expense-api.service';
 import { ReimbursementService } from '../../../../../../services/reimbursement.service';
@@ -21,6 +21,9 @@ import { DepartmentDetailsPopupComponent } from '../../departments/department-de
 import { Currency, CurrencyService } from '../../../../../../services/currency.service';
 import { ProjectDetailsPopupComponent } from '../../projects/project-details-popup.component';
 import { NotificationService } from '../../../../../../services/notification.service';
+import { forkJoin } from 'rxjs';
+import { Chatbot } from '../../../../../chatbot/chatbot';
+import { AuthService } from '../../../../../../services/auth.service';
 
 @Component({
   selector: 'app-validated-notes-list',
@@ -38,8 +41,8 @@ import { NotificationService } from '../../../../../../services/notification.ser
     DetailsPopup,
     UserDetailsModalComponent,
     ProjectDetailsPopupComponent,    // ✅ ADDED
-
-    DepartmentDetailsPopupComponent  // ✅ Ajouter le popup
+    DepartmentDetailsPopupComponent , // ✅ Ajouter le popup
+    Chatbot
   ]
 })
 export class ValidatedNotesListComponent implements OnInit {
@@ -54,7 +57,10 @@ export class ValidatedNotesListComponent implements OnInit {
   selectedDepartment: DepartmentResponse | null = null;
   loadingDepartmentDetails = false;
   departments: DepartmentResponse[] = [];
-
+  // Ajoutez ces propriétés dans la classe
+  private route = inject(ActivatedRoute);
+  private highlightTimeout: any = null;
+  highlightedNoteId: number | null = null;
   private departmentNameCache: Map<number, string> = new Map();
   private departmentLoadingMap: Map<number, boolean> = new Map();
 
@@ -86,7 +92,7 @@ export class ValidatedNotesListComponent implements OnInit {
   selectedProject: ProjectResponse | null = null;
 
   selectedProjectId: number | null = null;
-  projects: { id: number; name: string }[] = [];
+  projects: ProjectResponse[] = [];
   projectStatusLabels = ProjectStatusLabels;
 
   // ==================== PAGINATION ====================
@@ -112,6 +118,11 @@ export class ValidatedNotesListComponent implements OnInit {
   isRejecting: boolean = false;
   downloadingFile: string | null = null;
 
+  allBudgetNotes: ExpenseNote[] = [];
+// ========== CHATBOT PROPERTIES ==========
+  showChatbot = true;
+  adminId: string = '';
+  anomaliesMap: Map<number, { count: number; message: string }> = new Map();
 
   constructor(
     private expenseApiService: ExpenseApiService,
@@ -120,7 +131,9 @@ export class ValidatedNotesListComponent implements OnInit {
     private router: Router,
     private userService: UserApiService,  // ✅ Ajoutez cette ligne
     private currencyService: CurrencyService,
-    private notificationService: NotificationService  // ✅ AJOUTER
+    private notificationService: NotificationService,  // ✅ AJOUTER
+    private authService: AuthService,
+
   ) {
     this.windowWidth = window.innerWidth;
     this.navCollapsedMob = false;
@@ -130,9 +143,14 @@ export class ValidatedNotesListComponent implements OnInit {
 
   ngOnInit(): void {
     this.initializeCurrency(); // ✅ AJOUTER CETTE LIGNE
+  this.loadDepartments(); // ✅ Ajouter cette ligne
+    this.initializeChatbot();  // ← AJOUTER CETTE LIGNE
 
     this.loadValidatedNotes();
     this.loadProjects();
+      this.loadAllBudgetImpactNotes();  // ✅ AJOUTER CETTE LIGNE
+      this.checkForHighlight(); // ✅ AJOUTER CETTE LIGNE
+
   }
 
   // ==================== NAVBAR METHODS ====================
@@ -188,54 +206,58 @@ export class ValidatedNotesListComponent implements OnInit {
    * Confirme le refus et appelle l'API
    */
  // Dans validated-notes-list.component.ts - Modifier confirmReject()
-
 confirmReject(): void {
-  if (!this.selectedNoteForReject) return;
+    if (!this.selectedNoteForReject) return;
 
-  // ✅ Commentaire obligatoire pour le refus admin
-  const comment = this.rejectComment.trim();
-  if (!comment) {
-    this.showErrorNotification('Le commentaire est obligatoire pour le refus');
-    return;
-  }
-
-  this.isRejecting = true;
-  const note = this.selectedNoteForReject;
-  const adminName = localStorage.getItem('username') || 'Administrateur';
-
-  // ✅ Utiliser le nouvel endpoint admin
-  this.expenseApiService.adminRejectExpenseNote(note.id!, comment).subscribe({
-    next: (updatedNote: ExpenseNote) => {
-      this.isRejecting = false;
-      this.closeRejectModal();
-      this.loadValidatedNotes();
-      
-      // ✅ Notification
-      this.notificationService.addDecisionNotification({
-        employeeId: note.employeeId,
-        noteId: note.id!,
-        noteReference: `NOT-${note.id}`,
-        amount: note.totalAmount || 0,
-        decisionType: 'rejected',
-        reason: comment,
-        decisionBy: 'Admin'
-      });
-      
-      // Redirection vers l'archive
-      this.router.navigate(['/dashboard/note-archive']);
-      
-      if (this.selectedNote?.id === note.id) {
-        this.closeDetails();
-      }
-
-      this.showSuccessNotification(`Note #${note.id} refusée avec succès`);
-    },
-    error: (err) => {
-      console.error('❌ Erreur rejet:', err);
-      this.isRejecting = false;
-      this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+    const comment = this.rejectComment.trim();
+    if (!comment) {
+        this.showErrorNotification('Le commentaire est obligatoire pour le refus');
+        return;
     }
-  });
+
+    this.isRejecting = true;
+    const note = this.selectedNoteForReject;
+
+    // ✅ Get current currency and correct exchange rate (TND → target)
+    const displayCurrency = this.currentCurrency?.code || 'TND';
+    const exchangeRate = this.currencyService.getExchangeRate('TND', displayCurrency);
+
+    this.expenseApiService.adminRejectExpenseNote(
+        note.id!,
+        comment,
+        displayCurrency,
+        exchangeRate
+    ).subscribe({
+        next: (updatedNote: ExpenseNote) => {
+            this.isRejecting = false;
+            this.closeRejectModal();
+            this.loadValidatedNotes();
+
+            // Notification
+            this.notificationService.addDecisionNotification({
+                employeeId: note.employeeId,
+                noteId: note.id!,
+                noteReference: `NOT-${note.id}`,
+                amount: note.totalAmount || 0,
+                decisionType: 'rejected',
+                reason: comment,
+                decisionBy: 'Admin'
+            });
+
+            this.router.navigate(['/dashboard/archive']);
+
+            if (this.selectedNote?.id === note.id) {
+                this.closeDetails();
+            }
+
+            this.showSuccessNotification(`Note #${note.id} refusée avec succès`);
+        },
+        error: (err) => {
+            console.error('❌ Erreur rejet:', err);
+            this.isRejecting = false;
+            this.showErrorNotification(err.error?.error || 'Erreur lors du refus de la note');
+        }
+    });
 }
 
 // ✅ Nouvelle méthode pour le remboursement
@@ -406,39 +428,89 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
   }
   // ==================== LOAD DATA ====================
 
-  loadValidatedNotes(): void {
-    this.loading = true;
-    this.error = null;
+  // Dans loadValidatedNotes(), après avoir chargé les notes, chargez les lignes
+loadValidatedNotes(): void {
+  this.loading = true;
+  this.error = null;
 
-    this.expenseApiService.getNotesByStatus('VALIDEE').subscribe({
-      next: (data) => {
-        this.notes = data;
-        this.loadEmployeeNames(); // ✅ Charger les noms des employés
+  this.expenseApiService.getNotesByStatus('VALIDEE').subscribe({
+    next: async (data) => {
+      const notesWithoutPending = await this.filterNotesWithoutPendingOrders(data);
+      this.notes = notesWithoutPending;
+      this.loadEmployeeNames();
+      
+      // ✅ NOUVEAU : Charger les anomalies pour toutes les notes
+      await this.loadAnomaliesForNotes(this.notes);
+      
+      this.applyFilters();
+      this.loading = false;
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement notes validées:', err);
+      this.error = 'Impossible de charger les notes validées.';
+      this.loading = false;
+    }
+  });
+}
 
-        this.applyFilters();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('❌ Erreur chargement notes validées:', err);
-        this.error = 'Impossible de charger les notes validées.';
-        this.loading = false;
+// ✅ NOUVELLE MÉTHODE : Charger les anomalies pour toutes les notes
+async loadAnomaliesForNotes(notes: ExpenseNote[]): Promise<void> {
+  this.anomaliesMap.clear();
+  
+  for (const note of notes) {
+    if (!note.id) continue;
+    
+    try {
+      const lines = await this.expenseApiService.getExpenseNoteLines(note.id).toPromise();
+      const anomalyLines = lines?.filter(line => line['isAnomalyDepense'] === true) || [];
+      
+      if (anomalyLines.length > 0) {
+        const messages = anomalyLines.map(line => line['anomalyExpenseMessage']).filter(m => m);
+        this.anomaliesMap.set(note.id, {
+          count: anomalyLines.length,
+          message: messages.join('\n\n')
+        });
       }
-    });
+    } catch (error) {
+      console.error(`Erreur chargement anomalies pour note ${note.id}:`, error);
+    }
   }
+  
+  console.log(`📊 Anomalies chargées: ${this.anomaliesMap.size} notes avec anomalies`);
+}
 
-  loadProjects(): void {
-    this.projectService.getAllProjects().subscribe({
-      next: (data: ProjectResponse[]) => {
-        this.projects = data
-          .filter(p => p && p.id !== undefined)
-          .map(p => ({
-            id: p.id!,
-            name: p.name
-          }));
-      },
-      error: (err) => console.error('❌ Erreur chargement projets:', err)
-    });
-  }
+// ✅ MÉTHODES POUR LE TEMPLATE (comme dans le manager)
+hasAnomalyDepense(note: ExpenseNote): boolean {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.count > 0 : false;
+}
+
+getNbAnomalies(note: ExpenseNote): number {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.count : 0;
+}
+
+getAnomalyMessage(note: ExpenseNote): string {
+  const anomaly = this.anomaliesMap.get(note.id!);
+  return anomaly ? anomaly.message : '';
+}
+
+getAnomalyBadgeClass(note: ExpenseNote): string {
+  const nbAnomalies = this.getNbAnomalies(note);
+  if (nbAnomalies >= 3) return 'bg-danger';
+  if (nbAnomalies >= 2) return 'bg-warning text-dark';
+  return 'bg-info';
+}
+ loadProjects(): void {
+  this.projectService.getAllProjects().subscribe({
+    next: (data: ProjectResponse[]) => {
+      // ✅ Garder toutes les données du projet
+      this.projects = data.filter(p => p && p.id !== undefined);
+      // Maintenant projects contient budget, code, status, etc.
+    },
+    error: (err) => console.error('❌ Erreur chargement projets:', err)
+  });
+}
   /**
    * Charge les noms des employés
    */
@@ -590,61 +662,67 @@ reimburseNote(note: ExpenseNote, comment?: string): void {
 
   // ==================== FILTERS ====================
 
-  applyFilters(): void {
-    let filtered = [...this.notes];
+ // ==================== FILTERS ====================
 
-    // 1️⃣ Filtre recherche
-    if (this.searchTerm && this.searchTerm.trim() !== '') {
-      const term = this.searchTerm.toLowerCase().trim();
-      filtered = filtered.filter(n =>
-        (n.id?.toString().includes(term) || false) ||
-        (n.employeeId?.toLowerCase().includes(term) || false)
-      );
-    }
+applyFilters(): void {
+  let filtered = [...this.notes];
 
-    // 2️⃣ Filtre projet
-    if (this.selectedProjectId) {
-      filtered = filtered.filter(n => n.projectId === this.selectedProjectId);
-    }
-
-    // 3️⃣ Filtre par intervalle de dates
-    if (this.dateRange.start || this.dateRange.end) {
-      filtered = filtered.filter(n => {
-        if (!n.createdAt) return false;
-
-        const noteDate = new Date(n.createdAt);
-        noteDate.setHours(0, 0, 0, 0);
-        const noteTime = noteDate.getTime();
-
-        if (this.dateRange.start) {
-          const startDate = new Date(this.dateRange.start);
-          startDate.setHours(0, 0, 0, 0);
-          if (noteTime < startDate.getTime()) return false;
-        }
-
-        if (this.dateRange.end) {
-          const endDate = new Date(this.dateRange.end);
-          endDate.setHours(23, 59, 59, 999);
-          if (noteTime > endDate.getTime()) return false;
-        }
-
-        return true;
-      });
-    }
-
-    // 4️⃣ Tri (du plus récent au plus ancien)
-    filtered.sort((a, b) => {
-      if (!a.createdAt || !b.createdAt) return 0;
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return dateB - dateA;
-    });
-
-    this.filteredNotes = filtered;
-    this.totalPages = Math.ceil(this.filteredNotes.length / this.itemsPerPage);
-    this.currentPage = 1;
-    this.updatePaginatedNotes();
+  // 1️⃣ Filtre recherche
+  if (this.searchTerm && this.searchTerm.trim() !== '') {
+    const term = this.searchTerm.toLowerCase().trim();
+    filtered = filtered.filter(n =>
+      (n.id?.toString().includes(term) || false) ||
+      (n.employeeId?.toLowerCase().includes(term) || false)
+    );
   }
+
+  // 2️⃣ Filtre projet
+  if (this.selectedProjectId) {
+    filtered = filtered.filter(n => n.projectId === this.selectedProjectId);
+  }
+
+  // 3️⃣ Filtre par intervalle de dates (utiliser decidedAt ou createdAt)
+  if (this.dateRange.start || this.dateRange.end) {
+    filtered = filtered.filter(n => {
+      const dateToCheck = n.decidedAt || n.createdAt; // Priorité à decidedAt
+      if (!dateToCheck) return false;
+
+      const noteDate = new Date(dateToCheck);
+      noteDate.setHours(0, 0, 0, 0);
+      const noteTime = noteDate.getTime();
+
+      if (this.dateRange.start) {
+        const startDate = new Date(this.dateRange.start);
+        startDate.setHours(0, 0, 0, 0);
+        if (noteTime < startDate.getTime()) return false;
+      }
+
+      if (this.dateRange.end) {
+        const endDate = new Date(this.dateRange.end);
+        endDate.setHours(23, 59, 59, 999);
+        if (noteTime > endDate.getTime()) return false;
+      }
+
+      return true;
+    });
+  }
+
+  // ✅ NOUVEAU TRI : par date de décision (decidedAt) du plus récent au plus ancien
+  // Les notes validées par le manager en dernier apparaissent en premier
+  filtered.sort((a, b) => {
+    // Utiliser decidedAt (date de validation/décision) ou fallback à createdAt
+    const dateA = a.decidedAt ? new Date(a.decidedAt).getTime() : 
+                  (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+    const dateB = b.decidedAt ? new Date(b.decidedAt).getTime() : 
+                  (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+    return dateB - dateA; // Plus récent (dernier validé) en premier
+  });
+
+  this.filteredNotes = filtered;
+  this.totalPages = Math.ceil(this.filteredNotes.length / this.itemsPerPage);
+  this.currentPage = 1;
+  this.updatePaginatedNotes();
+}
 
   clearFilters(): void {
     this.searchTerm = '';
@@ -953,5 +1031,174 @@ downloadJustificatif(filename: string): Promise<void> {
         }
       });
     });
+  }
+// ==================== HIGHLIGHT METHODS ====================
+
+private checkForHighlight(): void {
+  this.route.queryParams.subscribe(params => {
+    const noteId = params['highlight'];
+    if (noteId) {
+      this.highlightedNoteId = Number(noteId);
+      
+      setTimeout(() => {
+        if (this.highlightedNoteId !== null) {
+          this.scrollToAndHighlightNote(this.highlightedNoteId);
+        }
+      }, 800);
+    }
+  });
+}
+
+// Méthode pour défiler et surligner la note
+scrollToAndHighlightNote(noteId: number | null): void {
+  if (noteId === null) return;
+  
+  // Trouver la note dans la liste filtrée
+  const noteIndex = this.filteredNotes.findIndex(n => n.id === noteId);
+  if (noteIndex !== -1) {
+    const pageOfNote = Math.floor(noteIndex / this.itemsPerPage) + 1;
+    if (pageOfNote !== this.currentPage) {
+      this.currentPage = pageOfNote;
+      this.updatePaginatedNotes();
+    }
+  }
+  
+  // Attendre que le DOM soit mis à jour
+  setTimeout(() => {
+    const targetRow = document.querySelector(`tr[data-note-id="${noteId}"]`);
+    if (targetRow) {
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      
+      targetRow.classList.remove('note-highlight-flash', 'note-highlight-persistent');
+      targetRow.classList.add('note-highlight-persistent');
+      
+      this.highlightedNoteId = noteId;
+      
+      const removeHighlightOnClick = (event: Event) => {
+        const clickedRow = (event.target as HTMLElement).closest('tr');
+        if (clickedRow === targetRow) {
+          targetRow.classList.remove('note-highlight-persistent');
+          targetRow.classList.add('note-highlight-visited');
+          targetRow.removeEventListener('click', removeHighlightOnClick);
+          const cells = targetRow.querySelectorAll('td');
+          cells.forEach(cell => {
+            cell.removeEventListener('click', removeHighlightOnClick);
+          });
+        }
+      };
+      
+      targetRow.addEventListener('click', removeHighlightOnClick);
+      
+      const cells = targetRow.querySelectorAll('td');
+      cells.forEach(cell => {
+        cell.addEventListener('click', removeHighlightOnClick);
+      });
+    }
+  }, 150);
+}
+// validated-notes-list.component.ts
+loadAllBudgetImpactNotes(): void {
+  forkJoin({
+    enAttente: this.expenseApiService.getNotesByStatus('EN_ATTENTE'),
+    validees: this.expenseApiService.getNotesByStatus('VALIDEE'),
+    remboursee: this.expenseApiService.getNotesByStatus('REMBOURSEE')
+  }).subscribe({
+    next: ({ enAttente, validees, remboursee }) => {
+      // ✅ Inclure EN_ATTENTE + VALIDEE + REMBOURSEE
+      this.allBudgetNotes = [...enAttente, ...validees, ...remboursee];
+      console.log(`📊 Notes impactant budget: ${this.allBudgetNotes.length}`);
+      console.log(`   - En attente: ${enAttente.length}`);
+      console.log(`   - Validées: ${validees.length}`);
+      console.log(`   - Remboursées: ${remboursee.length}`);
+    },
+    error: (err) => {
+      console.error('❌ Erreur chargement notes budget:', err);
+      this.allBudgetNotes = [...this.notes];
+    }
+  });
+}
+
+// validated-notes-list.component.ts
+calculateProjectExpenseTotals(): Map<number, number> {
+  const totals = new Map<number, number>();
+  
+  // ✅ Utiliser allBudgetNotes au lieu de filteredNotes
+  // allBudgetNotes contient EN_ATTENTE + VALIDEE + REMBOURSEE
+  this.allBudgetNotes.forEach(note => {
+    if (note.projectId && note.totalAmount) {
+      const current = totals.get(note.projectId) || 0;
+      totals.set(note.projectId, current + note.totalAmount);
+    }
+  });
+  
+  console.log('📊 Totaux budget par projet (Admin):', Array.from(totals.entries()));
+  return totals;
+}
+/**
+ * Récupère les budgets des projets
+ */
+getProjectBudgetsMap(): Map<number, number> {
+  const budgets = new Map<number, number>();
+  
+  this.projects.forEach(project => {
+    if (project.id && project.budget) {
+      budgets.set(project.id, project.budget);
+    }
+  });
+  
+  return budgets;
+}
+// ✅ Vérifier si une note a un ordre de paiement en attente
+async hasPendingPaymentOrder(noteId: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    this.reimbursementService.checkPaymentOrderExists(noteId).subscribe({
+      next: (result) => {
+        // Si un ordre existe et qu'il est en attente (EN_ATTENTE)
+        resolve(result.exists && result.status === 'EN_ATTENTE');
+      },
+      error: () => resolve(false)
+    });
+  });
+}
+
+// ✅ Filtrer les notes qui n'ont PAS d'ordre en attente
+async filterNotesWithoutPendingOrders(notes: ExpenseNote[]): Promise<ExpenseNote[]> {
+  const filteredNotes: ExpenseNote[] = [];
+  
+  for (const note of notes) {
+    const hasPending = await this.hasPendingPaymentOrder(note.id!);
+    if (!hasPending) {
+      filteredNotes.push(note);
+    }
+  }
+  
+  return filteredNotes;
+}
+ // ========== CHATBOT METHODS ==========
+  onChatMessageSent(message: any): void {
+    console.log('📨 Message envoyé au chatbot:', message);
+    // Optionnel: Recharger certaines données après interaction chatbot
+  }
+  
+  onChatbotClosed(): void {
+    console.log('🚪 Chatbot fermé');
+    // Optionnel: Sauvegarder l'état de fermeture dans localStorage
+    localStorage.setItem('chatbot_last_closed', new Date().toISOString());
+  }
+  
+  // ========== INITIALISATION CHATBOT ==========
+  private initializeChatbot(): void {
+    // Récupérer l'ID de l'admin connecté
+    this.adminId = this.authService.getEmployeeId() || 'admin_unknown';
+    
+    // Optionnel: Vérifier si le chatbot doit être automatiquement ouvert
+    const lastClosed = localStorage.getItem('chatbot_last_closed');
+    if (lastClosed) {
+      const hoursSinceClosed = (Date.now() - new Date(lastClosed).getTime()) / (1000 * 3600);
+      // Réouvrir automatiquement si plus de 24h
+      if (hoursSinceClosed > 24) {
+        this.showChatbot = true;
+      }
+    }
   }
 }

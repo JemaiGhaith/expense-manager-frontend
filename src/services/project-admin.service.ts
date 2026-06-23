@@ -248,4 +248,16 @@ getUserAllProjects(userId: string): Observable<ProjectResponseDTO[]> {
     })
   );
 }
+/**
+ * Récupère le budget restant d'un projet (budget total - dépenses validées/remboursées)
+ * @param projectId ID du projet
+ */
+getProjectRemainingBudget(projectId: number): Observable<number> {
+  const token = localStorage.getItem('kc_token');
+  // Endpoint public (non admin) mais avec token requis pour l'authentification
+  return this.http.get<number>(`http://localhost:8888/api/projects/${projectId}/remaining-budget`, {
+    headers: { Authorization: `Bearer ${token || ''}` }
+  });
+}
+
 }

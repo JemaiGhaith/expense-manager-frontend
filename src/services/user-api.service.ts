@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
 
 // ✅ AMÉLIORER L'INTERFACE pour inclure departmentId
 export interface UserDto {
   enabled: boolean;
-  emailVerified :boolean;
+  emailVerified: boolean;
   id?: string;
   firstName: string;
   lastName: string;
@@ -33,57 +33,53 @@ export class UserApiService {
 
   constructor(private http: HttpClient) {}
 
-  // ✅ MÉTHODE EXISTANTE - Déjà bonne
-  getUserById(id: string): Observable<UserDto> {
+  // ✅ Helper method to get token
+  private getAuthHeaders(): { Authorization: string } {
     const token = localStorage.getItem('kc_token');
-    return this.http.get<UserDto>(`${this.baseUrl}/${id}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token || ''}`
-        }
-      });
+    
+    if (!token) {
+      console.warn('⚠️ No token found in localStorage! User might not be authenticated.');
+    }
+    
+    return {
+      Authorization: `Bearer ${token || ''}`
+    };
   }
 
-  // ✅ MÉTHODE EXISTANTE - Déjà bonne
+  // ✅ MÉTHODE EXISTANTE - Now with token
+  getUserById(id: string): Observable<UserDto> {
+    const headers = this.getAuthHeaders();
+    console.log(`📤 getUserById called for ${id}, token present:`, !!headers.Authorization);
+    
+    return this.http.get<UserDto>(`${this.baseUrl}/${id}`, { headers });
+  }
+
+  // ✅ MÉTHODE EXISTANTE - Now with token
   getAllUsers(): Observable<UserDto[]> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get<UserDto[]>(this.baseUrl, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`,
-      },
-    });
+    const headers = this.getAuthHeaders();
+    console.log('📤 getAllUsers called, token present:', !!headers.Authorization);
+    
+    return this.http.get<UserDto[]>(this.baseUrl, { headers });
   }
 
   // ==================== NOUVELLES MÉTHODES UTILES ====================
 
   // ✅ 1. Récupérer UNIQUEMENT le département d'un utilisateur
   getUserDepartment(id: string): Observable<number> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get<number>(`${this.baseUrl}/${id}/department`, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    });
+    const headers = this.getAuthHeaders();
+    return this.http.get<number>(`${this.baseUrl}/${id}/department`, { headers });
   }
 
   // ✅ 2. Récupérer les détails COMPLETS de l'utilisateur (si besoin)
   getUserFullDetails(id: string): Observable<any> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get<any>(`${this.baseUrl}/${id}/details`, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    });
+    const headers = this.getAuthHeaders();
+    return this.http.get<any>(`${this.baseUrl}/${id}/details`, { headers });
   }
 
   // ✅ 3. Récupérer le profil utilisateur depuis Keycloak directement
   getUserProfile(id: string): Observable<any> {
-    const token = localStorage.getItem('kc_token');
-    return this.http.get<any>(`${this.baseUrl}/${id}/profile`, {
-      headers: {
-        Authorization: `Bearer ${token || ''}`
-      }
-    });
+    const headers = this.getAuthHeaders();
+    return this.http.get<any>(`${this.baseUrl}/${id}/profile`, { headers });
   }
 
   // ✅ 4. Méthode utilitaire pour extraire departmentId (côté client)
@@ -104,5 +100,23 @@ export class UserApiService {
     }
     
     return null;
+  }
+    // ✅ Get user's preferred currency from backend
+  getUserPreferredCurrency(userId: string): Observable<string> {
+    const headers = this.getAuthHeaders();
+    const url = `${this.baseUrl}/${userId}/preferred-currency`;
+    return this.http.get(url, { headers, responseType: 'text' });
+  }
+
+  // ✅ Update user's preferred currency
+  updatePreferredCurrency(userId: string, currencyCode: string): Observable<any> {
+    const token = localStorage.getItem('kc_token');
+    if (!token) {
+      console.error('❌ No token found – cannot update currency');
+      return throwError(() => new Error('Not authenticated'));
+    }
+    const headers = this.getAuthHeaders();
+    const url = `${this.baseUrl}/${userId}/preferred-currency?currency=${currencyCode}`;
+    return this.http.put(url, {}, { headers });
   }
 }
