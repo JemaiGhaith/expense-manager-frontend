@@ -1,0 +1,79 @@
+<!-- HEADER EMPLOYÉ -->
+<header id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
+  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
+    <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
+      <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
+    </a>
+    <nav id="navmenu" class="navmenu">
+      <ul>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note</a></li>
+        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
+        <li><a [routerLink]="['/rules']" class="active">Règles de remboursement</a></li>
+      </ul>
+      <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+    </nav>
+    <div class="user-profile d-flex align-items-center gap-3">
+      <app-notification-bell></app-notification-bell>
+      <div class="dropdown">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" type="button" id="userDropdown" data-bs-toggle="dropdown">
+          <div class="avatar position-relative">
+            <div class="avatar-img rounded-circle d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:linear-gradient(135deg,#de511a 0%,#fcc58b 100%);">
+              <span class="text-white fw-semibold">{{ getInitials() }}</span>
+            </div>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white" style="width:10px;height:10px;"></span>
+          </div>
+          <div class="user-info d-none d-md-block text-start">
+            <div class="fw-semibold" style="font-size:0.9rem;">{{ employeeName }}</div>
+            <div class="d-flex align-items-center gap-1"><small class="text-muted">{{ currentCurrency?.code }} {{ currentCurrency?.symbol }}</small></div>
+          </div>
+          <i class="feather icon-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+          <li class="dropdown-header bg-light py-3 px-4"><div class="d-flex align-items-center"><div class="me-3"><div class="avatar-img rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;"><span class="text-white fw-semibold fs-5">{{ getInitials() }}</span></div></div><div><h6 class="mb-0 fw-semibold">{{ employeeName }}</h6><small class="text-muted">Employé</small></div></div></li>
+          <li><hr class="dropdown-divider"></li>
+          <li class="px-3 py-2"><h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6><div class="currency-list"><div *ngFor="let currency of currencies" class="mb-1"><a class="dropdown-item d-flex align-items-center justify-content-between rounded" (click)="changeCurrency(currency.code)" [class.active]="currency.code === currentCurrency?.code" style="cursor:pointer;"><div class="d-flex align-items-center"><span class="me-2 fw-bold" style="width:30px;">{{ currency.symbol }}</span><span>{{ currency.name }}</span></div><span class="badge" [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">{{ currency.code }}</span></a></div></div></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" [routerLink]="getProfileRoute()"><i class="feather icon-user me-2"></i> Mon profil</a></li>
+          <li><a class="dropdown-item" [routerLink]="getSettingsRoute()"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+          <li><a class="dropdown-item" [routerLink]="['/rules']"><i class="feather icon-info me-2"></i> Règles</a></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- CONTENU RÈGLES -->
+<div class="employee-layout">
+  <main class="main-content">
+    <app-rules-content
+      [categories]="categories"
+      [currentCurrency]="currentCurrency"
+      [currencies]="currencies"
+      (currencyChange)="changeCurrency($event)">
+    </app-rules-content>
+  </main>
+</div>
+
+
+<!-- ===== CHATBOT RÉUTILISABLE ===== -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

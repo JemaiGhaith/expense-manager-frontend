@@ -1,0 +1,1631 @@
+<!-- ===== HEADER CONDITIONNEL SELON LE RÔLE ===== -->
+
+<!-- HEADER EMPLOYÉ -->
+<header *ngIf="userRole === 'EMPLOYEE'" id="header" class="header d-flex align-items-center fixed-top bg-white shadow-sm">
+  <div class="header-container container-fluid container-xl position-relative d-flex align-items-center justify-content-between py-2">
+    
+    <!-- Logo -->
+    <a [routerLink]="['/']" class="logo d-flex align-items-center me-auto me-xl-0 text-decoration-none">
+      <h1 class="sitename mb-0" style="color: #de511a; font-size: 1.5rem;"><b>Coral-io</b></h1>
+    </a>
+
+    <!-- Navigation Employé -->
+    <nav id="navmenu" class="navmenu">
+      <ul>
+        <li><a [routerLink]="['/employee-home']">Accueil</a></li>
+        <li><a [routerLink]="['/Myexpense-notes']">Mes notes de frais</a></li>
+        <li><a [routerLink]="['/add-note']">Ajouter une note de frais</a></li>
+                        <li><a [routerLink]="['/my-projects']">Mes projets</a></li>
+
+        <li><a [routerLink]="['/rules']" class="active">Règles de remboursement</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+    </nav>
+
+    <!-- User Profile & Notifications (Employé) -->
+    <div class="user-profile d-flex align-items-center gap-3">
+        <app-notification-bell></app-notification-bell>
+
+      <!-- User Profile Dropdown (Employé avec devise) -->
+      <div class="dropdown">
+        <button class="btn btn-link text-dark p-0 d-flex align-items-center gap-2 text-decoration-none" 
+                type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+          <div class="avatar position-relative">
+            <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                 style="width: 40px; height: 40px; background: linear-gradient(135deg, #de511a 0%, #fcc58b 100%);">
+              <span class="text-white fw-semibold">{{ getInitials() }}</span>
+            </div>
+            <span class="position-absolute bottom-0 end-0 bg-success rounded-circle border border-2 border-white"
+                  style="width: 10px; height: 10px;"></span>
+          </div>
+          <div class="user-info d-none d-md-block text-start">
+            <div class="fw-semibold" style="font-size: 0.9rem;">{{ employeeName }}</div>
+            <div class="d-flex align-items-center gap-1">
+              <small class="text-muted" style="font-size: 0.7rem;">{{ currentCurrency?.code || 'TND' }} {{ currentCurrency?.symbol || 'DT' }}</small>
+            </div>
+          </div>
+          <i class="feather icon-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0" aria-labelledby="userDropdown" style="min-width: 240px;">
+          <li class="dropdown-header bg-light py-3 px-4">
+            <div class="d-flex align-items-center">
+              <div class="me-3">
+                <div class="avatar-img bg-gradient-primary rounded-circle d-flex align-items-center justify-content-center"
+                     style="width: 48px; height: 48px;">
+                  <span class="text-white fw-semibold fs-5">{{ getInitials() }}</span>
+                </div>
+              </div>
+              <div>
+                <h6 class="mb-0 fw-semibold">{{ employeeName }}</h6>
+                <small class="text-muted">Employé</small>
+              </div>
+            </div>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          
+          <!-- CURRENCY SELECTOR SECTION -->
+          <li class="px-3 py-2">
+            <h6 class="dropdown-header text-muted text-uppercase fw-bold small px-0 mb-2">Devise préférée</h6>
+            <div class="currency-list">
+              <div *ngFor="let currency of currencies" class="mb-1">
+                <a class="dropdown-item d-flex align-items-center justify-content-between rounded" 
+                   (click)="changeCurrency(currency.code)" 
+                   [class.active]="currency.code === currentCurrency?.code"
+                   style="cursor: pointer; padding: 0.5rem 0.75rem;">
+                  <div class="d-flex align-items-center">
+                    <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+                    <span>{{ currency.name }}</span>
+                  </div>
+                  <span class="badge" 
+                        [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+                    {{ currency.code }}
+                  </span>
+                </a>
+              </div>
+            </div>
+          </li>
+          
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="getProfileRoute()">
+              <i class="feather icon-user me-2"></i> Mon profil
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="getSettingsRoute()">
+              <i class="feather icon-settings me-2"></i> Paramètres
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center" [routerLink]="['/rules']">
+              <i class="feather icon-info me-2"></i> Règles de remboursement
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center text-danger" (click)="logout()">
+              <i class="feather icon-log-out me-2"></i> Déconnexion
+            </a>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</header>
+
+<!-- HEADER MANAGER -->
+<header *ngIf="userRole === 'MANAGER'" class="header fixed-top border-bottom shadow-sm" 
+        style="z-index: 1030; height: 75px; 
+               background: linear-gradient(90deg, #ff5a2d 0%, #fcc58b 100%);">
+  <div class="container-fluid px-3">
+    <div class="d-flex align-items-center justify-content-between" style="height: 100%;">
+      
+      <!-- Left: Logo -->
+      <div class="d-flex align-items-center">
+        <a routerLink="/" class="text-decoration-none">
+          <h5 class="mb-0 fw-bold" style="color: #fff; font-size: 1.4rem;">
+            Coral-io
+          </h5>
+        </a>
+      </div>
+
+      <!-- Right: User Menu avec sélecteur de devise -->
+      <div class="d-flex align-items-center">
+        
+        <!-- CURRENCY SELECTOR avec icône Bootstrap -->
+        <div class="dropdown me-3">
+          <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+                  data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="bg-primary-soft rounded-circle p-2 me-1 d-flex align-items-center justify-content-center" 
+                 style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
+              <i class="bi bi-currency-exchange" style="font-size: 1rem;"></i>
+            </div>
+            <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">{{ currentCurrency?.code || 'TND' }}</span>
+            <i class="bi bi-chevron-down ms-1 small"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-2" style="min-width: 200px;">
+            <li class="dropdown-header text-muted small fw-bold px-3">Devise préférée</li>
+            <li *ngFor="let currency of currencies" class="mb-1">
+              <a class="dropdown-item d-flex align-items-center justify-content-between rounded px-3 py-2" 
+                 (click)="changeCurrency(currency.code)" 
+                 [class.active]="currency.code === currentCurrency?.code"
+                 style="cursor: pointer;">
+                <div class="d-flex align-items-center">
+                  <span class="me-2 fw-bold" style="width: 30px;">{{ currency.symbol }}</span>
+                  <span>{{ currency.name }}</span>
+                </div>
+                <span class="badge" 
+                      [ngClass]="currency.code === currentCurrency?.code ? 'bg-primary' : 'bg-light text-dark'">
+                  {{ currency.code }}
+                </span>
+              </a>
+            </li>
+          </ul>
+        </div>
+        
+        <!-- User Menu Manager -->
+        <div class="dropdown me-3">
+          <button class="btn btn-link text-white p-0 d-flex align-items-center" type="button" 
+                  data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="bg-primary-soft rounded-circle p-2 me-2" style="width: 30px; height: 30px; background-color: rgba(255,255,255,0.2);">
+              <i class="feather icon-user" style="font-size: 1rem;"></i>
+            </div>
+            <span class="d-none d-md-inline fw-medium" style="font-size: 0.9rem;">{{  'Manager' }}</span>
+            <i class="feather icon-chevron-down ms-1 small"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+            <li>
+              <a class="dropdown-item" routerLink="/manager-profile">
+                <i class="feather icon-user me-2"></i> Mon profil
+              </a>
+            </li>
+            <li><a class="dropdown-item" href="#"><i class="feather icon-settings me-2"></i> Paramètres</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" (click)="logout()"><i class="feather icon-log-out me-2"></i> Déconnexion</a></li>
+          </ul>
+        </div>
+        <button class="btn btn-outline-light btn-sm d-lg-none" (click)="logout()">
+          <i class="feather icon-log-out"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- LAYOUT MANAGER AVEC SIDEBAR ET CONTENU -->
+<div *ngIf="userRole === 'MANAGER'" class="manager-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar bg-white border-end border-light-subtle">
+    <ng-scrollbar style="height: 100%;">
+      <div class="navbar-content p-4">
+        <!-- Navigation -->
+        <ul class="nav flex-column mb-5">
+          <!-- Group: Dashboard -->
+          <li class="nav-item mb-2">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Dashboard</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-home" routerLinkActive="active">
+                <i class="feather icon-home me-3 text-primary"></i>
+                <span>Accueil</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" routerLink="/expense-notes" routerLinkActive="active">
+                <i class="feather icon-file-text me-3 text-primary"></i>
+                <span>les notes de frais</span>
+              </a>
+            </div>
+          </li>
+
+          <!-- Group: Documentation -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Documentation</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center active" routerLink="/rules">
+                <i class="feather icon-info me-3 text-info"></i>
+                <span>Règles de remboursement</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#contact">
+                <i class="feather icon-mail me-3 text-info"></i>
+                <span>Contact</span>
+              </a>
+            </div>
+          </li>
+          
+          <!-- Group: Mon Compte -->
+          <li class="nav-item mb-4">
+            <h6 class="nav-header text-uppercase text-muted small fw-bold mb-3">Mon Compte</h6>
+            <div class="nav-group ps-3">
+              <a class="nav-link rounded-3 py-3 mb-2 d-flex align-items-center" routerLink="/manager-profile">
+                <i class="feather icon-user me-3 text-primary"></i>
+                <span>Mon Profil</span>
+              </a>
+              <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="#" (click)="$event.preventDefault()">
+                <i class="feather icon-settings me-3 text-primary"></i>
+                <span>Paramètres</span>
+              </a>
+            </div>
+          </li>
+          
+          <!-- Direct Link: Support -->
+          <li class="nav-item mb-5">
+            <a class="nav-link rounded-3 py-3 d-flex align-items-center" href="https://codedthemes.support-hub.io/" target="_blank">
+              <i class="feather icon-sunset me-3" style="color: #de511a;"></i>
+              <span>Support</span>
+              <i class="feather icon-external-link ms-auto text-muted small"></i>
+            </a>
+          </li>
+        </ul>
+
+        <!-- Support Card -->
+        <div class="support-card bg-gradient-primary rounded-4 p-4 text-white text-center mb-4">
+          <i class="feather icon-sunset fw-bold mb-3" style="font-size: 2rem;"></i>
+          <h6 class="fw-semibold mb-2">Besoin d'aide ?</h6>
+          <p class="small opacity-75 mb-3">Notre équipe support est disponible pour vous assister</p>
+          <a href="https://codedthemes.support-hub.io/" target="_blank" class="btn btn-light btn-sm fw-semibold" style="color: #de511a;">
+            Contacter le support
+          </a>
+        </div>
+
+        <!-- Version -->
+        <div class="version text-center">
+          <span class="badge bg-light text-muted fw-normal px-3 py-2">
+            Gestion des notes de frais
+          </span>
+        </div>
+      </div>
+    </ng-scrollbar>
+  </aside>
+
+  <!-- MAIN CONTENT - TOUT LE CONTENU DE LA PAGE RULES -->
+  <main class="main-content">
+    <div class="container-lg py-5">
+      
+      <!-- ===== BANNIÈRE DE TITRE ===== -->
+      <div class="row justify-content-center mb-5">
+        <div class="col-lg-12">
+          <div class="page-header text-center">
+            <h1 class="display-5 fw-bold" style="color: #de511a;">Règles de remboursement</h1>
+            <p class="lead text-muted">Politique de gestion des notes de frais et plafonds applicables</p>
+            <div class="progress" style="height: 4px; background-color: #e9ecef;">
+              <div class="progress-bar" role="progressbar" style="width: 100%; background-color: #de511a;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FILTRES PRINCIPAUX ===== -->
+      <div class="row mb-4">
+        <div class="col-md-8">
+          <div class="btn-group" role="group">
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'all'"
+                    [class.btn-outline-secondary]="activeFilter !== 'all'"
+                    (click)="filterRules('all')">
+              <i class="bi bi-grid-3x3-gap-fill me-2"></i>Toutes les règles
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'plafonds'"
+                    [class.btn-outline-secondary]="activeFilter !== 'plafonds'"
+                    (click)="filterRules('plafonds')">
+              <i class="bi bi-currency-euro me-2"></i>Plafonds
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'documents'"
+                    [class.btn-outline-secondary]="activeFilter !== 'documents'"
+                    (click)="filterRules('documents')">
+              <i class="bi bi-file-earmark-text me-2"></i>Documents
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'workflow'"
+                    [class.btn-outline-secondary]="activeFilter !== 'workflow'"
+                    (click)="filterRules('workflow')">
+              <i class="bi bi-diagram-3 me-2"></i>Workflow
+            </button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="search-box">
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0">
+                <i class="bi bi-search text-muted"></i>
+              </span>
+              <input type="text" 
+                     class="form-control border-start-0 ps-0" 
+                     placeholder="  Rechercher une règle..."
+                     [(ngModel)]="searchTerm"
+                     (ngModelChange)="filterRules(activeFilter)">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== INDICATEURS RAPIDES ===== -->
+      <div class="row g-4 mb-5" *ngIf="activeFilter === 'all'">
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-primary-soft d-inline-flex p-3 mb-3" style="background-color: rgba(222, 81, 26, 0.1);">
+                <i class="bi bi-tags fs-2" style="color: #de511a;"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ categories.length }}</h3>
+              <p class="text-muted mb-0">Catégories de dépenses</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-success-soft d-inline-flex p-3 mb-3" style="background-color: rgba(40, 167, 69, 0.1);">
+                <i class="bi bi-currency-euro fs-2 text-success"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ getConvertedAveragePlafond() | number:'1.2-2' }} {{ currentCurrency?.symbol }}</h3>
+              <p class="text-muted mb-0">Plafond moyen</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-warning-soft d-inline-flex p-3 mb-3" style="background-color: rgba(255, 193, 7, 0.1);">
+                <i class="bi bi-exclamation-triangle fs-2 text-warning"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ alertRulesCount }}</h3>
+              <p class="text-muted mb-0">Règles d'alertes</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-info-soft d-inline-flex p-3 mb-3" style="background-color: rgba(23, 162, 184, 0.1);">
+                <i class="bi bi-arrow-repeat fs-2 text-info"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ workflowSteps }}</h3>
+              <p class="text-muted mb-0">Étapes de validation</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== RÈGLES GÉNÉRALES ===== -->
+      <div class="row g-4 mb-5">
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'plafonds'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-cash-stack fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Principes généraux</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <ul class="list-unstyled">
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Remboursement sur justificatifs originaux</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Délai de traitement : 5 jours ouvrés</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Conservation des justificatifs : 6 mois</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Devise : {{ currentCurrency?.code || 'TND' }} (conversion depuis TND)</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'documents'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-file-earmark-pdf fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Règles justificatifs</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <ul class="list-unstyled">
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Formats acceptés : PDF, JPG, PNG, DOC, DOCX</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Taille max : 10 Mo par fichier</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Un justificatif par ligne de frais</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-exclamation-triangle-fill text-warning me-3 mt-1"></i>
+                  <span>Justificatifs illisibles → ALERTE</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'workflow'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-diagram-3 fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Workflow de validation</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <div class="workflow-timeline">
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">1</div>
+                  <div>
+                    <strong>Brouillon</strong>
+                    <p class="text-muted small mb-0">Saisie par l'employé</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">2</div>
+                  <div>
+                    <strong>Soumise</strong>
+                    <p class="text-muted small mb-0">En attente validation manager</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">3</div>
+                  <div>
+                    <strong>Validée / Refusée</strong>
+                    <p class="text-muted small mb-0">Décision du manager</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">4</div>
+                  <div>
+                    <strong>Contrôlée</strong>
+                    <p class="text-muted small mb-0">Vérification admin</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex">
+                  <div class="step-number me-3">5</div>
+                  <div>
+                    <strong>Remboursée</strong>
+                    <p class="text-muted small mb-0">Paiement effectué</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SECTION DES CATÉGORIES AVEC PLAFONDS ===== -->
+      <div class="row mb-4">
+        <div class="col-12">
+          <h2 class="h4 fw-bold mb-4">
+            <i class="bi bi-tags me-2" style="color: #de511a;"></i>
+            Plafonds par catégorie de dépenses
+            <small class="text-muted fs-6 ms-2">({{ totalItems }} catégories)</small>
+          </h2>
+        </div>
+      </div>
+
+      <!-- ===== FILTRES AVANCÉS ===== -->
+      <div class="row mb-4">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+              <div class="row g-3">
+                
+                <!-- Barre de recherche principale -->
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small text-muted">Recherche</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                      <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control border-start-0" 
+                           placeholder="Nom de catégorie, champ..."
+                           [(ngModel)]="categoryFilters.search"
+                           (ngModelChange)="applyFilters()">
+                  </div>
+                </div>
+
+                <!-- Filtre par plafond min (convertis) -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Plafond min ({{ currentCurrency?.code }})</label>
+                  <input type="number" 
+                         class="form-control" 
+                         placeholder="Min"
+                         [(ngModel)]="categoryFilters.minPlafond"
+                         (ngModelChange)="applyFilters()"
+                         [min]="getConvertedMinPlafond()"
+                         [max]="getConvertedMaxPlafond()">
+                </div>
+
+                <!-- Filtre par plafond max (convertis) -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Plafond max ({{ currentCurrency?.code }})</label>
+                  <input type="number" 
+                         class="form-control" 
+                         placeholder="Max"
+                         [(ngModel)]="categoryFilters.maxPlafond"
+                         (ngModelChange)="applyFilters()"
+                         [min]="getConvertedMinPlafond()"
+                         [max]="getConvertedMaxPlafond()">
+                </div>
+
+                <!-- Filtre par statut -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Statut</label>
+                  <select class="form-select" 
+                          [(ngModel)]="categoryFilters.active"
+                          (ngModelChange)="applyFilters()">
+                    <option value="all">Tous les statuts</option>
+                    <option value="active">Actifs uniquement</option>
+                    <option value="inactive">Inactifs uniquement</option>
+                  </select>
+                </div>
+
+                <!-- Tri -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Trier par</label>
+                  <select class="form-select" 
+                          [(ngModel)]="categoryFilters.sortBy"
+                          (ngModelChange)="applyFilters()">
+                    <option value="name">Nom (A-Z)</option>
+                    <option value="name_desc">Nom (Z-A)</option>
+                    <option value="plafond">Plafond (croissant)</option>
+                    <option value="plafond_desc">Plafond (décroissant)</option>
+                  </select>
+                </div>
+
+                <!-- Bouton reset -->
+                <div class="col-12 mt-3">
+                  <button class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">
+                    <i class="bi bi-arrow-counterclockwise me-2"></i>
+                    Réinitialiser les filtres
+                  </button>
+                  <span class="text-muted ms-3 small">
+                    {{ totalItems }} catégorie(s) trouvée(s)
+                  </span>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Message si aucune catégorie -->
+      <div *ngIf="paginatedCategories.length === 0" class="text-center py-5">
+        <i class="bi bi-files display-1 text-muted opacity-25 mb-3"></i>
+        <h5>Aucune catégorie trouvée</h5>
+        <p class="text-muted">Essayez de modifier vos filtres de recherche</p>
+        <button class="btn btn-outline-primary" (click)="resetFilters()">
+          <i class="bi bi-arrow-counterclockwise me-2"></i>
+          Réinitialiser les filtres
+        </button>
+      </div>
+
+      <!-- Cartes des catégories -->
+      <div class="row g-4 mb-4" *ngIf="paginatedCategories.length > 0">
+        <div class="col-md-6 col-lg-4" *ngFor="let category of paginatedCategories">
+          <div class="card h-100 border-0 shadow-sm category-card" 
+               [class.highlight]="isCategoryHighlighted(category.id)">
+            <div class="card-body p-4">
+              <!-- En-tête de catégorie -->
+              <div class="d-flex align-items-start justify-content-between mb-3">
+                <div>
+                  <h3 class="h5 fw-bold mb-1">{{ category.name }}</h3>
+                  <span class="badge" 
+                        [ngClass]="category.active ? 'bg-success' : 'bg-secondary'">
+                    {{ category.active ? 'Actif' : 'Inactif' }}
+                  </span>
+                </div>
+                <i class="bi bi-{{ getCategoryIcon(category.name) }} fs-2" style="color: #de511a;"></i>
+              </div>
+
+              <!-- Plafond (converti) -->
+              <div class="plafond-display mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="text-muted">Plafond autorisé</span>
+                  <span class="fw-bold h4 mb-0" style="color: #de511a;">
+                    {{ getConvertedPlafond(category.plafond) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                  </span>
+                </div>
+                <div class="progress" style="height: 8px;">
+                  <div class="progress-bar" 
+                       role="progressbar" 
+                       [style.width.%]="getConvertedPlafondPercentage(category.plafond)"
+                       [style.background-color]="getPlafondColor(category.plafond)"
+                       [attr.aria-valuenow]="category.plafond || 0" 
+                       aria-valuemin="0" 
+                       [attr.aria-valuemax]="maxPlafondInTND"></div>
+                </div>
+                <small class="text-muted mt-2 d-block">
+                  * Remboursement plafonné à ce montant
+                </small>
+                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                  ({{ category.plafond | number:'1.2-2' }} TND)
+                </small>
+              </div>
+
+              <!-- Champs spécifiques -->
+              <div *ngIf="category.fields && category.fields.length > 0" class="mt-3">
+                <p class="small fw-semibold mb-2">Champs requis :</p>
+                <div class="d-flex flex-wrap gap-2">
+                  <span class="badge bg-light text-dark p-2" 
+                        *ngFor="let field of category.fields">
+                    <i class="bi bi-{{ getFieldIcon(field.fieldType) }} me-1"></i>
+                    {{ field.fieldName }}
+                    <span class="text-danger" *ngIf="field.required">*</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Règles spéciales -->
+              <div *ngIf="hasSpecialRules(category)" class="special-rules mt-3 pt-3 border-top">
+                <p class="small fw-semibold mb-2">
+                  <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>
+                  Règles spéciales :
+                </p>
+                <ul class="small text-muted ps-3 mb-0">
+                  <li *ngIf="category.name === 'Hébergement'">
+                    Justificatif obligatoire avec dates de séjour
+                  </li>
+                  <li *ngIf="category.name === 'Transport'">
+                    Ville de départ/destination requises
+                  </li>
+                  <li *ngIf="category.name === 'Restauration'">
+                    Nombre de convives à préciser
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Bouton détails -->
+              <button class="btn btn-link p-0 mt-3" 
+                      style="color: #de511a;"
+                      (click)="showCategoryDetails(category)">
+                Voir détails complets
+                <i class="bi bi-arrow-right ms-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== PAGINATION ===== -->
+      <div class="row" *ngIf="totalPages > 1">
+        <div class="col-12">
+          <nav aria-label="Pagination des catégories">
+            <ul class="pagination justify-content-center">
+              
+              <!-- Bouton précédent -->
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" href="#" (click)="changePage(currentPage - 1); $event.preventDefault()">
+                  <i class="bi bi-chevron-left"></i>
+                </a>
+              </li>
+              
+              <!-- Pages -->
+              <li class="page-item" 
+                  *ngFor="let page of [].constructor(totalPages); let i = index"
+                  [class.active]="currentPage === i + 1">
+                <a class="page-link" href="#" 
+                   [style.background-color]="currentPage === i + 1 ? '#de511a' : ''"
+                   [style.border-color]="currentPage === i + 1 ? '#de511a' : ''"
+                   (click)="changePage(i + 1); $event.preventDefault()">
+                  {{ i + 1 }}
+                </a>
+              </li>
+              
+              <!-- Bouton suivant -->
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" href="#" (click)="changePage(currentPage + 1); $event.preventDefault()">
+                  <i class="bi bi-chevron-right"></i>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Indicateur de résultats -->
+      <div class="row" *ngIf="totalItems > 0">
+        <div class="col-12 text-center text-muted small">
+          Affichage {{ (currentPage - 1) * itemsPerPage + 1 }} - 
+          {{ Math.min(currentPage * itemsPerPage, totalItems) }} 
+          sur {{ totalItems }} catégories
+        </div>
+      </div>
+
+      <!-- ===== RÈGLES DE REMBOURSEMENT PARTIEL ===== -->
+      <div class="row mb-5">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-percent me-2" style="color: #de511a;"></i>
+                Gestion des remboursements partiels
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-4">
+                <div class="col-md-6">
+                  <div class="comparison-box p-4 bg-light rounded-3">
+                    <h3 class="h6 fw-bold mb-3">Dépense dans la limite du plafond</h3>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Montant déclaré :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(100) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Plafond catégorie :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 border-top">
+                      <span class="fw-bold">Remboursement :</span>
+                      <span class="fw-bold text-success">{{ getConvertedAmount(100) | number:'1.2-2' }} {{ currentCurrency?.symbol }} (total)</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="comparison-box p-4 bg-light rounded-3">
+                    <h3 class="h6 fw-bold mb-3">Dépense dépassant le plafond</h3>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Montant déclaré :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(200) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Plafond catégorie :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 border-top">
+                      <span class="fw-bold">Remboursement :</span>
+                      <span class="fw-bold text-warning">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }} (partiel)</span>
+                    </div>
+                  </div>
+                  <div class="mt-2 small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Le dépassement n'est pas remboursé ({{ getConvertedAmount(50) | number:'1.2-2' }} {{ currentCurrency?.symbol }} à charge employé)
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SYSTÈME D'ALERTES ===== -->
+      <div class="row mb-5">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-exclamation-triangle me-2" style="color: #de511a;"></i>
+                Système d'alertes automatiques
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-4">
+                <div class="col-md-3" *ngFor="let alert of alertRules">
+                  <div class="alert-rule-card p-3 border rounded-3 h-100">
+                    <div class="d-flex align-items-center mb-3">
+                      <i class="bi bi-{{ alert.icon }} fs-4 me-2" [style.color]="alert.color"></i>
+                      <span class="fw-semibold">{{ alert.name }}</span>
+                    </div>
+                    <p class="small text-muted mb-2">{{ alert.description }}</p>
+                    <div class="d-flex justify-content-between">
+                      <small [class]="'text-' + alert.severity">
+                        {{ alert.severity === 'danger' ? 'Critique' : 
+                           alert.severity === 'warning' ? 'Attention' : 'Info' }}
+                      </small>
+                      <small *ngIf="alert.action">Action: {{ alert.action }}</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FAQ RAPIDE ===== -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-question-circle me-2" style="color: #de511a;"></i>
+                Questions fréquentes
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <!-- Accordéon personnalisé -->
+              <div class="faq-accordion">
+                <div class="faq-item border rounded-3 mb-3 overflow-hidden" 
+                     *ngFor="let faq of faqs; let i = index"
+                     [class.shadow-sm]="isFaqOpen(i)">
+                  
+                  <!-- En-tête cliquable -->
+                  <div class="faq-question p-3 bg-light d-flex justify-content-between align-items-center"
+                       (click)="toggleFaq(i)"
+                       style="cursor: pointer; transition: all 0.3s ease;"
+                       [style.background-color]="isFaqOpen(i) ? '#f8f9fa' : '#ffffff'">
+                    
+                    <div class="d-flex align-items-center">
+                      <i class="bi bi-question-circle me-2" 
+                         style="color: #de511a;"
+                         [class.rotate]="isFaqOpen(i)"></i>
+                      <span class="fw-medium">{{ faq.question }}</span>
+                    </div>
+                    
+                    <!-- Icône dynamique -->
+                    <i class="bi" 
+                       [ngClass]="isFaqOpen(i) ? 'bi-chevron-up' : 'bi-chevron-down'"
+                       style="color: #de511a; font-size: 1.2rem; transition: transform 0.3s;"></i>
+                  </div>
+                  
+                  <!-- Réponse -->
+                  <div class="faq-answer" *ngIf="isFaqOpen(i)">
+                    <div class="p-3 border-top" style="background-color: #fafafa;">
+                      <div class="d-flex">
+                        <i class="bi bi-arrow-return-right me-3 mt-1" style="color: #de511a;"></i>
+                        <div class="text-dark">{{ faq.answer }}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- LAYOUT EMPLOYÉ (sans sidebar) -->
+<div *ngIf="userRole === 'EMPLOYEE'" class="employee-layout">
+  <!-- Le header est déjà défini plus haut, on met juste le contenu -->
+  <main class="main-content">
+   <div class="container-lg py-5">
+      
+      <!-- ===== BANNIÈRE DE TITRE ===== -->
+      <div class="row justify-content-center mb-5">
+        <div class="col-lg-12">
+          <div class="page-header text-center">
+            <h1 class="display-5 fw-bold" style="color: #de511a;">Règles de remboursement</h1>
+            <p class="lead text-muted">Politique de gestion des notes de frais et plafonds applicables</p>
+            <div class="progress" style="height: 4px; background-color: #e9ecef;">
+              <div class="progress-bar" role="progressbar" style="width: 100%; background-color: #de511a;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FILTRES PRINCIPAUX ===== -->
+      <div class="row mb-4">
+        <div class="col-md-8">
+          <div class="btn-group" role="group">
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'all'"
+                    [class.btn-outline-secondary]="activeFilter !== 'all'"
+                    (click)="filterRules('all')">
+              <i class="bi bi-grid-3x3-gap-fill me-2"></i>Toutes les règles
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'plafonds'"
+                    [class.btn-outline-secondary]="activeFilter !== 'plafonds'"
+                    (click)="filterRules('plafonds')">
+              <i class="bi bi-currency-euro me-2"></i>Plafonds
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'documents'"
+                    [class.btn-outline-secondary]="activeFilter !== 'documents'"
+                    (click)="filterRules('documents')">
+              <i class="bi bi-file-earmark-text me-2"></i>Documents
+            </button>
+            <button class="btn" 
+                    [class.btn-primary]="activeFilter === 'workflow'"
+                    [class.btn-outline-secondary]="activeFilter !== 'workflow'"
+                    (click)="filterRules('workflow')">
+              <i class="bi bi-diagram-3 me-2"></i>Workflow
+            </button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="search-box">
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0">
+                <i class="bi bi-search text-muted"></i>
+              </span>
+              <input type="text" 
+                     class="form-control border-start-0 ps-0" 
+                     placeholder="  Rechercher une règle..."
+                     [(ngModel)]="searchTerm"
+                     (ngModelChange)="filterRules(activeFilter)">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== INDICATEURS RAPIDES ===== -->
+      <div class="row g-4 mb-5" *ngIf="activeFilter === 'all'">
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-primary-soft d-inline-flex p-3 mb-3" style="background-color: rgba(222, 81, 26, 0.1);">
+                <i class="bi bi-tags fs-2" style="color: #de511a;"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ categories.length }}</h3>
+              <p class="text-muted mb-0">Catégories de dépenses</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-success-soft d-inline-flex p-3 mb-3" style="background-color: rgba(40, 167, 69, 0.1);">
+                <i class="bi bi-currency-euro fs-2 text-success"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ getConvertedAveragePlafond() | number:'1.2-2' }} {{ currentCurrency?.symbol }}</h3>
+              <p class="text-muted mb-0">Plafond moyen</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-warning-soft d-inline-flex p-3 mb-3" style="background-color: rgba(255, 193, 7, 0.1);">
+                <i class="bi bi-exclamation-triangle fs-2 text-warning"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ alertRulesCount }}</h3>
+              <p class="text-muted mb-0">Règles d'alertes</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+              <div class="rounded-circle bg-info-soft d-inline-flex p-3 mb-3" style="background-color: rgba(23, 162, 184, 0.1);">
+                <i class="bi bi-arrow-repeat fs-2 text-info"></i>
+              </div>
+              <h3 class="fw-bold mb-2">{{ workflowSteps }}</h3>
+              <p class="text-muted mb-0">Étapes de validation</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== RÈGLES GÉNÉRALES ===== -->
+      <div class="row g-4 mb-5">
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'plafonds'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-cash-stack fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Principes généraux</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <ul class="list-unstyled">
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Remboursement sur justificatifs originaux</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Délai de traitement : 5 jours ouvrés</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Conservation des justificatifs : 6 mois</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Devise : {{ currentCurrency?.code || 'TND' }} (conversion depuis TND)</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'documents'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-file-earmark-pdf fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Règles justificatifs</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <ul class="list-unstyled">
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Formats acceptés : PDF, JPG, PNG, DOC, DOCX</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Taille max : 10 Mo par fichier</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-check-circle-fill text-success me-3 mt-1"></i>
+                  <span>Un justificatif par ligne de frais</span>
+                </li>
+                <li class="mb-3 d-flex">
+                  <i class="bi bi-exclamation-triangle-fill text-warning me-3 mt-1"></i>
+                  <span>Justificatifs illisibles → ALERTE</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100 border-0 shadow-sm rule-card" [class.fade-out]="activeFilter !== 'all' && activeFilter !== 'workflow'">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <div class="d-flex align-items-center">
+                <div class="rule-icon me-3">
+                  <i class="bi bi-diagram-3 fs-1" style="color: #de511a;"></i>
+                </div>
+                <h3 class="h5 mb-0 fw-bold">Workflow de validation</h3>
+              </div>
+            </div>
+            <div class="card-body px-4">
+              <div class="workflow-timeline">
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">1</div>
+                  <div>
+                    <strong>Brouillon</strong>
+                    <p class="text-muted small mb-0">Saisie par l'employé</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">2</div>
+                  <div>
+                    <strong>Soumise</strong>
+                    <p class="text-muted small mb-0">En attente validation manager</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">3</div>
+                  <div>
+                    <strong>Validée / Refusée</strong>
+                    <p class="text-muted small mb-0">Décision du manager</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex mb-3">
+                  <div class="step-number me-3">4</div>
+                  <div>
+                    <strong>Contrôlée</strong>
+                    <p class="text-muted small mb-0">Vérification admin</p>
+                  </div>
+                </div>
+                <div class="workflow-step d-flex">
+                  <div class="step-number me-3">5</div>
+                  <div>
+                    <strong>Remboursée</strong>
+                    <p class="text-muted small mb-0">Paiement effectué</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SECTION DES CATÉGORIES AVEC PLAFONDS ===== -->
+      <div class="row mb-4">
+        <div class="col-12">
+          <h2 class="h4 fw-bold mb-4">
+            <i class="bi bi-tags me-2" style="color: #de511a;"></i>
+            Plafonds par catégorie de dépenses
+            <small class="text-muted fs-6 ms-2">({{ totalItems }} catégories)</small>
+          </h2>
+        </div>
+      </div>
+
+      <!-- ===== FILTRES AVANCÉS ===== -->
+      <div class="row mb-4">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+              <div class="row g-3">
+                
+                <!-- Barre de recherche principale -->
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small text-muted">Recherche</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                      <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control border-start-0" 
+                           placeholder="Nom de catégorie, champ..."
+                           [(ngModel)]="categoryFilters.search"
+                           (ngModelChange)="applyFilters()">
+                  </div>
+                </div>
+
+                <!-- Filtre par plafond min (convertis) -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Plafond min ({{ currentCurrency?.code }})</label>
+                  <input type="number" 
+                         class="form-control" 
+                         placeholder="Min"
+                         [(ngModel)]="categoryFilters.minPlafond"
+                         (ngModelChange)="applyFilters()"
+                         [min]="getConvertedMinPlafond()"
+                         [max]="getConvertedMaxPlafond()">
+                </div>
+
+                <!-- Filtre par plafond max (convertis) -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Plafond max ({{ currentCurrency?.code }})</label>
+                  <input type="number" 
+                         class="form-control" 
+                         placeholder="Max"
+                         [(ngModel)]="categoryFilters.maxPlafond"
+                         (ngModelChange)="applyFilters()"
+                         [min]="getConvertedMinPlafond()"
+                         [max]="getConvertedMaxPlafond()">
+                </div>
+
+                <!-- Filtre par statut -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Statut</label>
+                  <select class="form-select" 
+                          [(ngModel)]="categoryFilters.active"
+                          (ngModelChange)="applyFilters()">
+                    <option value="all">Tous les statuts</option>
+                    <option value="active">Actifs uniquement</option>
+                    <option value="inactive">Inactifs uniquement</option>
+                  </select>
+                </div>
+
+                <!-- Tri -->
+                <div class="col-md-2">
+                  <label class="form-label fw-semibold small text-muted">Trier par</label>
+                  <select class="form-select" 
+                          [(ngModel)]="categoryFilters.sortBy"
+                          (ngModelChange)="applyFilters()">
+                    <option value="name">Nom (A-Z)</option>
+                    <option value="name_desc">Nom (Z-A)</option>
+                    <option value="plafond">Plafond (croissant)</option>
+                    <option value="plafond_desc">Plafond (décroissant)</option>
+                  </select>
+                </div>
+
+                <!-- Bouton reset -->
+                <div class="col-12 mt-3">
+                  <button class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">
+                    <i class="bi bi-arrow-counterclockwise me-2"></i>
+                    Réinitialiser les filtres
+                  </button>
+                  <span class="text-muted ms-3 small">
+                    {{ totalItems }} catégorie(s) trouvée(s)
+                  </span>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Message si aucune catégorie -->
+      <div *ngIf="paginatedCategories.length === 0" class="text-center py-5">
+        <i class="bi bi-files display-1 text-muted opacity-25 mb-3"></i>
+        <h5>Aucune catégorie trouvée</h5>
+        <p class="text-muted">Essayez de modifier vos filtres de recherche</p>
+        <button class="btn btn-outline-primary" (click)="resetFilters()">
+          <i class="bi bi-arrow-counterclockwise me-2"></i>
+          Réinitialiser les filtres
+        </button>
+      </div>
+
+      <!-- Cartes des catégories -->
+      <div class="row g-4 mb-4" *ngIf="paginatedCategories.length > 0">
+        <div class="col-md-6 col-lg-4" *ngFor="let category of paginatedCategories">
+          <div class="card h-100 border-0 shadow-sm category-card" 
+               [class.highlight]="isCategoryHighlighted(category.id)">
+            <div class="card-body p-4">
+              <!-- En-tête de catégorie -->
+              <div class="d-flex align-items-start justify-content-between mb-3">
+                <div>
+                  <h3 class="h5 fw-bold mb-1">{{ category.name }}</h3>
+                  <span class="badge" 
+                        [ngClass]="category.active ? 'bg-success' : 'bg-secondary'">
+                    {{ category.active ? 'Actif' : 'Inactif' }}
+                  </span>
+                </div>
+                <i class="bi bi-{{ getCategoryIcon(category.name) }} fs-2" style="color: #de511a;"></i>
+              </div>
+
+              <!-- Plafond (converti) -->
+              <div class="plafond-display mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="text-muted">Plafond autorisé</span>
+                  <span class="fw-bold h4 mb-0" style="color: #de511a;">
+                    {{ getConvertedPlafond(category.plafond) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                  </span>
+                </div>
+                <div class="progress" style="height: 8px;">
+                  <div class="progress-bar" 
+                       role="progressbar" 
+                       [style.width.%]="getConvertedPlafondPercentage(category.plafond)"
+                       [style.background-color]="getPlafondColor(category.plafond)"
+                       [attr.aria-valuenow]="category.plafond || 0" 
+                       aria-valuemin="0" 
+                       [attr.aria-valuemax]="maxPlafondInTND"></div>
+                </div>
+                <small class="text-muted mt-2 d-block">
+                  * Remboursement plafonné à ce montant
+                </small>
+                <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                  ({{ category.plafond | number:'1.2-2' }} TND)
+                </small>
+              </div>
+
+              <!-- Champs spécifiques -->
+              <div *ngIf="category.fields && category.fields.length > 0" class="mt-3">
+                <p class="small fw-semibold mb-2">Champs requis :</p>
+                <div class="d-flex flex-wrap gap-2">
+                  <span class="badge bg-light text-dark p-2" 
+                        *ngFor="let field of category.fields">
+                    <i class="bi bi-{{ getFieldIcon(field.fieldType) }} me-1"></i>
+                    {{ field.fieldName }}
+                    <span class="text-danger" *ngIf="field.required">*</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Règles spéciales -->
+              <div *ngIf="hasSpecialRules(category)" class="special-rules mt-3 pt-3 border-top">
+                <p class="small fw-semibold mb-2">
+                  <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>
+                  Règles spéciales :
+                </p>
+                <ul class="small text-muted ps-3 mb-0">
+                  <li *ngIf="category.name === 'Hébergement'">
+                    Justificatif obligatoire avec dates de séjour
+                  </li>
+                  <li *ngIf="category.name === 'Transport'">
+                    Ville de départ/destination requises
+                  </li>
+                  <li *ngIf="category.name === 'Restauration'">
+                    Nombre de convives à préciser
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Bouton détails -->
+              <button class="btn btn-link p-0 mt-3" 
+                      style="color: #de511a;"
+                      (click)="showCategoryDetails(category)">
+                Voir détails complets
+                <i class="bi bi-arrow-right ms-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== PAGINATION ===== -->
+      <div class="row" *ngIf="totalPages > 1">
+        <div class="col-12">
+          <nav aria-label="Pagination des catégories">
+            <ul class="pagination justify-content-center">
+              
+              <!-- Bouton précédent -->
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" href="#" (click)="changePage(currentPage - 1); $event.preventDefault()">
+                  <i class="bi bi-chevron-left"></i>
+                </a>
+              </li>
+              
+              <!-- Pages -->
+              <li class="page-item" 
+                  *ngFor="let page of [].constructor(totalPages); let i = index"
+                  [class.active]="currentPage === i + 1">
+                <a class="page-link" href="#" 
+                   [style.background-color]="currentPage === i + 1 ? '#de511a' : ''"
+                   [style.border-color]="currentPage === i + 1 ? '#de511a' : ''"
+                   (click)="changePage(i + 1); $event.preventDefault()">
+                  {{ i + 1 }}
+                </a>
+              </li>
+              
+              <!-- Bouton suivant -->
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" href="#" (click)="changePage(currentPage + 1); $event.preventDefault()">
+                  <i class="bi bi-chevron-right"></i>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Indicateur de résultats -->
+      <div class="row" *ngIf="totalItems > 0">
+        <div class="col-12 text-center text-muted small">
+          Affichage {{ (currentPage - 1) * itemsPerPage + 1 }} - 
+          {{ Math.min(currentPage * itemsPerPage, totalItems) }} 
+          sur {{ totalItems }} catégories
+        </div>
+      </div>
+
+      <!-- ===== RÈGLES DE REMBOURSEMENT PARTIEL ===== -->
+      <div class="row mb-5">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-percent me-2" style="color: #de511a;"></i>
+                Gestion des remboursements partiels
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-4">
+                <div class="col-md-6">
+                  <div class="comparison-box p-4 bg-light rounded-3">
+                    <h3 class="h6 fw-bold mb-3">Dépense dans la limite du plafond</h3>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Montant déclaré :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(100) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Plafond catégorie :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 border-top">
+                      <span class="fw-bold">Remboursement :</span>
+                      <span class="fw-bold text-success">{{ getConvertedAmount(100) | number:'1.2-2' }} {{ currentCurrency?.symbol }} (total)</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="comparison-box p-4 bg-light rounded-3">
+                    <h3 class="h6 fw-bold mb-3">Dépense dépassant le plafond</h3>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Montant déclaré :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(200) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                      <span>Plafond catégorie :</span>
+                      <span class="fw-bold">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 border-top">
+                      <span class="fw-bold">Remboursement :</span>
+                      <span class="fw-bold text-warning">{{ getConvertedAmount(150) | number:'1.2-2' }} {{ currentCurrency?.symbol }} (partiel)</span>
+                    </div>
+                  </div>
+                  <div class="mt-2 small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Le dépassement n'est pas remboursé ({{ getConvertedAmount(50) | number:'1.2-2' }} {{ currentCurrency?.symbol }} à charge employé)
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SYSTÈME D'ALERTES ===== -->
+      <div class="row mb-5">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-exclamation-triangle me-2" style="color: #de511a;"></i>
+                Système d'alertes automatiques
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-4">
+                <div class="col-md-3" *ngFor="let alert of alertRules">
+                  <div class="alert-rule-card p-3 border rounded-3 h-100">
+                    <div class="d-flex align-items-center mb-3">
+                      <i class="bi bi-{{ alert.icon }} fs-4 me-2" [style.color]="alert.color"></i>
+                      <span class="fw-semibold">{{ alert.name }}</span>
+                    </div>
+                    <p class="small text-muted mb-2">{{ alert.description }}</p>
+                    <div class="d-flex justify-content-between">
+                      <small [class]="'text-' + alert.severity">
+                        {{ alert.severity === 'danger' ? 'Critique' : 
+                           alert.severity === 'warning' ? 'Attention' : 'Info' }}
+                      </small>
+                      <small *ngIf="alert.action">Action: {{ alert.action }}</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FAQ RAPIDE ===== -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 pt-4 px-4">
+              <h2 class="h4 fw-bold mb-0">
+                <i class="bi bi-question-circle me-2" style="color: #de511a;"></i>
+                Questions fréquentes
+              </h2>
+            </div>
+            <div class="card-body p-4">
+              <!-- Accordéon personnalisé -->
+              <div class="faq-accordion">
+                <div class="faq-item border rounded-3 mb-3 overflow-hidden" 
+                     *ngFor="let faq of faqs; let i = index"
+                     [class.shadow-sm]="isFaqOpen(i)">
+                  
+                  <!-- En-tête cliquable -->
+                  <div class="faq-question p-3 bg-light d-flex justify-content-between align-items-center"
+                       (click)="toggleFaq(i)"
+                       style="cursor: pointer; transition: all 0.3s ease;"
+                       [style.background-color]="isFaqOpen(i) ? '#f8f9fa' : '#ffffff'">
+                    
+                    <div class="d-flex align-items-center">
+                      <i class="bi bi-question-circle me-2" 
+                         style="color: #de511a;"
+                         [class.rotate]="isFaqOpen(i)"></i>
+                      <span class="fw-medium">{{ faq.question }}</span>
+                    </div>
+                    
+                    <!-- Icône dynamique -->
+                    <i class="bi" 
+                       [ngClass]="isFaqOpen(i) ? 'bi-chevron-up' : 'bi-chevron-down'"
+                       style="color: #de511a; font-size: 1.2rem; transition: transform 0.3s;"></i>
+                  </div>
+                  
+                  <!-- Réponse -->
+                  <div class="faq-answer" *ngIf="isFaqOpen(i)">
+                    <div class="p-3 border-top" style="background-color: #fafafa;">
+                      <div class="d-flex">
+                        <i class="bi bi-arrow-return-right me-3 mt-1" style="color: #de511a;"></i>
+                        <div class="text-dark">{{ faq.answer }}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ===== MODAL DÉTAILS CATÉGORIE ===== -->
+<div class="modal fade" id="categoryDetailsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-tag me-2" style="color: #de511a;"></i>
+          {{ selectedCategory?.name }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row g-4">
+          <!-- Infos générales -->
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-3">Informations générales</h6>
+            <table class="table table-sm">
+              <tr>
+                <td class="text-muted">Statut :</td>
+                <td>
+                  <span class="badge" [ngClass]="selectedCategory?.active ? 'bg-success' : 'bg-secondary'">
+                    {{ selectedCategory?.active ? 'Actif' : 'Inactif' }}
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="text-muted">Plafond :</td>
+                <td class="fw-bold">
+                  {{ getConvertedPlafond(selectedCategory?.plafond) | number:'1.2-2' }} {{ currentCurrency?.symbol }}
+                  <small *ngIf="currentCurrency?.code !== 'TND'" class="text-muted d-block small">
+                    ({{ selectedCategory?.plafond | number:'1.2-2' }} TND)
+                  </small>
+                </td>
+              </tr>
+              <tr>
+                <td class="text-muted">Date création :</td>
+                <td>{{ getCategoryCreatedAt(selectedCategory) | date }}</td>
+              </tr>
+            </table>
+          </div>
+          
+          <!-- Champs spécifiques -->
+          <div class="col-md-6">
+            <h6 class="fw-bold mb-3">Champs spécifiques</h6>
+            <div *ngIf="selectedCategory?.fields?.length">
+              <div *ngFor="let field of selectedCategory?.fields" class="mb-2">
+                <div class="d-flex justify-content-between">
+                  <span>
+                    <i class="bi bi-{{ getFieldIcon(field.fieldType) }} me-2"></i>
+                    {{ field.fieldName }}
+                  </span>
+                  <span>
+                    <span class="badge bg-light text-dark">{{ field.fieldType }}</span>
+                    <span class="badge bg-danger ms-1" *ngIf="field.required">Requis</span>
+                  </span>
+                </div>
+                <small class="text-muted d-block">{{ getFieldDescription(field) }}</small>
+              </div>
+            </div>
+            <p *ngIf="!selectedCategory?.fields?.length" class="text-muted">
+              Aucun champ spécifique
+            </p>
+          </div>
+
+          <!-- Règles métier -->
+          <div class="col-12">
+            <h6 class="fw-bold mb-3">Règles métier</h6>
+            <ul class="list-group">
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                Alerte dépassement plafond
+                <span class="badge bg-warning">Active</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                Justificatif obligatoire
+                <span class="badge bg-success">Oui</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                Validation manager requise
+                <span class="badge bg-success">Oui</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== CHATBOT RÉUTILISABLE ===== -->
+<app-chatbot 
+  *ngIf="showChatbot"
+  position="bottom-right"
+  [autoOpen]="false"
+  (messageSent)="onChatMessageSent($event)"
+  (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>
+<!-- GLOBAL LOGOUT POPUP -->
+<div class="logout-overlay" *ngIf="ui.showLogoutConfirm">
+  <div class="logout-popup">
+    <p>Voulez-vous vraiment vous déconnecter ?</p>
+    <div class="popup-actions">
+      <button class="ghost" (click)="cancelLogout()">Annuler</button>
+      <button (click)="confirmLogout()">Oui</button>
+    </div>
+  </div>
+</div>

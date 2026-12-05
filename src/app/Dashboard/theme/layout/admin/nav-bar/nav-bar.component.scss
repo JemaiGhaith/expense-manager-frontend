@@ -1,0 +1,17 @@
+// This file is intentionally left empty to allow customers to add custom CSS if needed.
+.logo{
+    max-height: 4rem;
+    width: auto;
+    margin-left: 0.5rem;
+}
+/* ===== NAVBAR PRINCIPALE ===== */
+.m-header {
+
+  
+  /* Logo */
+  .b-brand {
+    .logo, .logo-thumb {
+      filter: brightness(0) invert(1); /* Rend le logo blanc */
+    }
+  }
+}

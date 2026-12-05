@@ -1,0 +1,116 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row">
+      <!-- LEFT SIDE: LINE INFO -->
+      <div class="col-md-6">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="mb-1">{{ line.description || 'Sans description' }}</h6>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <small class="text-muted">
+                <i class="feather icon-tag me-1"></i>
+                Catégorie: {{ limit.categoryName }}
+              </small>
+
+              <!-- BADGE VALIDATION -->
+              <span
+                *ngIf="validationValid !== undefined"
+                class="badge"
+                [class.bg-success]="validationValid"
+                [class.bg-danger]="!validationValid"
+                [title]="getValidationTooltip()"
+              >
+                <i class="feather" [class.icon-check]="validationValid" [class.icon-x]="!validationValid"></i>
+                {{ validationValid ? 'Validée' : 'Non validée' }}
+              </span>
+
+              <!-- BADGE DOUBLON -->
+              <span
+                *ngIf="line['duplicate_detected']"
+                class="badge bg-warning text-dark"
+                [title]="getDuplicateTooltip()"
+              >
+                <i class="feather icon-copy me-1"></i> Doublon
+              </span>
+
+              <!-- BADGE ANOMALIE -->
+              <span
+                *ngIf="line['is_anomaly_depense']"
+                class="badge bg-danger"
+                [title]="getAnomalyTooltip()"
+              >
+                <i class="feather icon-alert-octagon me-1"></i> Anomalie
+              </span>
+            </div>
+            <br>
+            <small class="text-muted">
+              <i class="feather icon-calendar me-1"></i>
+              Date: {{ line.expenseDate | date:'dd/MM/yyyy' }}
+            </small>
+          </div>
+          <div class="text-end">
+            <h5 class="mb-0">{{ formatCurrency(line.amount) }}</h5>
+            <small class="text-muted">Plafond: {{ formatCurrency(limit.categoryCeiling) }}</small>
+          </div>
+        </div>
+
+<!-- 🔁 WARNING DYNAMIQUE (CONVERTI DANS LA DEVISE COURANTE) -->
+        <div *ngIf="limit.exceedsCeiling" class="mt-2 alert alert-warning py-2 small">
+          <i class="feather icon-alert-triangle me-1"></i>
+          Ce montant ({{ formatCurrency(line.amount) }}) dépasse le plafond de {{ formatCurrency(limit.categoryCeiling) }}.
+        </div>
+        <!-- BOUTON JUSTIFICATIF UNIQUE -->
+        <div *ngIf="hasJustificatif()" class="mt-2">
+          <a (click)="openReceipt()" class="small text-primary" style="cursor: pointer;">
+            <i class="feather icon-file-text me-1"></i>
+            Voir le justificatif
+          </a>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE: REIMBURSEMENT OPTIONS -->
+      <div class="col-md-6 mt-3 mt-md-0">
+        <div class="btn-group w-100 mb-2">
+          <button [class]="getButtonClass('full')" (click)="setType('full')">
+            TOTAL
+          </button>
+          <button [class]="getButtonClass('partial')" (click)="setType('partial')">
+            PARTIEL
+          </button>
+          <button [class]="getButtonClass('none')" (click)="setType('none')">
+            NON
+          </button>
+        </div>
+
+        <div *ngIf="form.get('type')?.value === 'partial'" class="mb-2">
+          <label class="form-label small">
+            Montant partiel (max: {{ formatCurrency(getMaxPartialAmount()) }})
+          </label>
+          <input
+            type="number"
+            class="form-control form-control-sm"
+            [formControl]="getPartialAmountControl()"
+            min="0.01"
+            [max]="getMaxPartialAmount()"
+            step="0.01"
+          />
+        </div>
+
+        <input
+          type="text"
+          class="form-control form-control-sm"
+          [formControl]="getCommentControl()"
+          placeholder="Commentaire (optionnel)"
+        />
+
+        <!-- RÉCAPITULATIF -->
+        <div class="mt-2 pt-2 border-top small">
+          <strong>À rembourser:</strong>
+          <span [class]="'ms-2 fw-bold ' + getLineColor()">
+            {{ getLineTotal() }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

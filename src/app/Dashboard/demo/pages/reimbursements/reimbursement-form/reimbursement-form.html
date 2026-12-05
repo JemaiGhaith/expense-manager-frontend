@@ -1,0 +1,261 @@
+<div class="reimbursement-page">
+  <div class="container-fluid">
+    <div class="main-card">
+
+      <!-- HEADER -->
+      <div class="main-header">
+        <div class="header-left">
+          <div class="icon-wrapper">
+            <i class="feather icon-credit-card"></i>
+          </div>
+          <div>
+            <h4 class="title">Remboursement - Note #{{ note.id }}</h4>
+            <div class="header-subtitle">
+              <span class="subtitle-item">
+                <i class="feather icon-user"></i>
+                <span class="employee-link" (click)="openUserDetails(note.employeeId, $event)">
+                  {{ employeeNames[note.employeeId] || note.employeeId }}
+                </span>
+              </span>
+              <span class="subtitle-separator">•</span>
+              <span class="subtitle-item">
+                <i class="feather icon-briefcase"></i>
+                <span class="project-link" (click)="viewProjectDetails(note.projectId)">
+                  {{ note.projectName || getProjectName(note.projectId) }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-badge">
+          <span class="status-badge info">
+            <i class="feather icon-clock me-1"></i>
+            En attente de remboursement
+          </span>
+        </div>
+      </div>
+
+      <!-- LOADING -->
+      <div *ngIf="loading" class="loading-state">
+        <div class="spinner">
+          <div class="double-bounce1"></div>
+          <div class="double-bounce2"></div>
+        </div>
+        <p class="loading-text">Chargement des détails...</p>
+      </div>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error-box">
+        <i class="feather icon-alert-circle"></i>
+        <span>{{ error }}</span>
+      </div>
+
+      <!-- FORM -->
+      <div *ngIf="!loading" class="form-content">
+        <!-- LISTE DES LIGNES -->
+        <div class="lines-section">
+          <div class="section-header">
+            <div class="section-title">
+              <i class="feather icon-list"></i>
+              <h5>Lignes de frais à rembourser</h5>
+            </div>
+            <span class="section-badge">{{ getSelectedLinesCount() }}/{{ lines.length }} sélectionnée(s)</span>
+          </div>
+
+          <div class="lines-container">
+            <app-reimbursement-line-item
+              *ngFor="let line of lines"
+              [line]="line"
+              [limit]="limits[line.id]"
+              [initialAmount]="lineReimbursements[line.id]?.reimbursedAmount ?? null"
+              [initialComment]="lineReimbursements[line.id]?.comment ?? ''"
+              [currentCurrency]="currentCurrency"
+              (reimbursementChange)="onLineChange($event.lineId, $event.amount, $event.comment)"
+              (openReceiptRequest)="onOpenReceipt($event.line, $event.filePath)">
+            </app-reimbursement-line-item>
+          </div>
+        </div>
+
+        <!-- RÉSUMÉ ET ACTIONS -->
+        <div class="summary-card">
+          <div class="summary-content">
+
+        <!-- BUDGET RESTANT DU PROJET -->
+<div class="budget-info-block">
+  <div class="info-item" [class.text-danger]="budgetExceeded">
+    <span class="info-label">Budget restant du projet</span>
+    <span class="info-value">
+      <ng-container *ngIf="projectRemainingBudget !== undefined && projectRemainingBudget !== -1; else errorBudget">
+        {{ formatCurrency(projectRemainingBudget) }}
+      </ng-container>
+      <ng-template #errorBudget>
+        <span class="text-muted">Non disponible</span>
+      </ng-template>
+    </span>
+  </div>
+  <div *ngIf="budgetExceeded" class="alert alert-warning mt-2 small">
+    <i class="feather icon-alert-triangle me-1"></i>
+    Le total à rembourser (<strong>{{ formatCurrency(totalReimbursedAmount) }}</strong>) dépasse le budget restant (<strong>{{ formatCurrency(projectRemainingBudget) }}</strong>).
+  </div>
+  <div *ngIf="projectRemainingBudget === -1" class="alert alert-danger mt-2 small">
+    <i class="feather icon-alert-circle me-1"></i>
+    Impossible de récupérer le budget du projet.
+  </div>
+</div>
+
+            <!-- Résumé classique -->
+            <div class="summary-info">
+              <div class="info-item">
+                <span class="info-label">Lignes sélectionnées</span>
+                <span class="info-value">{{ getSelectedLinesCount() }} / {{ lines.length }}</span>
+              </div>
+              <div class="info-item total">
+                <span class="info-label">Total à rembourser</span>
+                <span class="total-amount">{{ formatCurrency(calculateTotal()) }}</span>
+              </div>
+            </div>
+                
+            <!-- === ZONE DES BOUTONS MODIFIÉE === -->
+            <!-- === ZONE DES BOUTONS MODIFIÉE === -->
+<div class="action-buttons">
+  <!-- Groupe gauche : bouton Modifier le budget (visible si budget dépassé) -->
+  <div class="left-buttons" *ngIf="budgetExceeded">
+    <button class="btn-warning" (click)="goToProjectBudget()">
+      <i class="feather icon-edit"></i> Consulter les budgets
+    </button>
+  </div>
+
+  <!-- Groupe droite : Annuler + actions de validation/refus -->
+  <div class="right-buttons">
+    <button class="btn-cancel" (click)="onCancel()">
+      <i class="feather icon-x"></i> Annuler
+    </button>
+
+    <!-- Cas : aucun remboursement → bouton Refuser -->
+    <ng-container *ngIf="shouldRejectInsteadOfOrder">
+      <button class="btn-danger" [disabled]="submitting" (click)="onSubmit()">
+        <i class="feather icon-x-circle"></i> Refuser (aucun remboursement)
+      </button>
+    </ng-container>
+
+    <!-- Cas : remboursement partiel ou total -->
+    <ng-container *ngIf="!shouldRejectInsteadOfOrder">
+      <button class="btn-submit"
+              [disabled]="submitting || getSelectedLinesCount() === 0 || budgetExceeded"
+              (click)="onSubmit()">
+        <span *ngIf="submitting" class="spinner-border spinner-border-sm me-2"></span>
+        <i class="feather icon-check-circle"></i>
+        {{ submitting ? 'Création...' : 'Créer l\'ordre de paiement' }}
+      </button>
+    </ng-container>
+  </div>
+</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION -->
+<app-payment-confirmation-modal
+  [isOpen]="showPaymentModal"
+  [orderId]="createdOrderId"
+  [totalAmount]="calculateTotal()"
+  (onClose)="showPaymentModal = false"
+  (onConfirm)="onPaymentConfirm($event)"
+  (onSkip)="onPaymentSkip()">
+</app-payment-confirmation-modal>
+
+<!-- MODAL DÉTAILS UTILISATEUR -->
+<app-user-details-modal 
+  *ngIf="showUserDetailsModal"
+  [user]="selectedUserForModal"
+  (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+
+<!-- POPUP DÉTAILS PROJET -->
+<app-project-details-popup 
+  [project]="selectedProject"
+  [show]="showProjectDetailsPopup"
+  [currencySymbol]="currentCurrency?.symbol || 'TND'"
+  (close)="closeProjectDetailsPopup()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-project-details-popup>
+
+<!-- POPUP DÉTAILS DÉPARTEMENT -->
+<app-department-details-popup
+  [department]="selectedDepartment"
+  [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails"
+  (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>
+
+<!-- MODAL DE CONFIRMATION DE REFUS -->
+<div class="modal-overlay" *ngIf="showRejectModal" (click)="closeRejectModal()">
+  <div class="reject-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="header-icon">
+        <i class="feather icon-alert-circle"></i>
+      </div>
+      <button class="close-btn" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <h3 class="modal-title">Confirmer le refus</h3>
+
+      <div class="note-info">
+        <div class="info-row">
+          <span class="info-label">Note #</span>
+          <span class="info-value">{{ note.id }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Employé</span>
+          <span class="info-value">{{ employeeNames[note.employeeId] || note.employeeId }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Montant total</span>
+          <span class="info-value amount">{{ formatCurrency(note.totalAmount || 0) }}</span>
+        </div>
+      </div>
+
+      <p class="confirmation-text">
+        Êtes-vous sûr de vouloir refuser cette note de frais ?
+      </p>
+      <p class="warning-text">
+        Cette action est irréversible et enverra une notification à l'employé.
+      </p>
+
+      <div class="comment-section">
+        <label for="rejectCommentModal" class="comment-label">
+          <i class="feather icon-message-square"></i>
+          Motif du refus
+        </label>
+        <textarea id="rejectCommentModal"
+                  class="comment-input"
+                  rows="3"
+                  placeholder="Indiquez la raison du refus..."
+                  [(ngModel)]="rejectComment"
+                  required></textarea>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="closeRejectModal()">
+        <i class="feather icon-x"></i> Annuler
+      </button>
+      <button class="btn-confirm" (click)="confirmReject()" [disabled]="isRejecting || !rejectComment.trim()">
+        <span *ngIf="!isRejecting">
+          <i class="feather icon-check-circle"></i> Confirmer le refus
+        </span>
+        <span *ngIf="isRejecting">
+          <span class="spinner-border spinner-border-sm me-2"></span> Traitement...
+        </span>
+      </button>
+    </div>
+  </div>
+</div>

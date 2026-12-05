@@ -1,0 +1,226 @@
+<div class="payment-orders-page">
+  <div class="container-fluid">
+
+    <div class="main-card">
+
+      <!-- HEADER -->
+      <div class="main-header">
+        <div class="header-left">
+          <div class="icon-wrapper">
+            <i class="feather icon-credit-card"></i>
+          </div>
+          <div>
+            <h4 class="title">Ordres de paiement</h4>
+            <span class="subtitle">Gestion et suivi des remboursements</span>
+          </div>
+        </div>
+
+        <div class="header-badge">
+          <span class="status-badge primary">
+            {{ filteredOrders.length }} ordres
+          </span>
+        </div>
+      </div>
+<!-- STATS -->
+      <div class="stats-section">
+
+        <div class="stat-card">
+          <div class="stat-label">Total ordres</div>
+          <div class="stat-value">{{ totalOrders }}</div>
+        </div>
+
+        <div class="stat-card warning">
+          <div class="stat-label">En attente</div>
+          <div class="stat-value">{{ pendingOrders }}</div>
+        </div>
+
+        <div class="stat-card success">
+          <div class="stat-label">Payés</div>
+          <div class="stat-value">{{ paidOrders }}</div>
+        </div>
+
+        <div class="stat-card primary">
+          <div class="stat-label">Montant total</div>
+          <div class="stat-value">
+            {{ formatCurrency(totalAmount) }}
+          </div>
+        </div>
+
+      </div>
+      <!-- FILTERS -->
+      <div class="filters-section">
+        <div class="row g-3">
+
+          <div class="col-lg-4 col-md-6">
+            <div class="modern-input">
+              <i class="feather icon-search"></i>
+              <input type="text" placeholder="Rechercher employé ou ID..." [(ngModel)]="searchTerm"
+                (input)="applyFilters()">
+            </div>
+          </div>
+
+          <div class="col-lg-4 col-md-6">
+            <div class="date-range">
+              <input type="date" [(ngModel)]="dateRange.start" (change)="applyFilters()">
+              <span class="separator">→</span>
+              <input type="date" [(ngModel)]="dateRange.end" (change)="applyFilters()">
+            </div>
+          </div>
+
+          <div class="col-lg-4 col-md-12 text-end">
+            <button *ngIf="getActiveFiltersCount() > 0" class="clear-btn" (click)="clearFilters()">
+              <i class="feather icon-x-circle"></i>
+              Effacer ({{ getActiveFiltersCount() }})
+            </button>
+          </div>
+
+        </div>
+
+        <!-- STATUS FILTER BUTTONS -->
+        <div class="status-filters">
+          <button class="status-pill" [class.active]="filter === 'ALL'" (click)="onFilterChange('ALL')">
+            Tous
+          </button>
+
+          <button class="status-pill warning" [class.active]="filter === PaymentOrderStatus.EN_ATTENTE"
+            (click)="onFilterChange(PaymentOrderStatus.EN_ATTENTE)">
+            En attente
+          </button>
+
+          <button class="status-pill success" [class.active]="filter === PaymentOrderStatus.PAYE"
+            (click)="onFilterChange(PaymentOrderStatus.PAYE)">
+            Payés
+          </button>
+
+          <button class="status-pill danger" [class.active]="filter === PaymentOrderStatus.ANNULE"
+            (click)="onFilterChange(PaymentOrderStatus.ANNULE)">
+            Annulés
+          </button>
+        </div>
+
+      </div>
+
+    
+
+      <!-- LOADING -->
+      <div *ngIf="loading" class="loading-state">
+        <div class="spinner-border text-primary"></div>
+      </div>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error-box">
+        <i class="feather icon-alert-circle"></i>
+        {{ error }}
+      </div>
+
+      <!-- EMPTY -->
+      <div *ngIf="!loading && filteredOrders.length === 0" class="empty-state">
+        <i class="feather icon-inbox"></i>
+        <p>Aucun ordre de paiement trouvé</p>
+      </div>
+
+      <!-- TABLE -->
+     <!-- TABLE -->
+<div *ngIf="!loading && filteredOrders.length > 0" class="table-wrapper">
+  <table class="modern-table">
+    <thead>
+      <tr>
+        <th>N°</th>
+        <th>Employé</th>
+        <th>Montant</th>
+        <th>Statut</th>
+        <th>Date création</th>
+        <th>Date paiement</th>
+        <th>Méthode</th>
+        <th class="text-center">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let order of paginatedOrders" (click)="viewOrder(order.id)">
+        <td class="order-id">#{{ order.id }}</td>
+
+        <!-- ✅ REMPLACER employee-link PAR employee-cell -->
+        <td>
+          <div class="employee-cell" (click)="openUserDetails(order.employeeId, $event)">
+            <div class="employee-avatar" [style.background]="getAvatarColor(order.employeeId)">
+              {{ getInitials(employeeNames[order.employeeId] || order.employeeId) }}
+            </div>
+            <div class="employee-info">
+              <span class="employee-name">{{ employeeNames[order.employeeId] || order.employeeId }}</span>
+              <small class="employee-id">{{ maskEmployeeId(order.employeeId) }}</small>
+            </div>
+            <i class="feather icon-chevron-right view-details-icon"></i>
+          </div>
+        </td>
+
+        <td class="amount text-end">{{ formatCurrency(order.totalAmount) }}</td>
+        <td>
+          <span [class]="'status-badge ' + getStatusBadgeClass(order.status)">
+            {{ getStatusLabel(order.status) }}
+          </span>
+        </td>
+        <td>{{ formatDate(order.createdAt) }}</td>
+        <td>{{ formatDate(order.paymentDate) }}</td>
+        <td>{{ getMethodLabel(order.paymentMethod) }}</td>
+        <td class="text-center">
+          <button class="icon-btn primary" (click)="downloadPdf(order.id, $event)">
+            <i class="feather icon-download"></i>
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+      <!-- PAGINATION -->
+      <div *ngIf="!loading && filteredOrders.length > 0" class="pagination-section">
+
+        <div class="pagination-info">
+          Affichage {{ getStartIndex() }} - {{ getEndIndex() }}
+          sur {{ filteredOrders.length }}
+        </div>
+
+        <div class="pagination-controls">
+
+          <select [(ngModel)]="itemsPerPage" (change)="onItemsPerPageChange()">
+            <option *ngFor="let size of pageSizeOptions" [value]="size">
+              {{ size }} / page
+            </option>
+          </select>
+
+          <ul class="pagination">
+            <li [class.disabled]="currentPage === 1" (click)="onPageChange(currentPage - 1)">
+              <i class="feather icon-chevron-left"></i>
+            </li>
+
+            <li *ngFor="let page of [].constructor(totalPages); let i = index" [class.active]="currentPage === i + 1"
+              (click)="onPageChange(i + 1)">
+              {{ i + 1 }}
+            </li>
+
+            <li [class.disabled]="currentPage === totalPages" (click)="onPageChange(currentPage + 1)">
+              <i class="feather icon-chevron-right"></i>
+            </li>
+          </ul>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== POPUP DÉTAILS DÉPARTEMENT (COMPOSANT STANDALONE) ===== -->
+<app-department-details-popup [department]="selectedDepartment" [show]="showDepartmentDetailsPopup"
+  [loading]="loadingDepartmentDetails" (close)="closeDepartmentDetailsPopup()">
+</app-department-details-popup>
+<!-- MODAL DÉTAILS UTILISATEUR -->
+<app-user-details-modal *ngIf="showUserDetailsModal" [user]="selectedUserForModal" (close)="closeUserDetailsModal()"
+  (viewDepartment)="viewDepartmentDetails($event)">
+</app-user-details-modal>
+<app-chatbot 
+    *ngIf="showChatbot" 
+    position="bottom-right" 
+    [autoOpen]="false" 
+    (messageSent)="onChatMessageSent($event)" 
+    (chatbotClosed)="onChatbotClosed()">
+</app-chatbot>
