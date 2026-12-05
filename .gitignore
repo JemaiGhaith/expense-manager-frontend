@@ -1,17 +1,45 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# ================================
+# ANGULAR / BUILD OUTPUT
+# ================================
+/dist/
+/tmp/
+/out-tsc/
+/bazel-out/
+/coverage/
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
+# Angular cache
+/.angular/cache/
+/.angular/
 
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
+# ================================
+# NODE.JS
+# ================================
+/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
 
-# IDEs and editors
+# Package manager logs
+*.log
+
+# ================================
+# ENVIRONMENT VARIABLES
+# ================================
+.env
+.env.*
+!.env.example
+
+# ================================
+# DOCKER
+# ================================
+/docker-data/
+/nginx-logs/
+
+# ================================
+# IDEs AND EDITORS
+# ================================
 .idea/
 .project
 .classpath
@@ -20,7 +48,9 @@ yarn-error.log
 .settings/
 *.sublime-workspace
 
-# Visual Studio Code
+# ================================
+# VISUAL STUDIO CODE
+# ================================
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
@@ -29,16 +59,26 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
-# Miscellaneous
-/.angular/cache
+# ================================
+# MISCELLANEOUS
+# ================================
 .sass-cache/
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings
-__screenshots__/
+/__screenshots__/
 
-# System files
+# ================================
+# SYSTEM FILES
+# ================================
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# ================================
+# TEMPORARY FILES
+# ================================
+*.tmp
+*.swp
+*.bak
