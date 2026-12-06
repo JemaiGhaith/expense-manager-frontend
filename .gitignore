@@ -1,28 +1,84 @@
-# Angular specific
+# ================================
+# ANGULAR / BUILD OUTPUT
+# ================================
 /dist/
-/out-tsc/
 /tmp/
+/out-tsc/
+/bazel-out/
 /coverage/
-/e2e/test-output/
+
+# Angular cache
+/.angular/cache/
 /.angular/
-.angular/
 
-# Node modules and dependency files
+# ================================
+# NODE.JS
+# ================================
 /node_modules/
-/package-lock.json
-/yarn.lock
-
-# Environment files
-/.env
-
-# Angular CLI and build artefacts
-/.angular-cli.json
-/.ng/
-
-# TypeScript cache
-*.tsbuildinfo
-
-# Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Package manager logs
+*.log
+
+# ================================
+# ENVIRONMENT VARIABLES
+# ================================
+.env
+.env.*
+!.env.example
+
+# ================================
+# DOCKER
+# ================================
+/docker-data/
+/nginx-logs/
+
+# ================================
+# IDEs AND EDITORS
+# ================================
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# ================================
+# VISUAL STUDIO CODE
+# ================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/*
+
+# ================================
+# MISCELLANEOUS
+# ================================
+.sass-cache/
+/connect.lock
+/libpeerconnection.log
+testem.log
+/typings
+/__screenshots__/
+
+# ================================
+# SYSTEM FILES
+# ================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ================================
+# TEMPORARY FILES
+# ================================
+*.tmp
+*.swp
+*.bak

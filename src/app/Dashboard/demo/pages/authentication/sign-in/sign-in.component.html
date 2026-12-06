@@ -1,0 +1,77 @@
+<div class="auth-wrapper">
+  <div class="auth-content">
+    <div class="card">
+      <div class="row align-items-center text-center">
+        <div class="col-md-12">
+          <div class="card-body">
+            <form (ngSubmit)="onSubmit($event)">
+              <img src="assets/images/logo-dark.png" alt="logo" class="img-fluid mb-4" />
+              <h4 class="mb-3 f-w-400">Signin</h4>
+
+              <!-- Email input -->
+              <div class="input-group mb-3">
+                <input
+                  type="email"
+                  class="form-control"
+                  id="floatingInput"
+                  placeholder="Email Address"
+                  [(ngModel)]="loginModal().email"
+                  [ngClass]="{'is-invalid': submitted() && loginForm.email().invalid()}"
+                  name="email"
+                />
+                <div *ngIf="submitted() && loginForm.email().invalid()" class="invalid-feedback">
+                  <div *ngFor="let error of loginForm.email().errors()">
+                    {{ error.message }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Password input -->
+              <div class="input-group mb-4">
+                <input
+                  [type]="showPassword() ? 'text' : 'password'"
+                  id="password"
+                  class="form-control"
+                  placeholder="Password (min. 8 characters)"
+                  [(ngModel)]="loginModal().password"
+                  [ngClass]="{'is-invalid': submitted() && loginForm.password().errors().length > 0}"
+                  name="password"
+                />
+                <div *ngIf="submitted() && loginForm.password().errors().length > 0" class="invalid-feedback">
+                  <div *ngFor="let error of loginForm.password().errors()">
+                    {{ error.message }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Save credentials checkbox -->
+              <div class="form-group text-start mt-2">
+                <div class="checkbox checkbox-primary d-inline">
+                  <input type="checkbox" name="checkbox-fill-1" id="checkbox-fill-a1" checked />
+                  <label for="checkbox-fill-a1" class="cr">Save credentials</label>
+                </div>
+              </div>
+
+              <!-- Submit button -->
+              <div class="d-grid">
+                <button class="btn btn-block btn-primary mb-4">Signin</button>
+              </div>
+
+              <!-- Forgot password -->
+              <p class="mb-2 text-muted">
+                Forgot password?
+                <a href="#" class="f-w-400">Reset</a>
+              </p>
+            </form>
+
+            <!-- Signup link -->
+            <p class="mb-0 text-muted">
+              Don’t have an account?
+              <a [routerLink]="['/register']" class="f-w-400">Signup</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
